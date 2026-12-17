@@ -1,8 +1,8 @@
 # 12 — Architecture Decision Records
 
-ADRs iniciais. Status: PROPOSED até revisão explícita; fundamentos de produto já aprovados constam no README principal.
+Baseline FND-01 aprovada pela mantenedora em 16/12/2026. ADR-001 a ADR-011 aceitos quanto à direção registrada abaixo; decisões de implementação e POCs explicitamente pendentes não são consideradas validadas.
 
-| ADR | Decisão proposta | Alternativa | Consequência |
+| ADR | Decisão de baseline | Alternativa | Consequência |
 |---|---|---|---|
 | ADR-001 | Monólito modular + worker | Microserviços | Menos operação; limites de módulos exigem disciplina |
 | ADR-002 | React/TS + Vite, NestJS, Prisma, PostgreSQL | Outras stacks | Reuso de competências; versões a fixar |
@@ -17,7 +17,7 @@ ADRs iniciais. Status: PROPOSED até revisão explícita; fundamentos de produto
 | ADR-010 | Monorepo pnpm workspaces; Node 24 LTS | Repositórios separados ou orquestrador adicional | Menor custo inicial, lockfile único; validar versões |
 | ADR-011 | SPA web + REST same-origin em produção | SSR como arquitetura padrão | Menor complexidade para área autenticada; landing pública pode evoluir separadamente |
 
-## Revisão Foundation — FND-01 (proposta para aprovação)
+## Revisão Foundation — FND-01 (Accepted)
 
 - ADR-001/002/010/011: monólito modular, frontend React/TypeScript/Vite/Tailwind, NestJS REST, Prisma/PostgreSQL e pnpm workspaces; Node 24 LTS com patch compatível e versões exatas fixadas em FND-02. Express padrão do NestJS; evitar troca sem evidência. Não criar pacotes compartilhados vazios, worker ou Redis até existir caso de uso. Frontend SPA e API sob mesma origem em produção; proxy local apenas para desenvolvimento. SSR não é necessário para o dashboard autenticado.
 - ADR-003/004/005/007/008: Cherry é fonte das tarefas/ocorrências/sessões; Google é representação temporal; sessões independentes, calendário dedicado, outbox persistente e idempotência. POC valida permissões, conflito e reconexão antes da implementação definitiva. PostgreSQL primeiro; Redis opcional após medição.
@@ -27,7 +27,7 @@ ADRs iniciais. Status: PROPOSED até revisão explícita; fundamentos de produto
 - Alternativas rejeitadas para esta proposta inicial: microserviços, Next.js/SSR como obrigação para área autenticada, Nx/Turborepo sem demanda, Redis obrigatório, GraphQL sem requisito e IA no MVP. Reavaliar com evidência, não por preferência isolada.
 - Referências oficiais: [Node releases](https://nodejs.org/en/about/previous-releases), [Vite](https://vite.dev/guide/), [pnpm workspaces](https://pnpm.io/workspaces/), [NestJS](https://docs.nestjs.com/first-steps), [Prisma requirements](https://www.prisma.io/docs/orm/supported-versions). Compatibilidade de versões, módulos ESM/CJS e instalação reproduzível serão demonstradas em FND-02/03; consulta documental não equivale a teste.
 
-Status: propostas aguardam aprovação da mantenedora; ADR-009 conserva status Accepted para métodos. Não iniciar scaffolding antes de aprovar esta baseline. Sem credenciais, contratação ou código nesta entrega.
+Status: Accepted — baseline e escopo aprovados pela mantenedora em 16/12/2026. FND-02 pode iniciar; ADR-009 conserva status Accepted para métodos. A aprovação não substitui testes de compatibilidade, POC ou seleção de provedor. Sem credenciais, contratação ou código nesta entrega.
 
 ## Decisões abertas
 

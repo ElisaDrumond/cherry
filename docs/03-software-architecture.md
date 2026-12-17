@@ -1,6 +1,6 @@
 # 03 — Software Architecture
 
-Estado: proposta · ADRs pendentes de validação.
+Estado: baseline FND-01 aprovada; detalhes de implementação e provas técnicas pendentes.
 
 ## Visão de componentes
 
@@ -19,9 +19,9 @@ flowchart TD
 
 Monólito modular com worker separado como processo, não como microserviço independente. API e worker compartilham módulos de aplicação e esquema de dados; comunicação durável via outbox. Redis/BullMQ somente se volume ou necessidades operacionais justificarem, sem substituir persistência transacional.
 
-## Stack proposta
+## Stack aprovada — versões a fixar
 
-React + TypeScript + Tailwind CSS; NestJS + Prisma + PostgreSQL; FullCalendar (avaliar licença para recursos avançados), Vitest, Jest, Supertest, Playwright, Docker e GitHub Actions. Versões, hosting, provedor de autenticação e gerenciador de pacotes serão fixados em Foundation.
+React + TypeScript + Vite + Tailwind CSS; NestJS + Prisma + PostgreSQL; FullCalendar (avaliar licença para recursos avançados), Vitest, Jest, Supertest, Playwright, Docker e GitHub Actions. pnpm workspaces e Node 24 LTS; versões exatas, hosting e provedor de autenticação serão fixados nas issues correspondentes da Foundation.
 
 ## Módulos
 
@@ -56,7 +56,7 @@ cherry/
   README.md
 ```
 
-Monorepo é opção inicial; avaliar simplicidade de deploy. Componentes UI não importam regras de persistência. Contratos compartilhados são versionados e validados em runtime no servidor.
+Monorepo é a organização inicial aprovada; avaliar simplicidade de deploy. Componentes UI não importam regras de persistência. Contratos compartilhados são versionados e validados em runtime no servidor.
 
 ## Fluxo de escrita de sessão
 
@@ -79,6 +79,6 @@ Implementação/provedor de identidade, mecanismo de sessão e serviço de e-mai
 
 Identity controla a identidade interna e sessão Cherry. Integrations controla consentimento e credenciais Calendar; nunca usa token de acesso Calendar como sessão. Identificar Google por `(issuer, subject)` após validação server-side; e-mail é contato, não chave de identidade externa. Magic links com token aleatório, digest persistido, expiração e consumo atômico; provedor gerenciado pode fornecer garantias equivalentes. Reautenticação para vincular/desvincular identidades. Separar credenciais por ambiente; avaliar clientes/projetos OAuth separados e testar efeitos de revogação cruzada no POC. O mecanismo de sessão e o provedor permanecem pendentes no [ADR-009](adr/009-authentication.md). Aplicar [padrões de engenharia](12-engineering-standards.md).
 
-## Baseline para aprovação FND-01
+## Baseline aprovada FND-01
 
-Ver [revisão dos ADRs](adr/README.md). Proposta de monorepo pnpm com Node 24 LTS, Vite para web React e NestJS REST (Express padrão). Começar apenas com apps/web e apps/api quando FND-03 iniciar; criar packages/contracts, packages/ui, apps/worker e demais diretórios conforme necessidade comprovada. Prisma e migrations junto à API inicialmente; não manter duas fontes de schema. PostgreSQL via Docker Compose local. Sem Redis inicial. Web e API na mesma origem em produção, com proxy local para desenvolvimento; estratégia de hospedagem a definir. Fixar versões exatas, lockfile e interoperabilidade de módulos em FND-02/03, sem alegar validação prévia. A árvore acima representa evolução possível, não obrigação de criar pastas vazias.
+Ver [revisão dos ADRs](adr/README.md). Monorepo pnpm com Node 24 LTS, Vite para web React e NestJS REST (Express padrão). Começar apenas com apps/web e apps/api quando FND-03 iniciar; criar packages/contracts, packages/ui, apps/worker e demais diretórios conforme necessidade comprovada. Prisma e migrations junto à API inicialmente; não manter duas fontes de schema. PostgreSQL via Docker Compose local. Sem Redis inicial. Web e API na mesma origem em produção, com proxy local para desenvolvimento; estratégia de hospedagem a definir. Fixar versões exatas, lockfile e interoperabilidade de módulos em FND-02/03, sem alegar validação prévia. A árvore acima representa evolução possível, não obrigação de criar pastas vazias.
