@@ -81,3 +81,9 @@ Bodoni Moda, Manrope e IBM Plex Mono são servidas localmente com fallbacks e li
 Contraste calculado (cores sólidas, não auditoria completa): Black Cherry/Porcelain 14,47:1; Morello/Porcelain 8,74:1; texto secundário/Porcelain 7,26:1; texto secundário/Paper 5,95:1; Dusty Rose/Black Cherry 8,49:1; estado sucesso 5,30:1; estado erro 6,89:1; borda #8C7674/Porcelain 4,00:1. A borda também atende 3:1 sobre Paper (3,27:1) e branco (4,24:1).
 
 Validações obrigatórias antes de aprovar: pnpm check, pnpm test:database com CHERRY_BROWSER_TESTS=1, verificação real das fontes e assets em dev/build, Chrome desktop/mobile (320/390px), zoom 200%, teclado, foco, loading, erros e contraste contextual. O smoke test de navegador foi ampliado, mas não executado nesta revisão. Componentes de planejamento, calendários, modais e gráficos serão introduzidos com consumidores reais, evitando abstrações e telas fictícias.
+
+### Refinamento de interação — revisão da mantenedora
+
+Durante a resolução inicial da sessão, o shell mostra uma tela de transição neutra com a marca, sem exibir formulário de login nem conta antes de conhecer o estado autenticado. A confirmação de magic link tem tela exclusiva, ação primária e cancelamento; conserva o POST explícito que protege contra prefetch/scanners e permite verificar a intenção de entrada ou vinculação. Nenhum fluxo de autenticação, duração de sessão ou endpoint foi modificado.
+
+Ações concluídas, como revogação, remoção de método e logout, exibem snackbar não bloqueante de 6 segundos, dispensável manualmente e com pausa durante hover/foco. Erros e instruções de envio de e-mail permanecem visíveis no conteúdo. O indicador de carregamento pertence apenas ao botão acionado; ações concorrentes são bloqueadas sem alterar a apresentação dos demais botões disponíveis. O smoke test exercita esses estados; execução local ainda necessária.

@@ -187,7 +187,22 @@ try {
   }
   await command("Runtime.enable");
   await command("Page.enable");
+  const sessionGate = await command("Page.addScriptToEvaluateOnNewDocument", {
+    source: `
+      const originalFetch = window.fetch.bind(window);
+      const sessionReady = new Promise(resolve => {
+        window.releaseCherryProfile = resolve;
+      });
+      window.fetch = async (input, ...options) => {
+        if (input === "/api/v1/me") await sessionReady;
+        return originalFetch(input, ...options);
+      };
+    `,
+  });
   await command("Page.navigate", { url: origin });
+  await waitFor("Boolean(document.querySelector('.cherry-gate'))");
+  assert.equal(await evaluate("Boolean(document.querySelector('#login-email'))"), false);
+  await evaluate("window.releaseCherryProfile()");
   await waitFor(
     "document.querySelector('#login-email') && !document.querySelector('form button').disabled",
   );
@@ -216,11 +231,22 @@ try {
   );
   await requestLink();
   assert.equal(deliveries.length, 1);
+  await command("Page.removeScriptToEvaluateOnNewDocument", {
+    identifier: sessionGate.identifier,
+  });
   await command("Page.navigate", { url: deliveries[0] });
   await waitFor(
     "Array.from(document.querySelectorAll('button')).some(button => button.textContent === 'Confirmar entrada' && !button.disabled)",
   );
   assert.equal(await evaluate("location.hash"), "");
+  assert.equal(
+    await evaluate("Boolean(document.querySelector('#login-email'))"),
+    false,
+  );
+  assert.equal(
+    await evaluate("document.querySelector('#auth-title').textContent"),
+    "Confirme sua entrada",
+  );
   assert.equal(
     await evaluate("fetch('/api/v1/me').then(response => response.status)"),
     401,
@@ -253,13 +279,39 @@ try {
     ),
     true,
   );
+  await evaluate(`
+    window.originalCherryFetch = window.fetch;
+    window.fetch = async (...args) => {
+      if (String(args[0]).startsWith("/api/v1/auth/sessions/")) {
+        await new Promise(resolve => { window.releaseCherryAction = resolve; });
+      }
+      return window.originalCherryFetch(...args);
+    };
+  `);
   await click("Revogar esta sessão");
+  await waitFor("Boolean(document.querySelector('button[data-busy]'))");
+  assert.equal(
+    await evaluate("document.querySelectorAll('button[data-busy]').length"),
+    1,
+  );
+  assert.equal(
+    await evaluate("document.querySelector('button[data-busy]').textContent"),
+    "Revogar esta sessão",
+  );
+  assert.equal(
+    await evaluate("document.querySelectorAll('button[data-blocked]').length > 0"),
+    true,
+  );
+  await evaluate("window.releaseCherryAction(); window.fetch = window.originalCherryFetch");
   await waitFor(
-    "document.body.textContent.includes('Sessão revogada. Entre novamente.')",
+    "document.querySelector('.cherry-snackbar[data-visible]')?.textContent.includes('Sessão revogada. Entre novamente.')",
   );
   assert.equal(
     await evaluate("fetch('/api/v1/me').then(response => response.status)"),
     401,
+  );
+  await waitFor(
+    "!document.querySelector('.cherry-snackbar[data-visible]')",
   );
   await requestLink();
   await command("Page.navigate", { url: deliveries.at(-1) });
