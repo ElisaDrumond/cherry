@@ -3,6 +3,13 @@ import * as api from "./auth-api";
 import { Button } from "./Button";
 import { Layout } from "./Layout";
 import { Snackbar } from "./Snackbar";
+import {
+  formatCooldown,
+  nextEmailCooldown,
+  readEmailCooldown,
+  remainingSeconds,
+  saveEmailCooldown,
+} from "./email-cooldown";
 
 type AuthenticationProps = {
   connection: "loading" | "connected" | "unavailable";
@@ -31,6 +38,32 @@ export function Authentication({
   const [notice, setNotice] = useState("");
   const dismissNotice = useCallback(() => setNotice(""), []);
   const [email, setEmail] = useState("");
+  const [emailCooldown, setEmailCooldown] = useState(readEmailCooldown);
+  const [cooldownNow, setCooldownNow] = useState(Date.now);
+  const secondsUntilResend = remainingSeconds(emailCooldown, cooldownNow);
+
+  useEffect(() => {
+    if (!emailCooldown) return;
+    const tick = () => setCooldownNow(Date.now());
+    const interval = window.setInterval(() => {
+      tick();
+      if (remainingSeconds(emailCooldown, Date.now()) === 0)
+        window.clearInterval(interval);
+    }, 1000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [emailCooldown]);
+
+  function startEmailCooldown() {
+    const now = Date.now();
+    const next = nextEmailCooldown(emailCooldown, now);
+    saveEmailCooldown(next);
+    setEmailCooldown(next);
+    setCooldownNow(now);
+  }
   const [message, setMessage] = useState("");
   const [hasError, setHasError] = useState(false);
   const [didGoogleFail] = useState(() =>
@@ -331,8 +364,10 @@ export function Authentication({
               className="cherry-form"
               onSubmit={(event) => {
                 event.preventDefault();
+                if (remainingSeconds(emailCooldown, Date.now()) > 0) return;
                 void run("request-email", async () => {
                   await api.request("/auth/email/request", "POST", { email });
+                  startEmailCooldown();
                   setMessage(
                     "Se o endereço puder ser utilizado, você receberá um link de confirmação. Confira também o spam.",
                   );
@@ -356,8 +391,13 @@ export function Authentication({
                 fullWidth
                 blocked={isBusy}
                 busy={pendingAction === "request-email"}
+                disabled={secondsUntilResend > 0}
               >
-                Receber link de entrada
+                {secondsUntilResend > 0
+                  ? `Reenviar em ${formatCooldown(secondsUntilResend)}`
+                  : emailCooldown
+                    ? "Reenviar link de entrada"
+                    : "Receber link de entrada"}
               </Button>
             </form>
             <p className="cherry-muted">
@@ -444,16 +484,21 @@ export function Authentication({
                   variant="secondary"
                   blocked={isBusy}
                   busy={pendingAction === "link-email"}
-                  onClick={() =>
+                  disabled={secondsUntilResend > 0}
+                  onClick={() => {
+                    if (remainingSeconds(emailCooldown, Date.now()) > 0) return;
                     void run("link-email", async () => {
                       await api.request("/auth/link/email", "POST");
+                      startEmailCooldown();
                       setMessage(
                         "Confirme o link enviado ao e-mail da conta para vincular este método.",
                       );
-                    })
-                  }
+                    });
+                  }}
                 >
-                  Vincular e-mail
+                  {secondsUntilResend > 0
+                    ? `Reenviar em ${formatCooldown(secondsUntilResend)}`
+                    : "Vincular e-mail"}
                 </Button>
               )}
             </section>
