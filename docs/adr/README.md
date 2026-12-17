@@ -29,9 +29,13 @@ Baseline FND-01 aprovada pela mantenedora em 16/12/2026. ADR-001 a ADR-011 aceit
 
 Status: Accepted — baseline e escopo aprovados pela mantenedora em 16/12/2026. FND-02 pode iniciar; ADR-009 conserva status Accepted para métodos. A aprovação não substitui testes de compatibilidade, POC ou seleção de provedor. Sem credenciais, contratação ou código nesta entrega.
 
+## Implementação de autenticação — FND-05
+
+[ADR-012](012-authentication-provider.md): Better Auth 1.7.30, SMTP/Nodemailer e armazenamento secundário cifrado no PostgreSQL. Complementa ADR-009; seleção técnica delegada, sujeita à revisão da implementação. Credenciais Google e configuração SMTP de produção dependem da mantenedora.
+
 ## Decisões abertas
 
-- Provedor de identidade, envio de e-mail e estratégia de sessão (métodos aprovados em ADR-009).
+- Serviço SMTP de produção, entregabilidade e operação de segredos (provedor e sessão definidos no ADR-012).
 - Escopos OAuth mínimos efetivamente suficientes, verificação Google e renovação de canais.
 - Horizonte de recorrência de 90 dias e política mensal em datas inexistentes.
 - Política de edição de séries com sessões futuras e conflitos externos.

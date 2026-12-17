@@ -9,7 +9,7 @@
     "esModuleInterop": true,
     "rootDir": "src",
     "outDir": "dist",
-    "types": ["node"]
+    "types": ["node", "bun-types/sqlite"]
   },
   "include": ["src/**/*.ts"]
 }

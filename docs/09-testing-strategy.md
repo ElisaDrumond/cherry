@@ -61,4 +61,38 @@ Cobertura implementada: relações e consulta via Prisma/NestJS; unicidade de id
 
 ## Pipeline e gates
 
+### Evidências de autenticação — FND-05
+
+`pnpm test:database` agora usa três migrations em banco vazio e outro banco descartável para aplicar somente as duas da FND-04, semear dados, inserir identidade anterior e aplicar a terceira. Compara snapshots de usuários, identidades e planejamento antes/depois, preserva constraints, verifica status e ausência de drift. Os arquivos de teste são serializados para que a verificação de fechamento do pool observe somente a aplicação sob teste.
+
+`auth-library.test.mjs` verifica consumo único/concorrente e ciphertext sem token em texto puro. `auth-http.test.mjs` sobe Nest HTTP e usa PostgreSQL real; substitui apenas e-mail e HTTP Google/JWKS. O ID token controlado é RSA/RS256 assinado, não um mock do guard ou do verificador. Não envia e-mail real. Configuração e cliente web também têm testes sem banco.
+
+| Critério | Evidência automatizada |
+| --- | --- |
+| T-22 | Callback Google válido, sessão utilizável, scopes exatamente openid/email/profile, PKCE S256 e URI exata |
+| T-23 | Assinatura incorreta, issuer/audience incorretos, expiração e idade do token rejeitados; nenhum principal criado |
+| T-24 | GET/prefetch não consome; POST expirado/repetido rejeitado; concorrência admite um consumo |
+| T-25 | Mesmo status/corpo para conta existente/inexistente; incrementos e limites por conta/IP sob concorrência |
+| T-26 | Coincidência de e-mail não vincula; novo Google/e-mail com prova explícita; identidade alheia não transfere; sessão antiga rejeitada; contas concorrentes sem duplicação |
+| T-27 | Login sem GoogleConnection, nenhuma permissão Calendar; integração A/B/desconexão real continua FND-07 |
+| T-28 | Sessão revogada/expirada perde acesso; último método rejeitado, inclusive duas remoções concorrentes |
+
+Outros cenários: guard padrão/401, consulta real cross-user com 404, ownerId falso ignorado, sessão nova após login, logout, Origin/CSRF, state forjado/repetido, endpoints internos indisponíveis e configuração inválida. Controles de rate limit são isolados entre cenários de teste; não há bypass de produção.
+
+Login Google com credenciais reais, consentimento, operação HTTPS e entrega SMTP de produção devem ser executados pela mantenedora; não estão cobertos por fronteiras controladas. Não confundir testes de integridade SQL com autorização HTTP.
+
+Validação local desta entrega: `pnpm check` e testes sem banco aprovados (cinco API e dois web); `pnpm test:database` aprovou 30 testes, migration vazia/upgrade/seed/drift. O teste da biblioteca também verifica flags Secure/HttpOnly/SameSite=Lax em origem HTTPS e duração absoluta de 24 horas. O filtro de erros tem teste que confirma a omissão de erro bruto, perfil e tokens dos retornos/logs. Auditoria pnpm sem vulnerabilidades reportadas no lockfile desta execução; isso não garante ausência de falhas futuras.
+
+`test/browser-smoke.mjs` é uma jornada opcional no Chrome headless, com perfil temporário, Vite/API próprios e o mesmo PostgreSQL isolado do runner. E-mail controlado em memória, sem login real Google. Valida solicitação pela interface, confirmação somente após clique, fragmento removido, sessão privada, último método desabilitado, revogação, expiração, logout e largura de 390px sem overflow. Executado com sucesso, sem exceções JavaScript. Não substitui revisão manual completa de acessibilidade ou teste Google externo.
+
+Para repetir no PowerShell, com Chrome disponível:
+
+```powershell
+$env:CHERRY_BROWSER_TESTS = '1'
+pnpm test:database
+Remove-Item Env:CHERRY_BROWSER_TESTS
+```
+
+Opcionalmente defina `CHERRY_BROWSER_EXECUTABLE` com o executável Chromium/Chrome. Windows usa o Chrome de Program Files por padrão; Linux usa `google-chrome` no PATH. O modo é exclusivo do runner isolado; não modifica a autenticação da aplicação.
+
 Em PR: lint, typecheck, unitários, integração, build. Em merge/staging: E2E, verificação de migrations, smoke tests. Antes de release: jornadas críticas, acessibilidade manual, revisão de dependências, ensaio de restauração e testes externos Google aplicáveis. Falhas em cenários P0 bloqueiam release. Cobertura quantitativa inicial a definir; priorizar invariantes e caminhos de falha em vez de porcentagem isolada.

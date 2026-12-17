@@ -1,6 +1,6 @@
 # ADR-009 — Autenticação sem senha e login social
 
-Status: Accepted (métodos e separação de Calendar); implementação pendente.
+Status: Accepted (métodos e separação de Calendar); implementação FND-05 detalhada no [ADR-012](012-authentication-provider.md).
 Data: 2026-12-16
 
 ## Contexto

@@ -1,0 +1,298 @@
+import "reflect-metadata";
+import assert from "node:assert/strict";
+import process from "node:process";
+import console from "node:console";
+import { spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve, sep } from "node:path";
+import { createServer } from "node:net";
+import { createRequire } from "node:module";
+import { URL, fileURLToPath, pathToFileURL } from "node:url";
+import { setTimeout as pause } from "node:timers/promises";
+import { Test } from "@nestjs/testing";
+import { AppModule } from "../dist/app.module.js";
+import {
+  AUTH_CONFIG,
+  AUTH_EMAIL_SENDER,
+  AuthService,
+} from "../dist/auth/auth.service.js";
+import { readAuthConfig } from "../dist/auth/auth.config.js";
+
+if (process.env.CHERRY_DATABASE_TESTS !== "isolated")
+  throw new Error(
+    "Use the isolated database runner with CHERRY_BROWSER_TESTS=1.",
+  );
+const webRoot = fileURLToPath(new URL("../../web/", import.meta.url));
+const webRequire = createRequire(join(webRoot, "package.json"));
+const { createServer: createViteServer } = await import(
+  pathToFileURL(webRequire.resolve("vite")).href
+);
+const { default: react } = await import(
+  pathToFileURL(webRequire.resolve("@vitejs/plugin-react")).href
+);
+const { default: tailwindcss } = await import(
+  pathToFileURL(webRequire.resolve("@tailwindcss/vite")).href
+);
+const probe = createServer();
+await new Promise((resolve) => probe.listen(0, "127.0.0.1", resolve));
+const port = probe.address().port;
+await new Promise((resolve) => probe.close(resolve));
+const origin = `http://127.0.0.1:${port}`;
+const deliveries = [];
+const module = await Test.createTestingModule({ imports: [AppModule] })
+  .overrideProvider(AUTH_CONFIG)
+  .useValue(
+    readAuthConfig({
+      AUTH_SECRET: randomBytes(32).toString("hex"),
+      AUTH_ORIGIN: origin,
+    }),
+  )
+  .overrideProvider(AUTH_EMAIL_SENDER)
+  .useValue(async (_email, url) => {
+    deliveries.push(url);
+  })
+  .compile();
+const app = module.createNestApplication({ logger: false });
+app.setGlobalPrefix("api/v1");
+const profileDir = await mkdtemp(join(tmpdir(), "cherry-auth-browser-"));
+assert.ok(resolve(profileDir).startsWith(resolve(tmpdir()) + sep));
+let vite;
+let chrome;
+let socket;
+try {
+  await app.listen(0, "127.0.0.1");
+  vite = await createViteServer({
+    configFile: false,
+    root: webRoot,
+    plugins: [react(), tailwindcss()],
+    server: {
+      host: "127.0.0.1",
+      port,
+      strictPort: true,
+      proxy: { "/api": { target: await app.getUrl() } },
+    },
+  });
+  await vite.listen();
+  const executable =
+    process.env.CHERRY_BROWSER_EXECUTABLE ??
+    (process.platform === "win32"
+      ? "C:/Program Files/Google/Chrome/Application/chrome.exe"
+      : "google-chrome");
+  chrome = spawn(
+    executable,
+    [
+      "--headless=new",
+      "--remote-debugging-port=0",
+      `--user-data-dir=${profileDir}`,
+      "--no-first-run",
+      "--no-default-browser-check",
+      "about:blank",
+    ],
+    { windowsHide: true, stdio: "ignore" },
+  );
+  let launchError;
+  chrome.once("error", (error) => {
+    launchError = error;
+  });
+  let debuggingPort;
+  for (let attempt = 0; attempt < 100; attempt++) {
+    if (launchError) throw launchError;
+    try {
+      debuggingPort = Number(
+        (await readFile(join(profileDir, "DevToolsActivePort"), "utf8")).split(
+          "\n",
+        )[0],
+      );
+      break;
+    } catch {
+      await pause(100);
+    }
+  }
+  assert.ok(debuggingPort, "Chrome debugging endpoint unavailable");
+  const target = await (
+    await globalThis.fetch(
+      `http://127.0.0.1:${debuggingPort}/json/new?about:blank`,
+      { method: "PUT" },
+    )
+  ).json();
+  socket = new globalThis.WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => {
+    socket.addEventListener("open", resolve, { once: true });
+    socket.addEventListener("error", reject, { once: true });
+  });
+  let sequence = 0;
+  const pending = new Map();
+  const errors = [];
+  socket.addEventListener("message", (event) => {
+    const message = JSON.parse(String(event.data));
+    if (message.method === "Runtime.exceptionThrown")
+      errors.push(message.params.exceptionDetails.text);
+    const entry = pending.get(message.id);
+    if (entry) {
+      pending.delete(message.id);
+      globalThis.clearTimeout(entry.timer);
+      message.error
+        ? entry.reject(new Error(message.error.message))
+        : entry.resolve(message.result);
+    }
+  });
+  function command(method, params = {}) {
+    return new Promise((resolve, reject) => {
+      const id = ++sequence;
+      const timer = globalThis.setTimeout(() => {
+        pending.delete(id);
+        reject(new Error(`Chrome command timed out: ${method}`));
+      }, 15000);
+      pending.set(id, { resolve, reject, timer });
+      socket.send(JSON.stringify({ id, method, params }));
+    });
+  }
+  async function evaluate(expression) {
+    const result = await command("Runtime.evaluate", {
+      expression,
+      returnByValue: true,
+      awaitPromise: true,
+    });
+    assert.equal(
+      result.exceptionDetails,
+      undefined,
+      "Browser evaluation failed",
+    );
+    return result.result.value;
+  }
+  async function waitFor(expression) {
+    for (let attempt = 0; attempt < 100; attempt++) {
+      if (await evaluate(expression)) return;
+      await pause(100);
+    }
+    throw new Error(`Browser condition failed: ${expression}`);
+  }
+  const click = (label) =>
+    evaluate(
+      `Array.from(document.querySelectorAll('button')).find(button => button.textContent === ${JSON.stringify(label)}).click()`,
+    );
+  async function requestLink() {
+    await evaluate(
+      "document.querySelector('#login-email').focus(); document.querySelector('#login-email').select()",
+    );
+    await command("Input.insertText", {
+      text: "browser-smoke@example.invalid",
+    });
+    await evaluate("document.querySelector('form').requestSubmit()");
+    await waitFor(
+      "document.body.textContent.includes('Se o endereço puder ser utilizado')",
+    );
+  }
+  await command("Runtime.enable");
+  await command("Page.enable");
+  await command("Page.navigate", { url: origin });
+  await waitFor(
+    "document.querySelector('#login-email') && !document.querySelector('form button').disabled",
+  );
+  assert.equal(
+    await evaluate(
+      "document.querySelector('label[for=login-email]').textContent",
+    ),
+    "Seu e-mail",
+  );
+  assert.equal(
+    await evaluate(
+      "Array.from(document.querySelectorAll('button')).find(button => button.textContent === 'Entrar com Google').disabled",
+    ),
+    true,
+  );
+  await requestLink();
+  assert.equal(deliveries.length, 1);
+  await command("Page.navigate", { url: deliveries[0] });
+  await waitFor(
+    "Array.from(document.querySelectorAll('button')).some(button => button.textContent === 'Confirmar entrada' && !button.disabled)",
+  );
+  assert.equal(await evaluate("location.hash"), "");
+  assert.equal(
+    await evaluate("fetch('/api/v1/me').then(response => response.status)"),
+    401,
+  );
+  await click("Confirmar entrada");
+  await waitFor("document.body.textContent.includes('Sessão ativa:')");
+  assert.equal(
+    await evaluate("document.cookie.includes('session_token')"),
+    false,
+  );
+  assert.equal(
+    await evaluate(
+      "Array.from(document.querySelectorAll('button')).find(button => button.textContent === 'Remover e-mail').disabled",
+    ),
+    true,
+  );
+  await command("Emulation.setDeviceMetricsOverride", {
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+  assert.equal(
+    await evaluate("document.documentElement.scrollWidth <= innerWidth"),
+    true,
+  );
+  await click("Revogar esta sessão");
+  await waitFor(
+    "document.body.textContent.includes('Sessão revogada. Entre novamente.')",
+  );
+  assert.equal(
+    await evaluate("fetch('/api/v1/me').then(response => response.status)"),
+    401,
+  );
+  await requestLink();
+  await command("Page.navigate", { url: deliveries.at(-1) });
+  await waitFor(
+    "Array.from(document.querySelectorAll('button')).some(button => button.textContent === 'Confirmar entrada' && !button.disabled)",
+  );
+  await click("Confirmar entrada");
+  await waitFor("document.body.textContent.includes('Sessão ativa:')");
+  const prisma = app.get(AuthService).prisma;
+  const principal = await prisma.authPrincipal.findUniqueOrThrow({
+    where: { email: "browser-smoke@example.invalid" },
+  });
+  await prisma.authStore.updateMany({
+    where: { ownerId: principal.id },
+    data: { expiresAt: new Date(0) },
+  });
+  await click("Atualizar estado da sessão");
+  await waitFor(
+    "document.body.textContent.includes('Sua sessão expirou. Entre novamente.')",
+  );
+  await requestLink();
+  await command("Page.navigate", { url: deliveries.at(-1) });
+  await waitFor(
+    "Array.from(document.querySelectorAll('button')).some(button => button.textContent === 'Confirmar entrada' && !button.disabled)",
+  );
+  await click("Confirmar entrada");
+  await waitFor("document.body.textContent.includes('Sessão ativa:')");
+  await click("Sair");
+  await waitFor("document.body.textContent.includes('Você saiu da Cherry.')");
+  assert.equal(
+    await evaluate("fetch('/api/v1/me').then(response => response.status)"),
+    401,
+  );
+  assert.deepEqual(errors, []);
+  console.info(
+    "Chrome smoke passed: email request, prefetch-safe confirmation, private session, revocation, expiry, logout and mobile layout. Email boundary controlled; no real Google login.",
+  );
+} finally {
+  socket?.close();
+  if (chrome?.pid && chrome.exitCode === null) {
+    const exited = new Promise((resolve) => chrome.once("exit", resolve));
+    chrome.kill();
+    await exited;
+  }
+  await vite?.close();
+  await app.close();
+  await rm(profileDir, {
+    recursive: true,
+    force: true,
+    maxRetries: 5,
+    retryDelay: 200,
+  });
+}

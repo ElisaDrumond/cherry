@@ -51,29 +51,64 @@ model User {
   updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
   version   Int      @default(1)
 
-  identities   AuthIdentity[]
-  areas        Area[]
-  projects     Project[]
-  tasks        Task[]
-  availability AvailabilityRule[]
-  connections  GoogleConnection[]
-  outbox       OutboxEvent[]
+  identities    AuthIdentity[]
+  areas         Area[]
+  projects      Project[]
+  tasks         Task[]
+  availability  AvailabilityRule[]
+  connections   GoogleConnection[]
+  outbox        OutboxEvent[]
+  authPrincipal AuthPrincipal?
+  authStorage   AuthStore[]
 }
 
 model AuthIdentity {
-  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId        String   @db.Uuid
-  provider      String
-  issuer        String
-  subject       String
-  verifiedEmail String?
-  linkedAt      DateTime @default(now()) @db.Timestamptz(3)
-  createdAt     DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt     DateTime @default(now()) @updatedAt @db.Timestamptz(3)
-  user          User     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId                String    @db.Uuid
+  provider              String
+  issuer                String    @default("")
+  subject               String
+  verifiedEmail         String?
+  linkedAt              DateTime  @default(now()) @db.Timestamptz(3)
+  createdAt             DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime? @db.Timestamptz(3)
+  refreshTokenExpiresAt DateTime? @db.Timestamptz(3)
+  scope                 String?
+  password              String?
 
   @@unique([issuer, subject])
+  @@unique([provider, subject])
   @@index([userId])
+}
+
+model AuthPrincipal {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email         String   @unique
+  name          String
+  emailVerified Boolean  @default(false)
+  image         String?
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  user          User     @relation(fields: [id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+}
+
+model AuthStore {
+  keyHash          String    @id @db.VarChar(64)
+  ciphertext       String?
+  counter          Int       @default(0)
+  expiresAt        DateTime  @db.Timestamptz(3)
+  ownerId          String?   @db.Uuid
+  sessionId        String?   @db.Uuid
+  sessionCreatedAt DateTime? @db.Timestamptz(3)
+  owner            User?     @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([ownerId, expiresAt])
+  @@index([expiresAt])
 }
 
 model Area {

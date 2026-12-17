@@ -1,10 +1,20 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { setTimeout } from "node:timers/promises";
 import process from "node:process";
+import console from "node:console";
+import { cpSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve, sep } from "node:path";
 
 const container = `cherry-database-test-${randomUUID()}`;
 let isCreated = false;
+const baseline = mkdtempSync(join(tmpdir(), "cherry-auth-upgrade-"));
+if (
+  !resolve(baseline).startsWith(resolve(tmpdir()) + sep) ||
+  !baseline.includes("cherry-auth-upgrade-")
+)
+  throw new Error("Unsafe temporary cleanup path.");
 
 function docker(...args) {
   return execFileSync("docker", args, {
@@ -66,7 +76,93 @@ try {
     ...process.env,
     DATABASE_URL: `postgresql://cherry_test:cherry_test_only@127.0.0.1:${port}/cherry_test`,
     CHERRY_DATABASE_TESTS: "isolated",
+    AUTH_SECRET: randomBytes(32).toString("hex"),
+    AUTH_ORIGIN: "http://127.0.0.1:5173",
   };
+  // A second database proves a forward upgrade with existing FND-04 rows.
+  docker(
+    "exec",
+    container,
+    "psql",
+    "-U",
+    "cherry_test",
+    "-d",
+    "cherry_test",
+    "-c",
+    "CREATE DATABASE cherry_upgrade",
+  );
+  const upgradeEnv = {
+    ...env,
+    DATABASE_URL: env.DATABASE_URL.replace(/cherry_test$/, "cherry_upgrade"),
+  };
+  const oldMigrations = join(baseline, "migrations");
+  for (const name of [
+    "migration_lock.toml",
+    "20261217000100_initial_schema",
+    "20261217000200_integrity",
+  ]) {
+    cpSync(join("prisma/migrations", name), join(oldMigrations, name), {
+      recursive: true,
+    });
+  }
+  const config = join(baseline, "prisma.config.mjs");
+  writeFileSync(
+    config,
+    `export default ${JSON.stringify({ schema: resolve("prisma/schema.prisma"), migrations: { path: oldMigrations }, datasource: { url: upgradeEnv.DATABASE_URL } })};`,
+  );
+  function run(args, environment = env) {
+    const result = spawnSync(process.execPath, args, {
+      env: environment,
+      stdio: "inherit",
+    });
+    if (result.status !== 0)
+      throw new Error(
+        `Database verification failed (${result.status ?? "spawn error"}).`,
+      );
+  }
+  run(
+    [
+      "node_modules/prisma/build/index.js",
+      "migrate",
+      "deploy",
+      "--config",
+      config,
+    ],
+    upgradeEnv,
+  );
+  run(["prisma/seed.mjs"], upgradeEnv);
+  docker(
+    "exec",
+    container,
+    "psql",
+    "-U",
+    "cherry_test",
+    "-d",
+    "cherry_upgrade",
+    "-c",
+    `INSERT INTO "AuthIdentity" ("userId",provider,issuer,subject) SELECT id,'google','https://accounts.google.com','pre-upgrade-controlled' FROM "User" ORDER BY id LIMIT 1`,
+  );
+  const snapshot = () =>
+    docker(
+      "exec",
+      container,
+      "psql",
+      "-U",
+      "cherry_test",
+      "-d",
+      "cherry_upgrade",
+      "-At",
+      "-c",
+      `SELECT ${["User", "AuthIdentity", "Project", "Task", "Session"].map((table) => `(SELECT md5(coalesce(string_agg(row_to_json(t)::text,'' ORDER BY t.id),'')) FROM ${table === "AuthIdentity" ? '(SELECT id,"userId",provider,issuer,subject,"verifiedEmail","linkedAt","createdAt","updatedAt" FROM "AuthIdentity")' : `"${table}"`} t)`).join(" || ")}`,
+    );
+  const before = snapshot();
+  run(["node_modules/prisma/build/index.js", "migrate", "deploy"], upgradeEnv);
+  if (snapshot() !== before)
+    throw new Error("Authentication upgrade changed existing foundation rows.");
+  run(["node_modules/prisma/build/index.js", "migrate", "status"], upgradeEnv);
+  console.info(
+    "FND-04 upgrade preserved existing user, identity and planning rows.",
+  );
   for (const args of [
     ["node_modules/prisma/build/index.js", "migrate", "deploy"],
     ["node_modules/prisma/build/index.js", "migrate", "status"],
@@ -81,14 +177,12 @@ try {
       "prisma/schema.prisma",
       "--exit-code",
     ],
-    ["--test", "test/database/*.test.mjs"],
+    ["--test", "--test-concurrency=1", "test/database/*.test.mjs"],
   ]) {
-    const result = spawnSync(process.execPath, args, { env, stdio: "inherit" });
-    if (result.status !== 0)
-      throw new Error(
-        `Database verification failed (${result.status ?? "spawn error"}).`,
-      );
+    run(args);
   }
+  if (process.env.CHERRY_BROWSER_TESTS === "1") run(["test/browser-smoke.mjs"]);
 } finally {
   if (isCreated) docker("rm", "--force", container);
+  rmSync(baseline, { recursive: true });
 }

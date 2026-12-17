@@ -30,8 +30,8 @@ Cherry é um planejador pessoal que transforma projetos em planos de ação, tar
 
 - **Aprovado:** nome Cherry; estética Cherry sofisticada/editorial; fluxo projeto → plano de ação → tarefas diárias/semanais → Google Agenda; Google e magic link na Foundation; Cleo com identidade verbal, sem avatar obrigatório; padrões de engenharia; baseline arquitetural FND-01 e assets vetoriais aprovados pela mantenedora.
 - **Baseline conceitual:** brand board e roadmap v1 apresentados e bem recebidos; ainda passíveis de refinamento na implementação.
-- **Proposto:** detalhes de implementação da stack, provedor de identidade, regras detalhadas, contratos REST, freemium e critérios quantitativos de qualidade. Validar nas issues correspondentes.
-- **Implementado na Foundation:** base de ferramentas, frontend mínimo, API com health check, PostgreSQL local e persistência inicial com Prisma, migrations e fixtures explícitas. Autenticação, regras de negócio, integrações e infraestrutura de produção permanecem pendentes.
+- **Proposto:** regras detalhadas, contratos REST além dos implementados, freemium e critérios quantitativos de qualidade. Validar nas issues correspondentes.
+- **Implementado na Foundation:** ferramentas, React/NestJS, PostgreSQL/Prisma, migrations, fixtures e autenticação Better Auth com Google OIDC, magic link, sessões e isolamento por usuário. Login externo Google e entrega SMTP de produção ainda dependem da configuração e validação da mantenedora. Integração Calendar, planejamento funcional e produção permanecem pendentes.
 
 A documentação está em português; nomes de arquivos, identificadores de código e módulos em inglês. Nenhum prazo de entrega foi presumido.
 
@@ -44,7 +44,7 @@ A documentação está em português; nomes de arquivos, identificadores de cód
 
 Revisão documental v0.2. Assets vetoriais aprovados para uso; validação técnica de integração, tamanhos e contraste ainda pendente. Licença e hospedagem ainda indefinidas.
 
-## Desenvolvimento local — FND-04
+## Desenvolvimento local — FND-05
 
 Requisitos: Node.js **24.24.0**, pnpm **10.34.10** e Docker com Compose. `.node-version`, `packageManager` e engines mantêm as versões da FND-02. Ative o Node no gerenciador de sua preferência. Se o pnpm já estiver disponível, use-o diretamente; com Corepack disponível, `corepack pnpm` executa a versão fixada. Para os scripts que chamam pnpm, disponibilize seu launcher no PATH (por exemplo, `corepack enable` na sua instalação, por sua iniciativa). No PowerShell com scripts bloqueados, use `pnpm.cmd`; não é preciso alterar a política de execução.
 
@@ -70,6 +70,34 @@ pnpm dev:web
 ```
 
 Abra http://127.0.0.1:5173. A página mínima consulta `/api/v1/health` pelo proxy do Vite e mostra carregamento, conexão confirmada ou indisponibilidade (timeout de cinco segundos). Não representa o design system ou uma tela definitiva. A API usa o adaptador Express padrão do NestJS e escuta apenas em `127.0.0.1`, assim como o servidor Vite. Não é necessário liberar CORS.
+
+### Autenticação local
+
+Preserve seu `.env` e acrescente as novas variáveis de `.env.example`. `AUTH_ORIGIN=http://127.0.0.1:5173` é a origem exata usada no navegador; não misture `localhost` e `127.0.0.1`. Gere um segredo local e coloque-o somente em `AUTH_SECRET` do `.env`:
+
+```sh
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+docker compose --profile mail up -d mailpit
+pnpm --filter @cherry/api db:deploy
+```
+
+O Mailpit opcional captura e-mails localmente em http://127.0.0.1:8025, SMTP `127.0.0.1:1025`, sem credenciais e sem envio real. Imagem fixada em `axllent/mailpit:v1.35.1`, conforme [imagens oficiais](https://mailpit.axllent.org/docs/install/docker/). Não publica portas fora do loopback nem acrescenta volume. Para encerrar apenas a caixa de teste, use `docker compose --profile mail stop mailpit`. Os testes automatizados substituem a fronteira de envio; não dependem dessa caixa.
+
+`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`/`SMTP_PASSWORD` e `SMTP_FROM` configuram Nodemailer. Usuário e senha são opcionais localmente e devem ser fornecidos juntos. Para produção, a mantenedora escolhe SMTP e remetente autorizado, TLS (por exemplo SMTPS 465 com `SMTP_SECURE=true`), quotas, domínio e política de dados. Não foi contratado serviço. Falhas de entrega geram log sanitizado, mantendo a resposta pública genérica; receber a confirmação na tela não comprova entrega.
+
+Para habilitar Google, a mantenedora deve criar/configurar um cliente OAuth **Web** no Google Cloud, preencher `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` no backend e configurar consentimento/usuários de teste. Redirect URI exata:
+
+```text
+http://127.0.0.1:5173/api/v1/auth/engine/callback/google
+```
+
+Use a mesma origem no cliente e em `AUTH_ORIGIN`; em produção, substitua pelo domínio HTTPS e registre a URI correspondente. A API solicita somente `openid email profile`, sem Calendar e sem tokens offline. A ausência do par Google deixa o botão indisponível e mantém o fluxo por e-mail; configuração parcial falha. Não coloque segredos em variáveis `VITE_`. Reinicie os processos após configurar.
+
+Na interface: solicite o link, abra-o no Mailpit e clique em **Confirmar entrada**. O token chega no fragmento, é removido da barra e não é consumido por GET/preview. Para vincular outro método, autentique-se há menos de cinco minutos, use a ação na conta e prove controle no Google ou no e-mail da conta. E-mail coincidente não associa contas automaticamente. Para entrar novamente, saia e use um método já vinculado. O último método não pode ser removido. Não há recuperação administrativa, troca de e-mail ou bypass local.
+
+Sessões duram no máximo 24 horas, sem renovação automática. Cookies HttpOnly/SameSite=Lax, Secure em HTTPS; sem tokens em Web Storage. Em produção, servir SPA/API sob a mesma origem, terminar TLS e não registrar query strings/corpos de autenticação no proxy. O proxy Vite é exclusivamente local. [ADR-012](docs/adr/012-authentication-provider.md) registra fonte de identidade, armazenamento cifrado, limites e custos.
+
+`pnpm check` valida aplicações sem banco. `pnpm test:database` valida também T-22 a T-28 em PostgreSQL descartável: migration em banco vazio, upgrade da FND-04 com dados, seed idempotente e testes HTTP reais. Google/JWKS e entrega de e-mail são fronteiras controladas nesses testes; não equivalem a login real Google ou entregabilidade de produção. Nenhuma migration ou teste desta entrega altera automaticamente o banco local da mantenedora.
 
 ```sh
 curl http://127.0.0.1:3000/api/v1/health
@@ -169,4 +197,4 @@ As fixtures usam UUIDs na faixa `f0040000-0000-4000-8000-*`, e-mails `example.in
 
 `pnpm test:database` exige Docker disponível e a imagem `postgres:18.7-bookworm` (pode ser obtida com `docker pull postgres:18.7-bookworm`). O runner usa container com nome aleatório, porta dinâmica vinculada ao loopback e dados em tmpfs. Ele substitui `DATABASE_URL` apenas nos subprocessos de teste e remove somente o container que criou, inclusive em falhas. Não usa o banco ou volume de desenvolvimento, não executa reset e não depende de variáveis de teste apontando para um banco existente. `pnpm check` continua sem depender de infraestrutura; execute também `pnpm test:database` para validar persistência.
 
-Para FND-05 permanecem a escolha do provedor, persistência ou delegação de `AuthSession`, reautenticação, vinculação e autorização por proprietário. As FKs não substituem esses controles. Não há OAuth, motor de recorrência/agendamento, processamento de outbox ou criptografia de credenciais implementados. A próxima issue só começa após revisão e aprovação da mantenedora.
+FND-05 acrescenta autenticação, sessão delegada com persistência cifrada, reautenticação, vinculação e autorização HTTP por proprietário. As FKs não substituem esses controles. Google Calendar OAuth, motores de recorrência/agendamento, processamento de outbox e criptografia de credenciais Calendar permanecem fora da implementação. A próxima issue só começa após revisão e aprovação da mantenedora.
