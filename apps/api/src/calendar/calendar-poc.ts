@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { CalendarApiError, object, requiredString } from "./calendar-sync";
+import { runSyncProof } from "./calendar-sync-proof";
 
 export const calendarScopes = [
   "https://www.googleapis.com/auth/calendar.app.created",
@@ -68,6 +69,7 @@ export async function runCalendarPoc(
   verifier: string,
   fetcher: typeof fetch = fetch,
   onFailure: (stage: string) => void = () => {},
+  includeSync = true,
 ): Promise<CalendarPocResult> {
   let calendarPath: string | undefined;
   let calendarCreationAttempted = false;
@@ -196,6 +198,11 @@ export async function runCalendarPoc(
       throw new Error("FREEBUSY_NOT_VERIFIED");
     stage = "event-delete";
     await request(eventPath + "?sendUpdates=none", "DELETE");
+    if (includeSync) {
+      await runSyncProof(request, events, (nextStage) => {
+        stage = nextStage;
+      });
+    }
     result = "passed";
   } catch {
     // Provider responses may contain credentials or personal data.
