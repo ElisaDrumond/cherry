@@ -82,7 +82,7 @@ export async function runCalendarPoc(
 ): Promise<CalendarPocResult> {
   let calendarPath: string | undefined;
   let calendarCreationAttempted = false;
-  let result: CalendarPocResult = "failed";
+  let result: CalendarPocResult;
   let accessToken: string | undefined;
   let stage = "authorization-code";
 
@@ -135,14 +135,19 @@ export async function runCalendarPoc(
       }),
     );
     const calendarId = requiredString(calendar.id);
-    if (calendarId === "primary" || !calendarId.endsWith("@group.calendar.google.com"))
+    if (
+      calendarId === "primary" ||
+      !calendarId.endsWith("@group.calendar.google.com")
+    )
       throw new Error("NOT_A_SECONDARY_CALENDAR");
     calendarPath = `/calendars/${encodeURIComponent(calendarId)}`;
 
     const eventId = `c${runId}`;
     const events = `${calendarPath}/events`;
     const eventPath = `${events}/${eventId}`;
-    const start = new Date(Math.ceil(Date.now() / 60_000) * 60_000 + 86_400_000);
+    const start = new Date(
+      Math.ceil(Date.now() / 60_000) * 60_000 + 86_400_000,
+    );
     const end = new Date(start.getTime() + 30 * 60_000);
     const updatedEnd = new Date(start.getTime() + 45 * 60_000);
     const payload = (title: string, finish: Date) => ({
@@ -169,7 +174,8 @@ export async function runCalendarPoc(
     const updated = object(await request(eventPath));
     if (
       updated.summary !== "Cherry POC updated" ||
-      Date.parse(requiredString(object(updated.end).dateTime)) !== updatedEnd.getTime()
+      Date.parse(requiredString(object(updated.end).dateTime)) !==
+        updatedEnd.getTime()
     )
       throw new Error("EVENT_UPDATE_NOT_VERIFIED");
     stage = "freebusy";

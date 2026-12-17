@@ -7,10 +7,7 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { AuthService } from "../auth/auth.service";
-import {
-  createCalendarAuthorization,
-  runCalendarPoc,
-} from "./calendar-poc";
+import { createCalendarAuthorization, runCalendarPoc } from "./calendar-poc";
 
 @Injectable()
 export class CalendarPocService {
@@ -21,7 +18,9 @@ export class CalendarPocService {
     const clientSecret = process.env.CALENDAR_POC_CLIENT_SECRET;
     if (
       process.env.CALENDAR_POC_ENABLED !== "true" ||
-      !["127.0.0.1", "localhost"].includes(new URL(this.auth.config.origin).hostname) ||
+      !["127.0.0.1", "localhost"].includes(
+        new URL(this.auth.config.origin).hostname,
+      ) ||
       !clientId ||
       !clientSecret ||
       clientId === this.auth.config.googleClientId
@@ -42,7 +41,9 @@ export class CalendarPocService {
   async status(headers: Headers) {
     const key = await this.sessionKey(headers);
     const enabled = Boolean(this.config());
-    const result = enabled ? await this.auth.storage.get(`${key}:result`) : null;
+    const result = enabled
+      ? await this.auth.storage.get(`${key}:result`)
+      : null;
     return {
       enabled,
       result:
@@ -64,7 +65,11 @@ export class CalendarPocService {
     if (count > 3) throw new ForbiddenException("CALENDAR_POC_LIMIT");
     const intent = createCalendarAuthorization(config);
     await this.auth.storage.delete(`${key}:result`);
-    await this.auth.storage.set(`${key}:state:${intent.state}`, intent.verifier, 300);
+    await this.auth.storage.set(
+      `${key}:state:${intent.state}`,
+      intent.verifier,
+      300,
+    );
     return { url: intent.url };
   }
 
@@ -76,7 +81,9 @@ export class CalendarPocService {
     if (!state || !/^[A-Za-z0-9_-]{43}$/.test(state))
       throw new UnauthorizedException("INVALID_CALENDAR_STATE");
     // Wrong sessions cannot consume another session's one-time authorization.
-    const verifier = await this.auth.storage.getAndDelete(`${key}:state:${state}`);
+    const verifier = await this.auth.storage.getAndDelete(
+      `${key}:state:${state}`,
+    );
     if (!verifier || !/^[A-Za-z0-9_-]{43}$/.test(verifier))
       throw new UnauthorizedException("INVALID_CALENDAR_STATE");
     const code = params.get("code");

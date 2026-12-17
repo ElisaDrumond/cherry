@@ -199,7 +199,8 @@ export function Authentication({
     let navigating = false;
     try {
       await action();
-      navigating = key === "google" || key === "link-google" || key === "calendar-poc";
+      navigating =
+        key === "google" || key === "link-google" || key === "calendar-poc";
     } catch (error) {
       if (
         user &&

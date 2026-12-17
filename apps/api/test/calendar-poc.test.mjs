@@ -34,7 +34,11 @@ test("Calendar consent requests only dedicated calendar and availability scopes 
   assert.equal(url.searchParams.has("code_verifier"), false);
 });
 
-function controlledGoogle({ denyScopes = false, failCleanup = false, failFreeBusy = false } = {}) {
+function controlledGoogle({
+  denyScopes = false,
+  failCleanup = false,
+  failFreeBusy = false,
+} = {}) {
   const calls = [];
   let event;
   const id = "test@group.calendar.google.com";
@@ -73,7 +77,8 @@ function controlledGoogle({ denyScopes = false, failCleanup = false, failFreeBus
         return json(event);
       }
       if (options.method === "GET") return json(event);
-      if (options.method === "DELETE") return new globalThis.Response(null, { status: 204 });
+      if (options.method === "DELETE")
+        return new globalThis.Response(null, { status: 204 });
     }
     if (path === "/calendar/v3/freeBusy") {
       assert.deepEqual(JSON.parse(options.body).items, [{ id }]);
@@ -81,7 +86,11 @@ function controlledGoogle({ denyScopes = false, failCleanup = false, failFreeBus
         calendars: {
           [id]: failFreeBusy
             ? { errors: [{ reason: "internalError" }] }
-            : { busy: [{ start: event.start.dateTime, end: event.end.dateTime }] },
+            : {
+                busy: [
+                  { start: event.start.dateTime, end: event.end.dateTime },
+                ],
+              },
         },
       });
     }
@@ -94,16 +103,23 @@ function controlledGoogle({ denyScopes = false, failCleanup = false, failFreeBus
 
 test("POC refreshes credentials and verifies CRUD, freeBusy and cleanup on a dedicated calendar", async () => {
   const google = controlledGoogle();
-  assert.equal(await runCalendarPoc(config, "code", "verifier", google.fetcher), "passed");
-  assert.deepEqual(google.calls.map((call) => call.method), [
-    "POST", "POST", "POST", "POST", "PUT", "GET", "POST", "DELETE", "DELETE",
-  ]);
+  assert.equal(
+    await runCalendarPoc(config, "code", "verifier", google.fetcher),
+    "passed",
+  );
+  assert.deepEqual(
+    google.calls.map((call) => call.method),
+    ["POST", "POST", "POST", "POST", "PUT", "GET", "POST", "DELETE", "DELETE"],
+  );
   assert.ok(google.calls.every((call) => !call.path.includes("primary")));
 });
 
 test("missing scopes prevent writes, and failed freeBusy still cleans up", async () => {
   const denied = controlledGoogle({ denyScopes: true });
-  assert.equal(await runCalendarPoc(config, "code", "verifier", denied.fetcher), "failed");
+  assert.equal(
+    await runCalendarPoc(config, "code", "verifier", denied.fetcher),
+    "failed",
+  );
   assert.equal(denied.calls.length, 1);
   const broken = controlledGoogle({ failFreeBusy: true });
   const failures = [];
@@ -116,5 +132,8 @@ test("missing scopes prevent writes, and failed freeBusy still cleans up", async
   assert.deepEqual(failures, ["freebusy"]);
   assert.equal(broken.calls.at(-1).method, "DELETE");
   const cleanup = controlledGoogle({ failCleanup: true });
-  assert.equal(await runCalendarPoc(config, "code", "verifier", cleanup.fetcher), "cleanup-required");
+  assert.equal(
+    await runCalendarPoc(config, "code", "verifier", cleanup.fetcher),
+    "cleanup-required",
+  );
 });

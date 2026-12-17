@@ -1,12 +1,16 @@
 import { request } from "./auth-api";
 
-export type CalendarPocResult = "passed" | "failed" | "denied" | "cleanup-required";
+export type CalendarPocResult =
+  "passed" | "failed" | "denied" | "cleanup-required";
 
 function object(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-export async function calendarPocStatus() {
+export async function calendarPocStatus(): Promise<{
+  enabled: boolean;
+  result: CalendarPocResult | null;
+}> {
   const value = await request("/calendar/poc");
   if (!object(value) || typeof value.enabled !== "boolean")
     throw new Error("Configuração da POC indisponível.");
@@ -27,7 +31,10 @@ export async function startCalendarPoc() {
   if (!object(value) || typeof value.url !== "string")
     throw new Error("Redirecionamento inválido.");
   const url = new URL(value.url);
-  if (url.origin !== "https://accounts.google.com" || url.pathname !== "/o/oauth2/v2/auth")
+  if (
+    url.origin !== "https://accounts.google.com" ||
+    url.pathname !== "/o/oauth2/v2/auth"
+  )
     throw new Error("Redirecionamento inválido.");
   window.location.assign(url.toString());
 }
