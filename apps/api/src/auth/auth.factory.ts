@@ -199,7 +199,11 @@ export function createAuthentication(
           after: async (session) => {
             // Linking a new identity is not a separate login event.
             if (authOperation.getStore()?.linkUserId) return;
-            await recordLogin(prisma, session.userId, new Date(session.createdAt));
+            await recordLogin(
+              prisma,
+              session.userId,
+              new Date(session.createdAt),
+            );
           },
         },
       },

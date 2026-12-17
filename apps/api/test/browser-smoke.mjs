@@ -217,7 +217,10 @@ try {
   });
   await command("Page.navigate", { url: origin });
   await waitFor("Boolean(document.querySelector('.cherry-gate'))");
-  assert.equal(await evaluate("Boolean(document.querySelector('#login-email'))"), false);
+  assert.equal(
+    await evaluate("Boolean(document.querySelector('#login-email'))"),
+    false,
+  );
   await evaluate("window.releaseCherryProfile()");
   await waitFor(
     "document.querySelector('#login-email') && !document.querySelector('form button').disabled",
@@ -246,18 +249,24 @@ try {
     true,
   );
   const staleEmail = "stale-link@example.invalid";
-  const oldLinkResponse = await globalThis.fetch(`${origin}/api/v1/auth/email/request`, {
-    method: "POST",
-    headers: { origin, "content-type": "application/json" },
-    body: JSON.stringify({ email: staleEmail }),
-  });
+  const oldLinkResponse = await globalThis.fetch(
+    `${origin}/api/v1/auth/email/request`,
+    {
+      method: "POST",
+      headers: { origin, "content-type": "application/json" },
+      body: JSON.stringify({ email: staleEmail }),
+    },
+  );
   assert.equal(oldLinkResponse.status, 202);
   const oldLink = deliveries.at(-1);
-  const replacementResponse = await globalThis.fetch(`${origin}/api/v1/auth/email/request`, {
-    method: "POST",
-    headers: { origin, "content-type": "application/json" },
-    body: JSON.stringify({ email: staleEmail }),
-  });
+  const replacementResponse = await globalThis.fetch(
+    `${origin}/api/v1/auth/email/request`,
+    {
+      method: "POST",
+      headers: { origin, "content-type": "application/json" },
+      body: JSON.stringify({ email: staleEmail }),
+    },
+  );
   assert.equal(replacementResponse.status, 202);
   assert.notEqual(deliveries.at(-1), oldLink);
   await command("Page.removeScriptToEvaluateOnNewDocument", {
@@ -278,7 +287,10 @@ try {
   await waitFor(
     "document.querySelector('form button')?.textContent.startsWith('Reenviar em ')",
   );
-  assert.equal(await evaluate("document.querySelector('form button').disabled"), true);
+  assert.equal(
+    await evaluate("document.querySelector('form button').disabled"),
+    true,
+  );
   assert.equal(
     await evaluate(
       "JSON.parse(sessionStorage.getItem('cherry:email-cooldown')).attempts",
@@ -324,7 +336,9 @@ try {
     await evaluate("Boolean(document.querySelector('#login-email'))"),
     false,
   );
-  await evaluate("window.releaseCherryProfile(); window.fetch = window.originalCherryFetch");
+  await evaluate(
+    "window.releaseCherryProfile(); window.fetch = window.originalCherryFetch",
+  );
   await waitFor("document.body.textContent.includes('Sessão ativa:')");
   assert.equal(
     await evaluate("sessionStorage.getItem('cherry:email-cooldown')"),
@@ -376,10 +390,14 @@ try {
     "Revogar esta sessão",
   );
   assert.equal(
-    await evaluate("document.querySelectorAll('button[data-blocked]').length > 0"),
+    await evaluate(
+      "document.querySelectorAll('button[data-blocked]').length > 0",
+    ),
     true,
   );
-  await evaluate("window.releaseCherryAction(); window.fetch = window.originalCherryFetch");
+  await evaluate(
+    "window.releaseCherryAction(); window.fetch = window.originalCherryFetch",
+  );
   await waitFor(
     "document.querySelector('.cherry-snackbar[data-visible]')?.textContent.includes('Sessão revogada. Entre novamente.')",
   );
@@ -387,9 +405,7 @@ try {
     await evaluate("fetch('/api/v1/me').then(response => response.status)"),
     401,
   );
-  await waitFor(
-    "!document.querySelector('.cherry-snackbar[data-visible]')",
-  );
+  await waitFor("!document.querySelector('.cherry-snackbar[data-visible]')");
   await requestLink();
   await command("Page.navigate", { url: deliveries.at(-1) });
   await waitFor(

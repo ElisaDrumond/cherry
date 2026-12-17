@@ -22,15 +22,16 @@ export function describeSessionDevice(userAgent: unknown) {
           : /Linux/i.test(ua)
             ? "Linux"
             : null;
-  const device = /iPad|Tablet/i.test(ua) ||
+  const device =
+    /iPad|Tablet/i.test(ua) ||
     (operatingSystem === "Android" && !/Mobile/i.test(ua))
-    ? "tablet"
-    : /Mobile|iPhone|iPod/i.test(ua)
-      ? "mobile"
-      : operatingSystem === "Windows" ||
-          operatingSystem === "macOS" ||
-          operatingSystem === "Linux"
-        ? "desktop"
-        : null;
+      ? "tablet"
+      : /Mobile|iPhone|iPod/i.test(ua)
+        ? "mobile"
+        : operatingSystem === "Windows" ||
+            operatingSystem === "macOS" ||
+            operatingSystem === "Linux"
+          ? "desktop"
+          : null;
   return { browser, operatingSystem, device };
 }

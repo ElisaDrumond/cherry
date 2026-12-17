@@ -53,8 +53,7 @@ export function parseEmailCooldown(value: string | null): EmailCooldown | null {
       !Number.isSafeInteger(parsed.requestedAt) ||
       parsed.requestedAt < 0 ||
       typeof parsed.retryAt !== "number" ||
-      parsed.retryAt !==
-        parsed.requestedAt + delays[parsed.attempts - 1] * 1000
+      parsed.retryAt !== parsed.requestedAt + delays[parsed.attempts - 1] * 1000
     )
       return null;
     return {

@@ -16,10 +16,11 @@ test("email resend cooldown grows and resets after inactivity", () => {
   assert.equal(remainingSeconds(second, 31000), 60);
   const third = nextEmailCooldown(second, 91000);
   assert.equal(remainingSeconds(third, 91000), 900);
-  assert.deepEqual(
-    nextEmailCooldown(third, third.retryAt),
-    { attempts: 1, requestedAt: third.retryAt, retryAt: third.retryAt + 30000 },
-  );
+  assert.deepEqual(nextEmailCooldown(third, third.retryAt), {
+    attempts: 1,
+    requestedAt: third.retryAt,
+    retryAt: third.retryAt + 30000,
+  });
   assert.equal(formatCooldown(900), "15:00");
   assert.equal(formatCooldown(61), "1:01");
   assert.equal(formatCooldown(9), "0:09");

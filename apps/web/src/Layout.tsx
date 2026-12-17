@@ -51,7 +51,9 @@ export function Layout({
             </p>
           </div>
         )}
-        {!isAuthenticated && <div className="cherry-orbit" aria-hidden="true" />}
+        {!isAuthenticated && (
+          <div className="cherry-orbit" aria-hidden="true" />
+        )}
         <p className="cherry-sidebar-footer cherry-eyebrow">
           Cherry · Foundation
         </p>

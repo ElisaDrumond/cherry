@@ -36,9 +36,6 @@ export function App() {
   }, []);
 
   return (
-    <Authentication
-      connection={status}
-      connectionMessage={messages[status]}
-    />
+    <Authentication connection={status} connectionMessage={messages[status]} />
   );
 }

@@ -71,8 +71,10 @@ export function Authentication({
   const [didGoogleFail] = useState(() =>
     new URLSearchParams(window.location.search).has("authError"),
   );
-  const [linkIntent] = useState(() =>
-    new URLSearchParams(window.location.hash.slice(1)).get("purpose") === "link",
+  const [linkIntent] = useState(
+    () =>
+      new URLSearchParams(window.location.hash.slice(1)).get("purpose") ===
+      "link",
   );
   const [token, setToken] = useState(() =>
     window.location.pathname === "/auth/confirm"
@@ -338,8 +340,8 @@ export function Authentication({
         {token ? (
           <div className="cherry-panel">
             <p>
-              Confirme para utilizar o link recebido por e-mail. Ele expira em 15
-              minutos e pode ser usado uma vez.
+              Confirme para utilizar o link recebido por e-mail. Ele expira em
+              15 minutos e pode ser usado uma vez.
             </p>
             {linkIntent && !user && (
               <p className="cherry-muted">
@@ -446,8 +448,8 @@ export function Authentication({
               </Button>
             </form>
             <p className="cherry-muted">
-              Seus métodos de entrada precisam ser vinculados por você. Entrar com
-              Google não conecta sua agenda.
+              Seus métodos de entrada precisam ser vinculados por você. Entrar
+              com Google não conecta sua agenda.
             </p>
           </>
         ) : (
@@ -483,14 +485,16 @@ export function Authentication({
                 Métodos de entrada
               </h2>
               <p className="cherry-muted">
-                Para vincular, remover ou revogar, entre novamente há menos de cinco
-                minutos. Use “Sair” e um método já vinculado.
+                Para vincular, remover ou revogar, entre novamente há menos de
+                cinco minutos. Use “Sair” e um método já vinculado.
               </p>
               <ul className="cherry-record-list">
                 {methods.map((method) => (
                   <li key={method.id} className="cherry-record">
                     <span>
-                      {method.provider === "email" ? "Link por e-mail" : "Google"}
+                      {method.provider === "email"
+                        ? "Link por e-mail"
+                        : "Google"}
                     </span>
                     <Button
                       variant="secondary"
@@ -508,7 +512,8 @@ export function Authentication({
                         })
                       }
                     >
-                      Remover {method.provider === "email" ? "e-mail" : "Google"}
+                      Remover{" "}
+                      {method.provider === "email" ? "e-mail" : "Google"}
                     </Button>
                   </li>
                 ))}
@@ -519,7 +524,9 @@ export function Authentication({
                   disabled={!isGoogleEnabled}
                   blocked={isBusy}
                   busy={pendingAction === "link-google"}
-                  onClick={() => void run("link-google", () => api.google(true))}
+                  onClick={() =>
+                    void run("link-google", () => api.google(true))
+                  }
                 >
                   Vincular Google
                 </Button>
@@ -627,7 +634,8 @@ export function Authentication({
                         })
                       }
                     >
-                      Revogar {session.isCurrent ? "esta sessão" : "outra sessão"}
+                      Revogar{" "}
+                      {session.isCurrent ? "esta sessão" : "outra sessão"}
                     </Button>
                   </li>
                 ))}
