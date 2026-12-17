@@ -4,7 +4,10 @@ import { Logger } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module";
 import { parsePort } from "./port";
-import { apiSecurityHeaders } from "./security/api-security-headers";
+import {
+  apiNotFound,
+  apiSecurityHeaders,
+} from "./security/api-security-headers";
 
 async function bootstrap(): Promise<void> {
   const port = parsePort(process.env.API_PORT);
@@ -13,6 +16,8 @@ async function bootstrap(): Promise<void> {
     app.use(apiSecurityHeaders);
     app.setGlobalPrefix("api/v1");
     app.enableShutdownHooks();
+    await app.init();
+    app.use(apiNotFound);
     await app.listen(port, "127.0.0.1");
   } catch (error) {
     try {
