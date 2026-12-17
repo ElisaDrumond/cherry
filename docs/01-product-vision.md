@@ -46,3 +46,7 @@ Inclui planejamento individual, recorrências, agenda própria, integração Goo
 ## Hipóteses de sucesso (sem metas numéricas aprovadas)
 
 Medir ativação (primeiro projeto + plano + tarefa), conversão de tarefa em sessão, conclusão por período, retorno semanal, frequência de conflitos e falhas de sincronização. Não coletar conteúdo das tarefas como telemetria. Validar se usuários conseguem planejar e executar sem recorrer a ferramentas paralelas.
+
+## Gate do MVP — FND-01 (proposta)
+
+Release v0.3: pessoa entra por Google ou magic link, cria projeto/plano/tarefa (única ou recorrente), agenda uma ocorrência, vê a sessão em Meu Dia, conecta opcionalmente Google Calendar e acompanha sincronização; pode reagendar e concluir ocorrência na Cherry sem depender do fim do evento. Desconexão não apaga planejamento. Visão anual pode ser timeline simples; visões mensal/semanal/diária e revisão de conflitos são essenciais. Exportação básica, exclusão de conta, isolamento, acessibilidade e responsividade desde o MVP. Não inclui IA/Cleo funcional, colaboração, cobrança, aplicativo nativo, calendário de terceiros além do Google, templates avançados ou analytics avançado. Sem datas comprometidas. Critérios técnicos de saída no [roadmap](08-development-roadmap.md) e [testes](09-testing-strategy.md).
