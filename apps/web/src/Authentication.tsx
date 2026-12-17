@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as api from "./auth-api";
 import { Button } from "./Button";
+import { CalendarPoc } from "./CalendarPoc";
 import { Layout } from "./Layout";
 import { Snackbar } from "./Snackbar";
 import {
@@ -198,7 +199,8 @@ export function Authentication({
     let navigating = false;
     try {
       await action();
-      navigating = key === "google" || key === "link-google";
+      navigating =
+        key === "google" || key === "link-google" || key === "calendar-poc";
     } catch (error) {
       if (
         user &&
@@ -554,6 +556,12 @@ export function Authentication({
                 </Button>
               )}
             </section>
+            <CalendarPoc
+              key={user.id}
+              blocked={isBusy}
+              busy={pendingAction === "calendar-poc"}
+              onStart={(action) => void run("calendar-poc", action)}
+            />
             <section
               id="auth-sessions"
               className="cherry-panel"
