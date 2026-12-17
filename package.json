@@ -17,7 +17,9 @@
     "db:up": "docker compose up -d --wait postgres",
     "db:down": "docker compose down",
     "db:status": "docker compose ps",
+    "db:studio": "pnpm --filter @cherry/api db:studio",
     "test": "pnpm -r test",
+    "test:database": "pnpm --filter @cherry/api test:database",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm build && pnpm test"
   },
   "devDependencies": {

@@ -31,7 +31,7 @@ Cherry é um planejador pessoal que transforma projetos em planos de ação, tar
 - **Aprovado:** nome Cherry; estética Cherry sofisticada/editorial; fluxo projeto → plano de ação → tarefas diárias/semanais → Google Agenda; Google e magic link na Foundation; Cleo com identidade verbal, sem avatar obrigatório; padrões de engenharia; baseline arquitetural FND-01 e assets vetoriais aprovados pela mantenedora.
 - **Baseline conceitual:** brand board e roadmap v1 apresentados e bem recebidos; ainda passíveis de refinamento na implementação.
 - **Proposto:** detalhes de implementação da stack, provedor de identidade, regras detalhadas, contratos REST, freemium e critérios quantitativos de qualidade. Validar nas issues correspondentes.
-- **Implementado na Foundation:** base de ferramentas, frontend mínimo, API com health check e PostgreSQL local. Autenticação, regras de negócio, integrações e infraestrutura de produção permanecem pendentes.
+- **Implementado na Foundation:** base de ferramentas, frontend mínimo, API com health check, PostgreSQL local e persistência inicial com Prisma, migrations e fixtures explícitas. Autenticação, regras de negócio, integrações e infraestrutura de produção permanecem pendentes.
 
 A documentação está em português; nomes de arquivos, identificadores de código e módulos em inglês. Nenhum prazo de entrega foi presumido.
 
@@ -44,7 +44,7 @@ A documentação está em português; nomes de arquivos, identificadores de cód
 
 Revisão documental v0.2. Assets vetoriais aprovados para uso; validação técnica de integração, tamanhos e contraste ainda pendente. Licença e hospedagem ainda indefinidas.
 
-## Desenvolvimento local — FND-03
+## Desenvolvimento local — FND-04
 
 Requisitos: Node.js **24.24.0**, pnpm **10.34.10** e Docker com Compose. `.node-version`, `packageManager` e engines mantêm as versões da FND-02. Ative o Node no gerenciador de sua preferência. Se o pnpm já estiver disponível, use-o diretamente; com Corepack disponível, `corepack pnpm` executa a versão fixada. Para os scripts que chamam pnpm, disponibilize seu launcher no PATH (por exemplo, `corepack enable` na sua instalação, por sua iniciativa). No PowerShell com scripts bloqueados, use `pnpm.cmd`; não é preciso alterar a política de execução.
 
@@ -53,7 +53,11 @@ Na raiz, instale com lockfile congelado e copie `.env.example` para `.env` (Powe
 ```sh
 pnpm install --frozen-lockfile
 pnpm db:up
+pnpm --filter @cherry/api db:deploy
+pnpm --filter @cherry/api db:seed
 ```
+
+Confira `DATABASE_URL` no `.env` antes de aplicar migrations. As credenciais e a porta devem corresponder ao seu PostgreSQL local; valores personalizados precisam ser codificados para URL. Preserve o `.env` existente e adicione apenas as variáveis novas. `db:seed` é opcional e explícito; não roda na inicialização e não sobrescreve linhas existentes.
 
 Em dois terminais separados, na raiz:
 
@@ -72,7 +76,7 @@ curl http://127.0.0.1:3000/api/v1/health
 curl http://127.0.0.1:5173/api/v1/health
 ```
 
-Ambas as consultas devem retornar HTTP 200 com `{"status":"ok"}`. No PowerShell, use `curl.exe` ou `Invoke-RestMethod`. Esse endpoint confirma que a API responde; não testa o PostgreSQL, pois ainda não há consumidor de persistência. O proxy pertence ao servidor de desenvolvimento: `vite preview` e o build estático não incluem um proxy de produção.
+Ambas as consultas devem retornar HTTP 200 com `{"status":"ok"}`. No PowerShell, use `curl.exe` ou `Invoke-RestMethod`. Esse endpoint mantém o contrato de liveness e não consulta o PostgreSQL a cada requisição. A API verifica a conexão com o banco ao iniciar e fecha o pool ao encerrar; exige `DATABASE_URL` válida e banco disponível. Não há endpoint de readiness adicional. O proxy pertence ao servidor de desenvolvimento: `vite preview` e o build estático não incluem um proxy de produção.
 
 | Variável            | Padrão do exemplo   | Consumidor                                                                                     |
 | ------------------- | ------------------- | ---------------------------------------------------------------------------------------------- |
@@ -82,11 +86,11 @@ Ambas as consultas devem retornar HTTP 200 com `{"status":"ok"}`. No PowerShell,
 | `POSTGRES_DB`       | `cherry`            | Banco local; obrigatório no Compose                                                            |
 | `POSTGRES_PORT`     | `5432`              | Porta no host, vinculada a 127.0.0.1; altere se ocupada                                        |
 
-A API lê `.env` da raiz pelo suporte nativo do Node; o Vite lê apenas `API_` para configurar seu proxy no servidor. Nenhuma credencial de banco é injetada no bundle web. Reinicie ambos os processos se alterar `API_PORT`. Variáveis já exportadas no terminal têm precedência sobre o arquivo.
+A API e os comandos Prisma leem `.env` da raiz pelo suporte nativo do Node. `DATABASE_URL` é obrigatória para a conexão da API e para migrations/seed; o exemplo usa `postgresql://cherry_local:cherry_local_only@127.0.0.1:5432/cherry`. Geração/validação do Client não precisam de um banco ativo. O Vite lê apenas `API_` para configurar seu proxy no servidor; nenhuma credencial de banco é injetada no bundle web. Reinicie os processos após alterar sua configuração. Variáveis já exportadas no terminal têm precedência sobre o arquivo.
 
 ### PostgreSQL
 
-Imagem fixada em `postgres:18.7-bookworm`, versão estável e suportada da linha 18, compatível com a futura integração Prisma. O volume `cherry_postgres_data` monta `/var/lib/postgresql`, conforme a convenção da imagem PostgreSQL 18. Nenhum schema de domínio, tabela, migration, fixture ou ORM foi adicionado.
+Imagem fixada em `postgres:18.7-bookworm`. O Compose da FND-03 e o volume `cherry_postgres_data` foram preservados. O volume monta `/var/lib/postgresql`, conforme a convenção da imagem PostgreSQL 18. O schema físico, suas diferenças em relação ao modelo lógico e o diagrama estão em [Domínio](docs/04-domain-model.md#modelo-físico-inicial--fnd-04).
 
 ```sh
 docker compose config --quiet
@@ -100,15 +104,16 @@ Os comandos acima usam os nomes do exemplo; adapte-os se alterar usuário ou ban
 
 ### Qualidade e builds
 
-| Comando                             | Responsabilidade                                                              |
-| ----------------------------------- | ----------------------------------------------------------------------------- |
-| `pnpm lint`                         | ESLint 10, TypeScript recomendado, React Hooks e React Refresh; zero warnings |
-| `pnpm format:check` / `pnpm format` | Verifica / aplica Prettier com LF                                             |
-| `pnpm typecheck`                    | Configuração ESLint e ambos os apps com TypeScript strict, sem emissão        |
-| `pnpm build`                        | Builds NestJS e Vite; saídas em `apps/api/dist` e `apps/web/dist`             |
-| `pnpm test`                         | Testes pequenos de configuração, endpoint HTTP e cliente de health check      |
-| `pnpm check`                        | Lint, formatação, tipagem, builds e testes                                    |
-| `pnpm audit`                        | Consulta os avisos conhecidos das dependências                                |
+| Comando                             | Responsabilidade                                                                                                                |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm lint`                         | ESLint 10, TypeScript recomendado, React Hooks e React Refresh; zero warnings                                                   |
+| `pnpm format:check` / `pnpm format` | Verifica / aplica Prettier com LF                                                                                               |
+| `pnpm typecheck`                    | Configuração ESLint e ambos os apps com TypeScript strict, sem emissão                                                          |
+| `pnpm build`                        | Builds NestJS e Vite; saídas em `apps/api/dist` e `apps/web/dist`                                                               |
+| `pnpm test`                         | Testes pequenos de configuração, endpoint HTTP e cliente de health check                                                        |
+| `pnpm test:database`                | Cria PostgreSQL descartável, aplica migrations, executa seed duas vezes, verifica drift e testa integridade e integração NestJS |
+| `pnpm check`                        | Lint, formatação, tipagem, builds e testes                                                                                      |
+| `pnpm audit`                        | Consulta os avisos conhecidos das dependências                                                                                  |
 
 Depois do build, `pnpm --filter @cherry/api start` executa a API compilada e `pnpm --filter @cherry/web preview` serve o frontend estático para inspeção. A comunicação entre eles nesse modo exige um proxy same-origin, ainda fora do escopo de infraestrutura desta entrega.
 
@@ -132,4 +137,36 @@ Todas as dependências diretas estão fixadas e o lockfile registra as transitiv
 
 Referências oficiais: [React com Vite](https://react.dev/learn/build-a-react-app-from-scratch), [Vite 8](https://vite.dev/blog/announcing-vite8.html), [Tailwind com Vite](https://tailwindcss.com/docs/installation/using-vite), [NestJS](https://docs.nestjs.com/first-steps), [TypeScript](https://www.typescriptlang.org/tsconfig/), [ESLint flat config](https://eslint.org/docs/latest/use/configure/configuration-files), [PostgreSQL 18.7](https://www.postgresql.org/docs/18/release-18-7.html), [imagem PostgreSQL](https://hub.docker.com/_/postgres) e [compatibilidade Prisma 7](https://docs.prisma.io/docs/orm/v7/reference/supported-databases).
 
-A próxima etapa é FND-04: definir Prisma, schema e migrations junto à API, com testes relevantes e sem duplicar a fonte do schema. Essa etapa só começa após revisão e aprovação da mantenedora.
+### Persistência, migrations e fixtures
+
+Prisma CLI, Client e adaptador PostgreSQL estão fixados em **7.10.1**, com driver `pg` **8.23.1**. Prisma 8 ainda era release candidate na seleção desta entrega. Node 24.24.0, TypeScript 6.0.3, NestJS 12.7.2 e PostgreSQL 18.7 foram mantidos e validados em execução real. Um override restrito a `@prisma/config>effect` aplica **3.22.1**, corrigindo [GHSA-7589-6fvf-x4pw](https://github.com/advisories/GHSA-7589-6fvf-x4pw) sem mudar a versão principal dessa dependência.
+
+A única fonte dos modelos é `apps/api/prisma/schema.prisma`. O Client CommonJS é gerado em `apps/api/src/generated/prisma`, ignorado no Git, lint e Prettier por ser saída de ferramenta; a compilação ainda inclui o código gerado. Dev, build e typecheck geram o Client antes de usá-lo. Não há postinstall automático, repositories genéricos ou entidades ORM expostas ao frontend.
+
+| Comando na raiz                                                  | Responsabilidade                                                  |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `pnpm --filter @cherry/api db:generate`                          | Gerar o Prisma Client                                             |
+| `pnpm --filter @cherry/api db:validate`                          | Validar o schema                                                  |
+| `pnpm --filter @cherry/api db:deploy`                            | Aplicar migrations pendentes no banco de `DATABASE_URL`           |
+| `pnpm --filter @cherry/api db:status`                            | Consultar o histórico das migrations                              |
+| `pnpm --filter @cherry/api db:migrate --name descriptive_change` | Criar/evoluir migrations em um banco local de trabalho apropriado |
+| `pnpm --filter @cherry/api db:seed`                              | Compilar e inserir explicitamente as fixtures                     |
+
+Para visualizar e editar os dados locais pelo Prisma Studio, execute `pnpm db:studio` na raiz e abra o endereço exibido pela CLI. O script roda no contexto da API e carrega o `.env` da raiz, como os demais comandos Prisma. Use apenas com o banco de desenvolvimento e confira a `DATABASE_URL` antes de editar registros.
+
+O `db:status` da raiz consulta os containers; o comando filtrado da API consulta migrations. Não usar `db push` como substituto do histórico. Não usar `migrate reset`, apagar volumes ou aceitar sugestões de reset sobre um banco existente sem autorização. `migrate dev` usa shadow database; seu usuário precisa da permissão correspondente ou de uma configuração explícita em um ambiente de trabalho isolado.
+
+Migrations versionadas, ambas transacionais:
+
+- `20261217000100_initial_schema`: tabelas, enums, FKs e índices representáveis no Prisma.
+- `20261217000200_integrity`: checks, extensão `btree_gist`, exclusão de sobreposição de sessões e índices únicos parciais de conexões/mapeamentos ativos. A role de migrations precisa poder instalar a extensão.
+
+Não editar migrations já aplicadas. Para evolução, gerar e revisar uma nova migration, incluindo o SQL complementar necessário, e validar novamente em banco vazio. O teste compara banco e schema com `migrate diff --exit-code`; o Prisma não representa todas as constraints SQL, portanto esse diff cobre apenas os recursos suportados. Os testes de invariantes complementam essa verificação. Nunca remover checks ou índices SQL customizados apenas para eliminar avisos do Prisma.
+
+Em falha, interromper a implantação, verificar `migrate status`, logs restritos e `_prisma_migrations`, avaliar backup e preservar dados. Priorizar forward-fix por nova migration. `migrate resolve` exige diagnóstico do estado real; não equivale a rollback. Não há down migration ou restauração de produção implementada nesta etapa. Ensaios e decisões de recuperação operacional permanecem pendentes antes de produção.
+
+As fixtures usam UUIDs na faixa `f0040000-0000-4000-8000-*`, e-mails `example.invalid`, datas e timestamps fixos. São 26 registros: dois usuários, duas áreas, dois projetos, dois planos, quatro tarefas (incluindo Inbox e recorrente), um item de checklist, uma regra semanal, cinco ocorrências, dois estados de checklist, quatro sessões e uma disponibilidade. Não há identidades de login, senhas ou tokens fictícios. A seed usa uma transação e upserts com atualização vazia: reexecutá-la não duplica dados, apaga registros ou desfaz edições locais. Colisões incompatíveis falham e fazem rollback, sem reset automático.
+
+`pnpm test:database` exige Docker disponível e a imagem `postgres:18.7-bookworm` (pode ser obtida com `docker pull postgres:18.7-bookworm`). O runner usa container com nome aleatório, porta dinâmica vinculada ao loopback e dados em tmpfs. Ele substitui `DATABASE_URL` apenas nos subprocessos de teste e remove somente o container que criou, inclusive em falhas. Não usa o banco ou volume de desenvolvimento, não executa reset e não depende de variáveis de teste apontando para um banco existente. `pnpm check` continua sem depender de infraestrutura; execute também `pnpm test:database` para validar persistência.
+
+Para FND-05 permanecem a escolha do provedor, persistência ou delegação de `AuthSession`, reautenticação, vinculação e autorização por proprietário. As FKs não substituem esses controles. Não há OAuth, motor de recorrência/agendamento, processamento de outbox ou criptografia de credenciais implementados. A próxima issue só começa após revisão e aprovação da mantenedora.

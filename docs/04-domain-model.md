@@ -1,6 +1,6 @@
 # 04 — Domain Model
 
-Estado: proposta · nomenclatura de código em inglês.
+Estado: modelo lógico de referência; schema físico inicial implementado na FND-04, com limites e diferenças registrados abaixo. Nomenclatura de código em inglês.
 
 ## Modelo lógico
 
@@ -85,3 +85,58 @@ Tempo planejado = duração das sessões não canceladas no intervalo, recortada
 - Não remover o último método de acesso. Vinculação/desvinculação e exclusão exigem autenticação recente; revogar sessões conforme política.
 - `GoogleConnection` é independente de `AuthIdentity`; desconectar Calendar não exclui usuário, tarefas ou sessão Cherry. Uma conta Google de integração pode diferir da de login.
 - `AuthSession` é modelo lógico; persistência e tokens de magic link podem ser gerenciados pelo provedor escolhido. Não persistir tokens em claro.
+
+## Modelo físico inicial — FND-04
+
+```mermaid
+erDiagram
+  User ||--o{ AuthIdentity : identifies
+  User ||--o{ Area : owns
+  User ||--o{ Project : owns
+  Area o|--o{ Project : groups
+  Project ||--o{ ActionPlan : contains
+  ActionPlan o|--o{ Task : organizes
+  User ||--o{ Task : owns
+  Task ||--o{ ChecklistItem : contains
+  Task ||--o| RecurrenceRule : repeats
+  Task ||--o{ TaskOccurrence : generates
+  TaskOccurrence ||--o{ ChecklistItemState : records
+  ChecklistItem ||--o{ ChecklistItemState : tracks
+  TaskOccurrence ||--o{ Session : schedules
+  User ||--o{ AvailabilityRule : configures
+  User ||--o{ GoogleConnection : selects
+  GoogleConnection ||--o{ EventMapping : maps
+  Session ||--o{ EventMapping : links
+  GoogleConnection ||--o| SyncCursor : resumes
+  User ||--o{ OutboxEvent : owns
+```
+
+A fonte canônica dos modelos é `apps/api/prisma/schema.prisma`; o histórico em `apps/api/prisma/migrations` inclui o SQL complementar que o Prisma não representa. Não há outro schema, ORM no frontend ou comportamento de domínio implementado nesta etapa.
+
+- Todas as entidades da tabela lógica são persistidas, exceto `AuthSession`, deliberadamente pendente do provedor e mecanismo de sessão da FND-05. Não há tabela de senhas, tokens de login ou magic links.
+- `ChecklistItemState` normaliza `TaskOccurrence.checklistState`: uma linha por ocorrência/item, com `isDone` e FKs compostas por proprietário, tarefa e ocorrência/item. Isso impede associar um item de outra tarefa ou conta e permite conclusões distintas em ocorrências diferentes.
+- UUIDs são gerados pelo PostgreSQL (`gen_random_uuid()`). Datas civis usam `DATE`, instantes `TIMESTAMPTZ(3)` e horários locais de disponibilidade `TIME(0)`, sempre com timezone armazenado separadamente. A futura camada de aplicação deve validar identificadores IANA e interpretar horários civis explicitamente. O banco não resolve políticas de DST, séries ou janelas que cruzam a meia-noite.
+- `createdAt` e `updatedAt` têm valor inicial no banco. `@updatedAt` é mantido pelo Prisma; SQL externo deve atualizar esse campo explicitamente. `version` positiva é armazenada nos recursos editáveis, mas sua comparação e incremento atômicos pertencem aos futuros casos de uso; não há controle otimista automático nesta entrega.
+- FKs `Restrict` em exclusão e atualização preservam associações e histórico; nenhum filho é apagado em cascata. Arquivamento/cancelamento usam os campos e estados documentados. Exclusão de conta e retenção exigirão operação explícita, ordenada e transacional após aprovação da política; não confundir `Restrict` com exclusão de conta já implementada.
+- E-mail é contato, sem chave única para identidade externa ou vínculo automático. A identidade externa é única por `(issuer, subject)`. Prioridade permanece texto opcional, pois a enumeração completa ainda não foi aprovada; provedor de identidade também permanece texto, sem antecipar uma lista de provedores.
+- Os estados aprovados de planejamento, ocorrência, sessão e sincronização são enums; frequência é `DAILY`, `WEEKLY` ou `MONTHLY`. Não há estado derivado de atraso ou encerramento por passagem do tempo.
+
+### Garantias no banco
+
+FKs compostas incorporam `ownerId` em todas as associações de recursos, inclusive projeto/área, plano/projeto, tarefa/plano, ocorrência/tarefa, sessão/ocorrência e mapeamento/conexão/sessão. Inbox continua válida com `actionPlanId` nulo. Uma regra de recorrência por tarefa e `(taskId, recurrenceKey)` únicos impedem duplicação estrutural; o gerador idempotente ainda não existe.
+
+Checks SQL garantem estimativa positiva quando informada, intervalo/versão de recorrência positivos, limites de mês/dias ISO, término da recorrência não anterior ao início, coerência entre `DONE` e `completedAt`, instantes finitos e `endAt > startAt`, dia ISO de disponibilidade, tentativas não negativas e versões positivas.
+
+A extensão `btree_gist` permite excluir interseções de `tstzrange(startAt, endAt, '[)')` para sessões `SCHEDULED` do mesmo proprietário, inclusive sob concorrência. Intervalos adjacentes e usuários diferentes não conflitam. Sessões canceladas não bloqueiam o intervalo. Scheduling ainda deverá tratar erros, confirmação, disponibilidade externa e alterações em transação; a constraint não implementa o motor de agendamento.
+
+Índices acompanham FKs e consultas por proprietário, status, prazo/data planejada e início de sessão. Índices únicos parciais SQL limitam uma conexão Calendar ativa por proprietário e um mapeamento ativo por conexão/sessão. `(connectionId, calendarId, externalEventId)` e o cursor por conexão/calendário são únicos. O calendário do mapeamento/cursor deve coincidir com o da conexão pela FK composta.
+
+### Integrações e Platform: limites deliberados
+
+O modelo lógico ainda não aprova enumerações de estados para conexões, mapeamentos ou processamento de outbox. O físico usa `isActive` em conexão/mapeamento apenas para garantir a unicidade ativa, e `processedAt` opcional no registro de outbox, sem inventar uma máquina de estados. A evolução de estados, payload, leases, retry e credenciais pertence às respectivas issues; não há OAuth, worker ou processador implementado.
+
+`encryptedCredentials` e `encryptedNextSyncToken` são `BYTEA` opcionais, destinados exclusivamente a envelopes cifrados. Não há escritor desses campos nem dados de credenciais na seed. O tipo binário não prova criptografia: formato autenticado, chaves, rotação e persistência segura precisam ser definidos e testados antes da integração real. Ausência de credenciais não significa conexão operacional. O nome `isActive` representa apenas a seleção persistida, não comprova autorização Google válida.
+
+`OutboxEvent.aggregateId` é UUID polimórfico, sem FK para um tipo de agregado ainda não fixado. Apenas o proprietário referencia `User`; o futuro serviço deverá garantir tipo/aggregateId coerentes e gravar alteração local + outbox na mesma transação. Os testes exercitam commit/rollback de persistência, sem processar mensagens.
+
+Integridade referencial impede associações inválidas, mas não autoriza leituras ou alterações: a FND-05 e os futuros casos de uso deverão autenticar, filtrar por proprietário, impedir transferências indevidas e testar acesso cruzado. Também permanecem pendentes reautenticação, último método de acesso, retenção e consentimento. Não há RLS ou autorização implementada pelo schema.

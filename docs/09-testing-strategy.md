@@ -51,6 +51,14 @@ Usar relógio controlado e fixtures determinísticas. Não usar contas Google re
 | T-28 | Revogar sessão ou remover último método | Sessão revogada perde acesso; último método não removido |
 | T-29 | Cleo em atraso/sobrecarga/incerteza (fase 04) | Linguagem objetiva, respeitosa, justificativa baseada em dados; nenhuma ação não autorizada |
 
+## Verificações de persistência — FND-04
+
+`pnpm check` mantém lint, formatação, strict typecheck, builds e testes sem dependência de banco. `pnpm test:database` é uma execução separada, com runner nativo do Node e PostgreSQL 18.7 real em container descartável, porta dinâmica no loopback e tmpfs, sem usar volumes ou bancos existentes. O runner aplica as duas migrations em banco vazio, consulta o status, executa a seed duas vezes, verifica `migrate diff --exit-code` e remove seu próprio container no encerramento. Não há `db push`, reset ou pipeline nesta entrega.
+
+Cobertura implementada: relações e consulta via Prisma/NestJS; unicidade de identidade externa e recorrência; Inbox; FKs compostas e rejeição de associações entre proprietários; conclusão de checklist por ocorrência; duração/intervalos e datas nativas; exclusão restritiva; sessões concorrentes, adjacentes e canceladas; unicidade de conexão/mapeamento/cursor; commit e rollback de escrita local + outbox; seed idempotente preservando edições e dados alheios; provider único e fechamento do pool; erros de configuração/conexão sem divulgar a URL. O contrato HTTP do health check permanece separado da persistência.
+
+`migrate diff` verifica apenas os objetos representáveis pelo Prisma. As constraints SQL complementares são versionadas e exercitadas pelos testes reais. Essas verificações não comprovam autenticação, autorização de endpoints, processamento de outbox, sincronização Google ou motores de recorrência/agendamento; os testes de invariantes não implementam esses comportamentos. A FND-05 deverá testar acesso cruzado autenticado e a FND-09 deverá integrar as suites aos gates e ao CI.
+
 ## Pipeline e gates
 
 Em PR: lint, typecheck, unitários, integração, build. Em merge/staging: E2E, verificação de migrations, smoke tests. Antes de release: jornadas críticas, acessibilidade manual, revisão de dependências, ensaio de restauração e testes externos Google aplicáveis. Falhas em cenários P0 bloqueiam release. Cobertura quantitativa inicial a definir; priorizar invariantes e caminhos de falha em vez de porcentagem isolada.

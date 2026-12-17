@@ -7,15 +7,28 @@ import { parsePort } from "./port";
 
 async function bootstrap(): Promise<void> {
   const port = parsePort(process.env.API_PORT);
-  const app = await NestFactory.create(AppModule);
-  app.setGlobalPrefix("api/v1");
-  app.enableShutdownHooks();
-  await app.listen(port, "127.0.0.1");
+  const app = await NestFactory.create(AppModule, { abortOnError: false });
+  try {
+    app.setGlobalPrefix("api/v1");
+    app.enableShutdownHooks();
+    await app.listen(port, "127.0.0.1");
+  } catch (error) {
+    try {
+      await app.close();
+    } catch {
+      Logger.error("API startup cleanup failed.", "Bootstrap");
+    }
+    throw error;
+  }
 }
 
-bootstrap().catch(() => {
+bootstrap().catch((error: unknown) => {
   Logger.error(
-    "API startup failed. Check API_PORT (1–65535) and local port availability.",
+    error instanceof Error &&
+      (error.message.startsWith("DATABASE_URL ") ||
+        error.message.startsWith("Database connection failed."))
+      ? error.message
+      : "API startup failed. Check API_PORT (1–65535) and local port availability.",
     "Bootstrap",
   );
   process.exitCode = 1;
