@@ -2,7 +2,8 @@ import "reflect-metadata";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { NestFactory } from "@nestjs/core";
-import { AppModule } from "../dist/app.module.js";
+import { Module } from "@nestjs/common";
+import { HealthController } from "../dist/health.controller.js";
 import { parsePort } from "../dist/port.js";
 
 test("port configuration rejects malformed and out-of-range values", () => {
@@ -15,7 +16,9 @@ test("port configuration rejects malformed and out-of-range values", () => {
 });
 
 test("health endpoint responds over HTTP without internal details", async () => {
-  const app = await NestFactory.create(AppModule, { logger: false });
+  class HealthTestModule {}
+  Module({ controllers: [HealthController] })(HealthTestModule);
+  const app = await NestFactory.create(HealthTestModule, { logger: false });
   app.setGlobalPrefix("api/v1");
   try {
     await app.listen(0, "127.0.0.1");

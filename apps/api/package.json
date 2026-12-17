@@ -2,7 +2,7 @@
   "name": "@cherry/api",
   "private": true,
   "scripts": {
-    "dev": "node --env-file-if-exists=../../.env node_modules/@nestjs/cli/bin/nest.js start --watch",
+    "dev": "pnpm db:generate && node --env-file-if-exists=../../.env node_modules/@nestjs/cli/bin/nest.js start --watch",
     "build": "pnpm db:generate && nest build",
     "start": "node --env-file-if-exists=../../.env dist/main.js",
     "typecheck": "pnpm db:generate && tsc --noEmit && tsc --project tsconfig.prisma.json",
