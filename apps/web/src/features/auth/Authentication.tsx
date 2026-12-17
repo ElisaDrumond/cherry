@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as api from "./auth-api";
-import { Button } from "./Button";
-import { CalendarPoc } from "./CalendarPoc";
-import { Layout } from "./Layout";
-import { Snackbar } from "./Snackbar";
+import { AuthError, request } from "../../shared/api/http";
+import { Button } from "../../shared/ui/Button";
+import { CalendarPoc } from "../calendar/CalendarPoc";
+import { Layout } from "../../shared/layouts/Layout";
+import { Snackbar } from "../../shared/ui/Snackbar";
 import {
   clearEmailCooldown,
   formatCooldown,
@@ -109,7 +110,7 @@ export function Authentication({
     let isActive = true;
     Promise.all([
       api.profile().catch((error: unknown) => {
-        if (error instanceof api.AuthError && error.status === 401) return null;
+        if (error instanceof AuthError && error.status === 401) return null;
         throw error;
       }),
       api.capabilities(),
@@ -168,7 +169,7 @@ export function Authentication({
         if (
           active &&
           !actionLock.current &&
-          error instanceof api.AuthError &&
+          error instanceof AuthError &&
           error.status === 401
         )
           endSession();
@@ -205,13 +206,13 @@ export function Authentication({
       if (
         user &&
         key !== "confirm" &&
-        error instanceof api.AuthError &&
+        error instanceof AuthError &&
         error.status === 401
       ) {
         endSession();
       } else if (
         key === "confirm" &&
-        error instanceof api.AuthError &&
+        error instanceof AuthError &&
         error.status === 401
       ) {
         setToken(null);
@@ -358,7 +359,7 @@ export function Authentication({
               busy={pendingAction === "confirm"}
               onClick={() =>
                 void run("confirm", async () => {
-                  await api.request("/auth/email/confirm", "POST", {
+                  await request("/auth/email/confirm", "POST", {
                     token,
                     link: linkIntent,
                   });
@@ -415,7 +416,7 @@ export function Authentication({
                 event.preventDefault();
                 if (remainingSeconds(emailCooldown, Date.now()) > 0) return;
                 void run("request-email", async () => {
-                  await api.request("/auth/email/request", "POST", { email });
+                  await request("/auth/email/request", "POST", { email });
                   startEmailCooldown();
                   setMessage(
                     "Se o endereço puder ser utilizado, você receberá um link de confirmação. Confira também o spam.",
@@ -469,7 +470,7 @@ export function Authentication({
                 busy={pendingAction === "logout"}
                 onClick={() =>
                   void run("logout", async () => {
-                    await api.request("/auth/logout", "POST");
+                    await request("/auth/logout", "POST");
                     setUser(null);
                     setNotice("Você saiu da Cherry.");
                   })
@@ -505,7 +506,7 @@ export function Authentication({
                       busy={pendingAction === `remove:${method.id}`}
                       onClick={() =>
                         void run(`remove:${method.id}`, async () => {
-                          await api.request(
+                          await request(
                             `/auth/methods/${encodeURIComponent(method.id)}`,
                             "DELETE",
                           );
@@ -542,7 +543,7 @@ export function Authentication({
                   onClick={() => {
                     if (remainingSeconds(emailCooldown, Date.now()) > 0) return;
                     void run("link-email", async () => {
-                      await api.request("/auth/link/email", "POST");
+                      await request("/auth/link/email", "POST");
                       startEmailCooldown();
                       setMessage(
                         "Confirme o link enviado ao e-mail da conta para vincular este método.",
@@ -628,7 +629,7 @@ export function Authentication({
                       busy={pendingAction === `revoke:${session.id}`}
                       onClick={() =>
                         void run(`revoke:${session.id}`, async () => {
-                          await api.request(
+                          await request(
                             `/auth/sessions/${encodeURIComponent(session.id)}`,
                             "DELETE",
                           );

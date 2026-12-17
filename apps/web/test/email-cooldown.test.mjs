@@ -5,7 +5,7 @@ import {
   nextEmailCooldown,
   parseEmailCooldown,
   remainingSeconds,
-} from "../src/email-cooldown.ts";
+} from "../src/features/auth/email-cooldown.ts";
 
 test("email resend cooldown grows and resets after inactivity", () => {
   const first = nextEmailCooldown(null, 1000);

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import logoInverse from "../../../docs/brand/logo-inverse.svg";
+import logoInverse from "../../../../../docs/brand/logo-inverse.svg";
 
 type LayoutProps = {
   isAuthenticated: boolean;

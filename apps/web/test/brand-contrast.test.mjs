@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { URL } from "node:url";
 
-const cssUrl = new URL("../src/styles.css", import.meta.url);
+const cssUrl = new URL("../src/shared/styles/styles.css", import.meta.url);
 const css = await readFile(cssUrl, "utf8");
 const root = css.match(/:root\s*\{([^}]+)\}/)?.[1] ?? "";
 const tokens = new Map(

@@ -1,8 +1,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { App } from "./App";
+import { App } from "./app/App";
 import appIcon from "../../../docs/brand/app-icon.svg";
-import "./styles.css";
+import "./shared/styles/styles.css";
 
 const favicon = document.createElement("link");
 favicon.rel = "icon";

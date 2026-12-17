@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  AuthError,
-  request,
   profile,
   capabilities,
   methods,
   sessions,
-} from "../src/auth-api.ts";
+} from "../src/features/auth/auth-api.ts";
+import { AuthError, request } from "../src/shared/api/http.ts";
 
 test("authentication client keeps credentials same-origin and validates private responses", async (t) => {
   const fetch = t.mock.method(globalThis, "fetch", async (url, options) => {

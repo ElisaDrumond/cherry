@@ -1,4 +1,4 @@
-import { request } from "./auth-api";
+import { request } from "../../shared/api/http";
 
 export type CalendarPocResult =
   "passed" | "failed" | "denied" | "cleanup-required";
