@@ -2,12 +2,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as api from "./auth-api";
 import { AuthError, request } from "../../shared/api/http";
 import { Button } from "../../shared/ui/Button";
+import { AccountMethods } from "../account/AccountMethods";
+import { ConnectedDevices } from "../account/ConnectedDevices";
+import { ConfirmEmailPanel } from "./ConfirmEmailPanel";
+import { SignInForm } from "./SignInForm";
 import { CalendarPoc } from "../calendar/CalendarPoc";
 import { Layout } from "../../shared/layouts/Layout";
 import { Snackbar } from "../../shared/ui/Snackbar";
 import {
   clearEmailCooldown,
-  formatCooldown,
   nextEmailCooldown,
   readEmailCooldown,
   remainingSeconds,
@@ -341,120 +344,55 @@ export function Authentication({
           {message}
         </p>
         {token ? (
-          <div className="cherry-panel">
-            <p>
-              Confirme para utilizar o link recebido por e-mail. Ele expira em
-              15 minutos e pode ser usado uma vez.
-            </p>
-            {linkIntent && !user && (
-              <p className="cherry-muted">
-                Entre com um método já vinculado e solicite novamente o link de
-                vinculação.
-              </p>
-            )}
-            <Button
-              fullWidth
-              disabled={linkIntent && !user}
-              blocked={isBusy}
-              busy={pendingAction === "confirm"}
-              onClick={() =>
-                void run("confirm", async () => {
-                  await request("/auth/email/confirm", "POST", {
-                    token,
-                    link: linkIntent,
-                  });
-                  if (!linkIntent) {
-                    clearEmailCooldown();
-                    setEmailCooldown(null);
-                  }
-                  setToken(null);
-                  window.history.replaceState(null, "", "/");
-                  await refresh();
-                  setNotice("E-mail confirmado. Sua sessão está ativa.");
-                })
-              }
-            >
-              {linkIntent
-                ? "Confirmar e vincular e-mail à minha conta"
-                : "Confirmar entrada"}
-            </Button>
-            <Button
-              variant="secondary"
-              fullWidth
-              blocked={isBusy}
-              onClick={() => {
-                setToken(null);
-                setMessage("");
-                setHasError(false);
-                window.history.replaceState(null, "", "/");
-              }}
-            >
-              Cancelar
-            </Button>
-          </div>
-        ) : !user ? (
-          <>
-            <Button
-              variant="google"
-              fullWidth
-              disabled={!isGoogleEnabled}
-              blocked={isBusy}
-              busy={pendingAction === "google"}
-              onClick={() => void run("google", () => api.google())}
-            >
-              Entrar com Google
-            </Button>
-            {!isGoogleEnabled && (
-              <p className="cherry-muted">
-                Login Google indisponível neste ambiente.
-              </p>
-            )}
-            <div className="cherry-divider">ou por e-mail</div>
-            <form
-              className="cherry-form"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (remainingSeconds(emailCooldown, Date.now()) > 0) return;
-                void run("request-email", async () => {
-                  await request("/auth/email/request", "POST", { email });
-                  startEmailCooldown();
-                  setMessage(
-                    "Se o endereço puder ser utilizado, você receberá um link de confirmação. Confira também o spam.",
-                  );
+          <ConfirmEmailPanel
+            linkIntent={linkIntent}
+            hasUser={user !== null}
+            isBusy={isBusy}
+            pendingAction={pendingAction}
+            onConfirm={() =>
+              void run("confirm", async () => {
+                await request("/auth/email/confirm", "POST", {
+                  token,
+                  link: linkIntent,
                 });
-              }}
-            >
-              <label htmlFor="login-email">Seu e-mail</label>
-              <input
-                id="login-email"
-                type="email"
-                autoComplete="email"
-                required
-                maxLength={254}
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="seu@email.com"
-                className="cherry-input"
-              />
-              <Button
-                type="submit"
-                fullWidth
-                blocked={isBusy}
-                busy={pendingAction === "request-email"}
-                disabled={secondsUntilResend > 0}
-              >
-                {secondsUntilResend > 0
-                  ? `Reenviar em ${formatCooldown(secondsUntilResend)}`
-                  : emailCooldown
-                    ? "Reenviar link de entrada"
-                    : "Receber link de entrada"}
-              </Button>
-            </form>
-            <p className="cherry-muted">
-              Seus métodos de entrada precisam ser vinculados por você. Entrar
-              com Google não conecta sua agenda.
-            </p>
-          </>
+                if (!linkIntent) {
+                  clearEmailCooldown();
+                  setEmailCooldown(null);
+                }
+                setToken(null);
+                window.history.replaceState(null, "", "/");
+                await refresh();
+                setNotice("E-mail confirmado. Sua sessão está ativa.");
+              })
+            }
+            onCancel={() => {
+              setToken(null);
+              setMessage("");
+              setHasError(false);
+              window.history.replaceState(null, "", "/");
+            }}
+          />
+        ) : !user ? (
+          <SignInForm
+            email={email}
+            isGoogleEnabled={isGoogleEnabled}
+            isBusy={isBusy}
+            pendingAction={pendingAction}
+            secondsUntilResend={secondsUntilResend}
+            hasEmailCooldown={emailCooldown !== null}
+            onEmailChange={setEmail}
+            onGoogle={() => void run("google", () => api.google())}
+            onRequestEmail={() => {
+              if (remainingSeconds(emailCooldown, Date.now()) > 0) return;
+              void run("request-email", async () => {
+                await request("/auth/email/request", "POST", { email });
+                startEmailCooldown();
+                setMessage(
+                  "Se o endereço puder ser utilizado, você receberá um link de confirmação. Confira também o spam.",
+                );
+              });
+            }}
+          />
         ) : (
           <>
             <div className="cherry-panel cherry-account-header">
@@ -479,185 +417,63 @@ export function Authentication({
                 Sair
               </Button>
             </div>
-            <section
-              id="auth-methods"
-              className="cherry-panel"
-              aria-labelledby="methods-title"
-            >
-              <h2 id="methods-title" className="cherry-subheading">
-                Métodos de entrada
-              </h2>
-              <p className="cherry-muted">
-                Para vincular, remover ou revogar, entre novamente há menos de
-                cinco minutos. Use “Sair” e um método já vinculado.
-              </p>
-              <ul className="cherry-record-list">
-                {methods.map((method) => (
-                  <li key={method.id} className="cherry-record">
-                    <span>
-                      {method.provider === "email"
-                        ? "Link por e-mail"
-                        : "Google"}
-                    </span>
-                    <Button
-                      variant="secondary"
-                      disabled={methods.length < 2}
-                      blocked={isBusy}
-                      busy={pendingAction === `remove:${method.id}`}
-                      onClick={() =>
-                        void run(`remove:${method.id}`, async () => {
-                          await request(
-                            `/auth/methods/${encodeURIComponent(method.id)}`,
-                            "DELETE",
-                          );
-                          await refresh();
-                          setNotice("Método removido.");
-                        })
-                      }
-                    >
-                      Remover{" "}
-                      {method.provider === "email" ? "e-mail" : "Google"}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-              {!methods.some((method) => method.provider === "google") && (
-                <Button
-                  variant="secondary"
-                  disabled={!isGoogleEnabled}
-                  blocked={isBusy}
-                  busy={pendingAction === "link-google"}
-                  onClick={() =>
-                    void run("link-google", () => api.google(true))
-                  }
-                >
-                  Vincular Google
-                </Button>
-              )}
-              {!methods.some((method) => method.provider === "email") && (
-                <Button
-                  variant="secondary"
-                  blocked={isBusy}
-                  busy={pendingAction === "link-email"}
-                  disabled={secondsUntilResend > 0}
-                  onClick={() => {
-                    if (remainingSeconds(emailCooldown, Date.now()) > 0) return;
-                    void run("link-email", async () => {
-                      await request("/auth/link/email", "POST");
-                      startEmailCooldown();
-                      setMessage(
-                        "Confirme o link enviado ao e-mail da conta para vincular este método.",
-                      );
-                    });
-                  }}
-                >
-                  {secondsUntilResend > 0
-                    ? `Reenviar em ${formatCooldown(secondsUntilResend)}`
-                    : "Vincular e-mail"}
-                </Button>
-              )}
-            </section>
+            <AccountMethods
+              methods={methods}
+              isGoogleEnabled={isGoogleEnabled}
+              isBusy={isBusy}
+              pendingAction={pendingAction}
+              secondsUntilResend={secondsUntilResend}
+              onRemove={(id) =>
+                void run(`remove:${id}`, async () => {
+                  await request(
+                    `/auth/methods/${encodeURIComponent(id)}`,
+                    "DELETE",
+                  );
+                  await refresh();
+                  setNotice("Método removido.");
+                })
+              }
+              onLinkGoogle={() =>
+                void run("link-google", () => api.google(true))
+              }
+              onLinkEmail={() => {
+                if (remainingSeconds(emailCooldown, Date.now()) > 0) return;
+                void run("link-email", async () => {
+                  await request("/auth/link/email", "POST");
+                  startEmailCooldown();
+                  setMessage(
+                    "Confirme o link enviado ao e-mail da conta para vincular este método.",
+                  );
+                });
+              }}
+            />
             <CalendarPoc
               key={user.id}
               blocked={isBusy}
               busy={pendingAction === "calendar-poc"}
               onStart={(action) => void run("calendar-poc", action)}
             />
-            <section
-              id="auth-sessions"
-              className="cherry-panel"
-              aria-labelledby="sessions-title"
-            >
-              <h2 id="sessions-title" className="cherry-subheading">
-                Dispositivos conectados
-              </h2>
-              <p className="cherry-muted">
-                Revise onde sua conta está conectada. Revogar uma sessão exige
-                uma nova entrada naquele acesso.
-              </p>
-              {sessions.length === 0 && (
-                <p className="cherry-feedback">
-                  Nenhuma sessão retornada. Atualize o estado para consultar
-                  novamente.
-                </p>
-              )}
-              <ul className="cherry-record-list">
-                {sessions.map((session) => (
-                  <li key={session.id} className="cherry-record">
-                    <div>
-                      {session.isCurrent ? (
-                        <span className="cherry-status-label">Esta sessão</span>
-                      ) : (
-                        <strong>Outra sessão</strong>
-                      )}
-                      <p className="mt-2 font-medium">
-                        {[
-                          session.browser,
-                          session.operatingSystem,
-                          session.device === "desktop"
-                            ? "Computador"
-                            : session.device === "mobile"
-                              ? "Celular"
-                              : session.device === "tablet"
-                                ? "Tablet"
-                                : null,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ") || "Dispositivo não identificado"}
-                      </p>
-                      <p className="cherry-muted">
-                        Localização aproximada:{" "}
-                        {session.location ??
-                          (session.localEnvironment
-                            ? "Indisponível no ambiente local"
-                            : "Indisponível")}
-                      </p>
-                      {session.createdAt && (
-                        <time dateTime={session.createdAt}>
-                          Entrada:{" "}
-                          {new Date(session.createdAt).toLocaleString("pt-BR")}
-                        </time>
-                      )}
-                      <time dateTime={session.expiresAt}>
-                        Expira:{" "}
-                        {new Date(session.expiresAt).toLocaleString("pt-BR")}
-                      </time>
-                    </div>
-                    <Button
-                      variant="secondary"
-                      blocked={isBusy}
-                      busy={pendingAction === `revoke:${session.id}`}
-                      onClick={() =>
-                        void run(`revoke:${session.id}`, async () => {
-                          await request(
-                            `/auth/sessions/${encodeURIComponent(session.id)}`,
-                            "DELETE",
-                          );
-                          if (session.isCurrent) {
-                            setUser(null);
-                            setNotice("Sessão revogada. Entre novamente.");
-                          } else {
-                            await refresh();
-                            setNotice("Sessão revogada.");
-                          }
-                        })
-                      }
-                    >
-                      Revogar{" "}
-                      {session.isCurrent ? "esta sessão" : "outra sessão"}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-              <Button
-                variant="secondary"
-                blocked={isBusy}
-                busy={pendingAction === "refresh"}
-                onClick={() => void run("refresh", refresh)}
-              >
-                Atualizar estado da sessão
-              </Button>
-            </section>
+            <ConnectedDevices
+              sessions={sessions}
+              isBusy={isBusy}
+              pendingAction={pendingAction}
+              onRevoke={(id, isCurrent) =>
+                void run(`revoke:${id}`, async () => {
+                  await request(
+                    `/auth/sessions/${encodeURIComponent(id)}`,
+                    "DELETE",
+                  );
+                  if (isCurrent) {
+                    setUser(null);
+                    setNotice("Sessão revogada. Entre novamente.");
+                  } else {
+                    await refresh();
+                    setNotice("Sessão revogada.");
+                  }
+                })
+              }
+              onRefresh={() => void run("refresh", refresh)}
+            />
           </>
         )}
       </section>
