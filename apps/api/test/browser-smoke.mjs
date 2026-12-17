@@ -84,21 +84,31 @@ try {
     executable,
     [
       "--headless=new",
+      "--disable-dev-shm-usage",
+      "--disable-background-networking",
       "--remote-debugging-port=0",
       `--user-data-dir=${profileDir}`,
       "--no-first-run",
       "--no-default-browser-check",
       "about:blank",
     ],
-    { windowsHide: true, stdio: "ignore" },
+    { windowsHide: true, stdio: ["ignore", "ignore", "pipe"] },
   );
   let launchError;
+  let launchDiagnostics = "";
+  chrome.stderr.on("data", (chunk) => {
+    launchDiagnostics = (launchDiagnostics + String(chunk)).slice(-4000);
+  });
   chrome.once("error", (error) => {
     launchError = error;
   });
   let debuggingPort;
-  for (let attempt = 0; attempt < 100; attempt++) {
+  for (let attempt = 0; attempt < 300; attempt++) {
     if (launchError) throw launchError;
+    if (chrome.exitCode !== null || chrome.signalCode !== null)
+      throw new Error(
+        `Chrome exited during startup (${chrome.exitCode ?? chrome.signalCode}): ${launchDiagnostics}`,
+      );
     try {
       debuggingPort = Number(
         (await readFile(join(profileDir, "DevToolsActivePort"), "utf8")).split(
@@ -110,7 +120,10 @@ try {
       await pause(100);
     }
   }
-  assert.ok(debuggingPort, "Chrome debugging endpoint unavailable");
+  assert.ok(
+    debuggingPort,
+    `Chrome debugging endpoint unavailable: ${launchDiagnostics}`,
+  );
   const target = await (
     await globalThis.fetch(
       `http://127.0.0.1:${debuggingPort}/json/new?about:blank`,
@@ -449,7 +462,7 @@ try {
   );
 } finally {
   socket?.close();
-  if (chrome?.pid && chrome.exitCode === null) {
+  if (chrome?.pid && chrome.exitCode === null && chrome.signalCode === null) {
     const exited = new Promise((resolve) => chrome.once("exit", resolve));
     chrome.kill();
     await exited;

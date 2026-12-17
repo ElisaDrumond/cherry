@@ -56,8 +56,14 @@ jobs:
         run: |
           docker info >/dev/null
           google-chrome --version
+          test -x /opt/google/chrome/chrome
+          test -x /opt/google/chrome/chrome-sandbox
+          sudo chown root:root /opt/google/chrome/chrome-sandbox
+          sudo chmod 4755 /opt/google/chrome/chrome-sandbox
 
       - name: Database, HTTP and browser integration tests
         env:
           CHERRY_BROWSER_TESTS: "1"
+          CHERRY_BROWSER_EXECUTABLE: /opt/google/chrome/chrome
+          CHROME_DEVEL_SANDBOX: /opt/google/chrome/chrome-sandbox
         run: pnpm test:database
