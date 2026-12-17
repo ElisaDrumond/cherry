@@ -245,6 +245,35 @@ try {
     ),
     true,
   );
+  const staleEmail = "stale-link@example.invalid";
+  const oldLinkResponse = await globalThis.fetch(`${origin}/api/v1/auth/email/request`, {
+    method: "POST",
+    headers: { origin, "content-type": "application/json" },
+    body: JSON.stringify({ email: staleEmail }),
+  });
+  assert.equal(oldLinkResponse.status, 202);
+  const oldLink = deliveries.at(-1);
+  const replacementResponse = await globalThis.fetch(`${origin}/api/v1/auth/email/request`, {
+    method: "POST",
+    headers: { origin, "content-type": "application/json" },
+    body: JSON.stringify({ email: staleEmail }),
+  });
+  assert.equal(replacementResponse.status, 202);
+  assert.notEqual(deliveries.at(-1), oldLink);
+  await command("Page.removeScriptToEvaluateOnNewDocument", {
+    identifier: sessionGate.identifier,
+  });
+  await command("Page.navigate", { url: oldLink });
+  await waitFor(
+    "Array.from(document.querySelectorAll('button')).some(button => button.textContent === 'Confirmar entrada' && !button.disabled)",
+  );
+  await click("Confirmar entrada");
+  await waitFor(
+    "document.body.textContent.includes('Este link não está mais disponível.')",
+  );
+  await click("Voltar para a entrada");
+  await waitFor("Boolean(document.querySelector('#login-email'))");
+  deliveries.length = 0;
   await requestLink();
   await waitFor(
     "document.querySelector('form button')?.textContent.startsWith('Reenviar em ')",
@@ -259,9 +288,6 @@ try {
   await evaluate("document.querySelector('form').requestSubmit()");
   await pause(200);
   assert.equal(deliveries.length, 1);
-  await command("Page.removeScriptToEvaluateOnNewDocument", {
-    identifier: sessionGate.identifier,
-  });
   await command("Page.navigate", { url: deliveries[0] });
   await waitFor(
     "Array.from(document.querySelectorAll('button')).some(button => button.textContent === 'Confirmar entrada' && !button.disabled)",

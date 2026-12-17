@@ -32,6 +32,7 @@ export function Authentication({
   const [isGoogleEnabled, setIsGoogleEnabled] = useState(false);
   const [isChecking, setIsChecking] = useState(true);
   const [sessionEnded, setSessionEnded] = useState(false);
+  const [invalidLink, setInvalidLink] = useState(false);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const actionLock = useRef(false);
   const isBusy = isChecking || pendingAction !== null;
@@ -68,6 +69,9 @@ export function Authentication({
   const [hasError, setHasError] = useState(false);
   const [didGoogleFail] = useState(() =>
     new URLSearchParams(window.location.search).has("authError"),
+  );
+  const [linkIntent] = useState(() =>
+    new URLSearchParams(window.location.hash.slice(1)).get("purpose") === "link",
   );
   const [token, setToken] = useState(() =>
     window.location.pathname === "/auth/confirm"
@@ -200,16 +204,18 @@ export function Authentication({
         error.status === 401
       ) {
         endSession();
+      } else if (
+        key === "confirm" &&
+        error instanceof api.AuthError &&
+        error.status === 401
+      ) {
+        setToken(null);
+        setInvalidLink(true);
+        window.history.replaceState(null, "", "/");
       } else {
         setHasError(true);
         setMessage(
-          key === "confirm" &&
-            error instanceof api.AuthError &&
-            error.status === 401
-            ? "Não foi possível confirmar o acesso. Solicite um novo link se necessário."
-            : error instanceof Error
-              ? error.message
-              : "Não foi possível concluir.",
+          error instanceof Error ? error.message : "Não foi possível concluir.",
         );
       }
     } finally {
@@ -218,6 +224,33 @@ export function Authentication({
         setPendingAction(null);
       }
     }
+  }
+
+  if (invalidLink) {
+    return (
+      <Layout
+        isAuthenticated={false}
+        connection={connection}
+        connectionMessage={connectionMessage}
+      >
+        <section
+          className="cherry-stack cherry-session-ended"
+          aria-labelledby="auth-title"
+        >
+          <p className="cherry-eyebrow cherry-muted">Acesso seguro</p>
+          <h1 id="auth-title" className="cherry-heading">
+            Este link não está mais disponível.
+          </h1>
+          <p role="status" className="cherry-muted">
+            Utilize o link mais recente enviado ao seu e-mail ou solicite um
+            novo para continuar.
+          </p>
+          <Button fullWidth onClick={() => setInvalidLink(false)}>
+            {user ? "Voltar para minha conta" : "Voltar para a entrada"}
+          </Button>
+        </section>
+      </Layout>
+    );
   }
 
   if (sessionEnded) {
@@ -307,15 +340,22 @@ export function Authentication({
               Confirme para utilizar o link recebido por e-mail. Ele expira em 15
               minutos e pode ser usado uma vez.
             </p>
+            {linkIntent && !user && (
+              <p className="cherry-muted">
+                Entre com um método já vinculado e solicite novamente o link de
+                vinculação.
+              </p>
+            )}
             <Button
               fullWidth
+              disabled={linkIntent && !user}
               blocked={isBusy}
               busy={pendingAction === "confirm"}
               onClick={() =>
                 void run("confirm", async () => {
                   await api.request("/auth/email/confirm", "POST", {
                     token,
-                    link: Boolean(user),
+                    link: linkIntent,
                   });
                   setToken(null);
                   window.history.replaceState(null, "", "/");
@@ -324,7 +364,7 @@ export function Authentication({
                 })
               }
             >
-              {user
+              {linkIntent
                 ? "Confirmar e vincular e-mail à minha conta"
                 : "Confirmar entrada"}
             </Button>

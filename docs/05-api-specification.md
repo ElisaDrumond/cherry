@@ -136,3 +136,7 @@ Retornos de identidade devem impedir enumeração de contas, redirecionamentos a
 ### Metadados de dispositivos — extensão de GET /api/v1/auth/sessions
 
 Cada sessão do proprietário autenticado inclui `createdAt`, `expiresAt`, `isCurrent`, `browser`, `operatingSystem`, `device` (desktop/mobile/tablet ou null), `location` (null enquanto não houver fonte aprovada) e `localEnvironment` (booleano de configuração do ambiente, não localização do usuário). Nomes de navegador e sistema podem ser null. Metadados são informativos, derivados da sessão cifrada já existente; não se devolvem token, ciphertext, IP ou user-agent bruto. Nenhum dado geográfico é inferido do fuso ou endereço local. Ver #26 para evolução de localização aproximada e atividade.
+
+### Magic link — substituição e consumo
+
+POST /api/v1/auth/email/request e POST /api/v1/auth/link/email preservam as respostas genéricas e limites. A emissão autorizada substitui atomicamente a autorização anterior do mesmo e-mail e finalidade. POST /api/v1/auth/email/confirm consome a autorização correspondente ao token e finalidade antes da verificação Better Auth; token substituído, expirado, reutilizado ou incompatível retorna 401 genérico. Vinculação exige sessão recente do proprietário. O link de vinculação inclui purpose=link no fragmento para orientar a interface, não como prova de autorização. Links anteriores à migração não são aceitos. Nenhum contrato de sessão foi alterado.
