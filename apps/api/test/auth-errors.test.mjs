@@ -33,9 +33,7 @@ test("authentication errors never log raw provider or database exceptions", (t) 
   );
   assert.equal(status, 500);
   assert.deepEqual(body, { statusCode: 500, message: "Internal server error" });
-  assert.deepEqual(logs, [
-    ["API request failed.", "API"],
-  ]);
+  assert.deepEqual(logs, [["API request failed.", "API"]]);
   filter.catch(new UnauthorizedException(), host);
   assert.equal(status, 401);
   assert.equal(logs.length, 1);
