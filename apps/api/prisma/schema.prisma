@@ -111,6 +111,16 @@ model AuthStore {
   @@index([expiresAt])
 }
 
+// Application-level latest-link authorization; Better Auth owns token verification.
+model MagicLinkIntent {
+  scopeHash     String   @id @db.VarChar(64)
+  tokenHash     String   @unique @db.VarChar(64)
+  linkOwnerHash String?  @db.VarChar(64)
+  expiresAt     DateTime @db.Timestamptz(3)
+
+  @@index([expiresAt])
+}
+
 model Area {
   id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   ownerId   String    @db.Uuid

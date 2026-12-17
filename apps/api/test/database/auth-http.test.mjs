@@ -592,6 +592,17 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
         202,
       );
       const proof = deliveries.at(-1).token;
+      assert.notEqual(token, proof);
+      assert.equal(
+        (
+          await call("/auth/email/confirm", {
+            method: "POST",
+            cookie,
+            body: { token, link: true },
+          })
+        ).status,
+        401,
+      );
       const owner = await (await call("/me", { cookie })).json();
       assert.equal(
         await prisma.authIdentity.count({ where: { userId: owner.id } }),
@@ -632,12 +643,13 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
       const email = "concurrent-account@example.invalid";
       const first = await emailToken(email);
       const second = await emailToken(email);
+      assert.notEqual(first, second);
       const attempts = await Promise.all(
         [first, second].map((token) =>
           call("/auth/email/confirm", { method: "POST", body: { token } }),
         ),
       );
-      assert.ok(attempts.some((result) => result.status === 200));
+      assert.deepEqual(attempts.map((result) => result.status), [401, 200]);
       const principal = await prisma.authPrincipal.findUniqueOrThrow({
         where: { email },
       });

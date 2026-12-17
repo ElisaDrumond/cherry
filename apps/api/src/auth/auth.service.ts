@@ -10,7 +10,12 @@ import {
 import nodemailer from "nodemailer";
 import { PrismaService } from "../database/prisma.service";
 import type { AuthConfig } from "./auth.config";
-import { authOperation, createAuthentication } from "./auth.factory";
+import {
+  authOperation,
+  createAuthentication,
+  magicLinkIssuance,
+} from "./auth.factory";
+import { consumeLatestMagicLink } from "./magic-link-intent";
 import type { SendLoginEmail } from "./auth.factory";
 import { createAuthStorage } from "./auth.storage";
 
@@ -24,7 +29,7 @@ export function smtpSender(config: AuthConfig): SendLoginEmail {
       from: config.mailFrom,
       to: email,
       subject: "Confirme sua entrada na Cherry",
-      text: `Abra o link e confirme para entrar na Cherry. Ele expira em 15 minutos.\n\n${url}\n\nSe você não solicitou, ignore esta mensagem.`,
+      text: `Abra o link e confirme para entrar na Cherry. Ele expira em 15 minutos. Utilize sempre o link mais recente para esta finalidade.\n\n${url}\n\nSe você não solicitou, ignore esta mensagem.`,
     });
   };
 }
@@ -84,10 +89,12 @@ export class AuthService {
     const principal = await this.prisma.authPrincipal.findUnique({
       where: { email },
     });
+    let linkUserId: string | undefined;
     if (link) {
       const session = await this.requireSession(headers, true);
       if (!principal || principal.id !== session.user.id)
         throw new ForbiddenException("LINK_EMAIL_MUST_MATCH_ACCOUNT");
+      linkUserId = session.user.id;
     } else if (
       principal &&
       !(await this.prisma.authIdentity.findFirst({
@@ -96,7 +103,9 @@ export class AuthService {
     )
       return;
     try {
-      await this.engine.api.signInMagicLink({ body: { email }, headers });
+      await magicLinkIssuance.run({ linkUserId }, () =>
+        this.engine.api.signInMagicLink({ body: { email }, headers }),
+      );
     } catch {
       Logger.error("Login email delivery failed.", "Authentication");
     }
@@ -107,6 +116,13 @@ export class AuthService {
     if (!/^[A-Za-z0-9_-]{20,200}$/.test(token))
       throw new BadRequestException("INVALID_CONFIRMATION");
     const session = link ? await this.requireSession(headers, true) : null;
+    const allowed = await consumeLatestMagicLink(
+      this.prisma,
+      this.config.secret,
+      token,
+      session?.user.id,
+    );
+    if (!allowed) throw new UnauthorizedException("INVALID_OR_EXPIRED_LINK");
     const response = await authOperation.run(
       { emailConfirmation: true, linkUserId: session?.user.id },
       () =>
