@@ -8,9 +8,18 @@ import { parsePort } from "./port";
 async function bootstrap(): Promise<void> {
   const port = parsePort(process.env.API_PORT);
   const app = await NestFactory.create(AppModule, { abortOnError: false });
-  app.setGlobalPrefix("api/v1");
-  app.enableShutdownHooks();
-  await app.listen(port, "127.0.0.1");
+  try {
+    app.setGlobalPrefix("api/v1");
+    app.enableShutdownHooks();
+    await app.listen(port, "127.0.0.1");
+  } catch (error) {
+    try {
+      await app.close();
+    } catch {
+      Logger.error("API startup cleanup failed.", "Bootstrap");
+    }
+    throw error;
+  }
 }
 
 bootstrap().catch((error: unknown) => {
