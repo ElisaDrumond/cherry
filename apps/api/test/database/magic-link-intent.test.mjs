@@ -4,6 +4,7 @@ import process from "node:process";
 import { test } from "node:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../../dist/generated/prisma/client.js";
+import { authKey } from "../../dist/auth/auth.storage.js";
 import {
   authorizeLatestMagicLink,
   consumeLatestMagicLink,
@@ -48,7 +49,7 @@ test("latest magic link authorization is atomic and purpose-specific", async () 
 
     await issue("expired");
     await prisma.magicLinkIntent.updateMany({
-      where: { expiresAt: { gt: new Date() } },
+      where: { tokenHash: authKey("magic-link:token:expired", secret) },
       data: { expiresAt: new Date(0) },
     });
     assert.equal(await consume("expired"), false);

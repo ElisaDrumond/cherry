@@ -558,6 +558,17 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
       202,
     );
     assert.equal(deliveries.length, after);
+    const confirmations = await Promise.all(
+      deliveries.slice(before, after).map(({ token }) =>
+        call("/auth/email/confirm", {
+          method: "POST",
+          body: { token },
+        }),
+      ),
+    );
+    assert.deepEqual(confirmations.map((result) => result.status).sort(), [
+      200, 401, 401,
+    ]);
   });
 
   await t.test(
