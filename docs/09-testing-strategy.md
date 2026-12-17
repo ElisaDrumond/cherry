@@ -1,6 +1,6 @@
 # 09 — Testing Strategy
 
-Estado: proposta · nenhum teste foi executado; esta é a estratégia, não relatório de resultados.
+Estado: estratégia proposta. A FND-03 adiciona verificações pequenas com o runner nativo do Node para configuração de porta, health check HTTP e cliente web (respostas válidas, inválidas e falhas). Esses testes não substituem as camadas e gates planejados abaixo; a configuração completa permanece na FND-09. Evidências de execução pertencem ao PR correspondente.
 
 ## Camadas
 
