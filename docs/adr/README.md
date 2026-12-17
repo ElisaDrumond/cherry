@@ -13,9 +13,11 @@ ADRs iniciais. Status: PROPOSED até revisão explícita; fundamentos de produto
 | ADR-007 | Calendário dedicado + freeBusy externo | Alterar calendário primário | Menor acesso e risco; conexão requer POC |
 | ADR-008 | PostgreSQL inicialmente; Redis quando necessário | Redis obrigatório desde o início | Menor complexidade; monitorar throughput |
 
+| [ADR-009](009-authentication.md) | Google OIDC + magic link; Calendar independente (Accepted quanto aos métodos) | Senhas próprias ou Google obrigatório | Provedor e sessão pendentes; vinculação segura necessária |
+
 ## Decisões abertas
 
-- Provedor de identidade e estratégia de sessão.
+- Provedor de identidade, envio de e-mail e estratégia de sessão (métodos aprovados em ADR-009).
 - Escopos OAuth mínimos efetivamente suficientes, verificação Google e renovação de canais.
 - Horizonte de recorrência de 90 dias e política mensal em datas inexistentes.
 - Política de edição de séries com sessões futuras e conflitos externos.

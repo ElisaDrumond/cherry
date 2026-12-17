@@ -38,7 +38,7 @@ Base: `/api/v1`. JSON UTF-8. Autenticação de sessão da Cherry; autorização 
 | POST | /me/data-export | Solicitar exportação |
 | DELETE | /me | Solicitar exclusão de conta, com reautenticação |
 
-Rotas de identidade (login/logout/refresh), execução de exportação e UX de confirmação serão definidas junto ao provedor de autenticação. Recursos de checklist podem integrar DTO de tarefa e estado de ocorrência no MVP.
+Os contratos semânticos de identidade estão abaixo; rotas concretas, callbacks, estratégia de sessão/refresh e execução de exportação serão validados junto ao provedor. Recursos de checklist podem integrar DTO de tarefa e estado de ocorrência no MVP.
 
 ## Exemplo — criar tarefa
 
@@ -94,3 +94,16 @@ Resposta ilustrativa `201 Created`:
 400 payload inválido; 401 não autenticado; 403 ação sem permissão; 404 recurso ausente/não pertencente ao usuário; 409 conflito de agenda ou edição concorrente; 422 regra de negócio inválida; 429 rate limit; 503 dependência temporariamente indisponível. Não expor stacktrace.
 
 PATCH utiliza `version` esperada (ou If-Match, padronizar em ADR); divergência retorna 409 ou 412 conforme contrato final. Repetição de chave idempotente com mesmo corpo retorna resultado anterior; corpo divergente retorna 409. Operações destrutivas com impacto em sessões devem exigir confirmação e listar impacto antes de aplicar.
+
+## Contratos de identidade (propostos)
+
+| Operação | Contrato semântico |
+|---|---|
+| Google sign-in | Iniciar OIDC e validar resposta no servidor; emitir sessão Cherry; não solicitar escopos Calendar |
+| Solicitar magic link | Receber e-mail; resposta genérica 202; aplicar rate limit |
+| Consumir magic link | Validar token, expiração, finalidade e uso único; estabelecer sessão sem expor token em logs |
+| Logout / revogação | Invalidar sessão atual ou sessões selecionadas; não desconectar Calendar |
+| Listar identidades | Retornar métodos associados, sem segredos ou tokens |
+| Vincular / desvincular | Exigir reautenticação e prova do novo método; rejeitar identidade de outra conta ou remoção do último método |
+
+Retornos de identidade devem impedir enumeração de contas, redirecionamentos abertos e vazamento de credenciais. O callback de `/integrations/google/callback` continua separado dos callbacks de login. Ver [ADR-009](adr/009-authentication.md).

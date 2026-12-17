@@ -2,7 +2,7 @@
 
 > Grandes planos. Pequenos passos.
 
-Documentação de produto e engenharia · v0.1 · 16/12/2026
+Documentação de produto e engenharia · v0.2 · 16/12/2026
 
 Cherry é um planejador pessoal que transforma projetos em planos de ação, tarefas e sessões de execução sincronizadas com o Google Agenda.
 
@@ -21,14 +21,17 @@ Cherry é um planejador pessoal que transforma projetos em planos de ação, tar
 | [09 — Testes](docs/09-testing-strategy.md) | Testes, cenários e qualidade |
 | [10 — Segurança e privacidade](docs/10-security-privacy.md) | Proteção, consentimento, LGPD e operação |
 | [11 — IA](docs/11-ai-strategy.md) | Capacidades, limites e validação |
-| [12 — ADRs](docs/adr/README.md) | Registro de decisões e pendências |
+| [12 — Engineering standards](docs/12-engineering-standards.md) | Convenções, qualidade e contribuição |
+| [13 — Cleo](docs/13-cleo-voice.md) | Identidade verbal da assistente |
+| [Brand assets](docs/brand/README.md) | Identidade e arquivos vetoriais |
+| [ADRs](docs/adr/README.md) | Registro de decisões e pendências |
 
 ## Estado das decisões
 
-- **Aprovado:** nome Cherry; estética Cherry sofisticada/editorial; fluxo projeto → plano de ação → tarefas diárias/semanais → Google Agenda.
+- **Aprovado:** nome Cherry; estética Cherry sofisticada/editorial; fluxo projeto → plano de ação → tarefas diárias/semanais → Google Agenda; Google e magic link na Foundation; Cleo com identidade verbal, sem avatar obrigatório; padrões de engenharia.
 - **Baseline conceitual:** brand board e roadmap v1 apresentados e bem recebidos; ainda passíveis de refinamento na implementação.
 - **Proposto:** stack, arquitetura, política de sincronização, regras detalhadas, contratos REST, freemium e critérios quantitativos de qualidade. Validar durante Foundation.
-- **Não implementado:** código, infraestrutura, credenciais Google, testes executados, logotipo vetorial, registro de marca ou lançamento.
+- **Não implementado:** código, infraestrutura, credenciais Google, testes executados, autenticação funcional, registro de marca ou lançamento.
 
 A documentação está em português; nomes de arquivos, identificadores de código e módulos em inglês. Nenhum prazo de entrega foi presumido.
 
@@ -39,4 +42,4 @@ A documentação está em português; nomes de arquivos, identificadores de cód
 3. Atualizar os documentos afetados no mesmo pull request que modifica contratos ou regras.
 4. Não tratar exemplos e propostas como comportamento já implementado.
 
-Versão inicial para revisão e inclusão em um repositório Git. Licença e hospedagem ainda indefinidas.
+Revisão documental v0.2. Assets vetoriais iniciais sujeitos a validação visual; implementação ainda não iniciada. Licença e hospedagem ainda indefinidas.

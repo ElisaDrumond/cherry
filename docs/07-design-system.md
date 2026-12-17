@@ -64,4 +64,8 @@ Incentivar sem pressionar. “Seu plano precisa de alguns ajustes” em vez de �
 
 ## Handoff
 
-Criar tokens em CSS custom properties/Tailwind, catálogo de componentes e protótipos com estados vazios, carregamento e falha. Testar acessibilidade e responsividade antes de aprovar componentes. Esta documentação não fornece arquivos Figma, logo vetorial nem fontes incorporadas.
+Criar tokens em CSS custom properties/Tailwind, catálogo de componentes e protótipos com estados vazios, carregamento e falha. Testar acessibilidade e responsividade antes de aprovar componentes. Os assets vetoriais iniciais estão em [brand](brand/README.md), sujeitos a validação visual. Não há arquivo Figma ou fontes incorporadas.
+
+## Entrada e assistente
+
+Tela de login editorial com botão Google conforme [diretrizes oficiais](https://developers.google.com/identity/branding-guidelines), alternativa por magic link e estados de envio/expiração/erro. Não antecipar Apple na UI ativa. Cleo utiliza nome tipográfico, sem rosto obrigatório; sua identidade principal é verbal: [guia Cleo](13-cleo-voice.md). Tokens deste documento são referência até implementação da fonte única em código; assets não devem ser duplicados em apps antes da estrutura do monorepo aprovada.

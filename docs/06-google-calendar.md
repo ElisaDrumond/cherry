@@ -75,3 +75,7 @@ Desconectar: interromper jobs/canais, revogar token conforme fluxo Google, apaga
 - Disponibilidade: https://developers.google.com/workspace/calendar/api/v3/reference/freebusy/query
 - Inserção de evento: https://developers.google.com/workspace/calendar/api/v3/reference/events/insert
 - Erros: https://developers.google.com/workspace/calendar/api/guides/errors
+
+## Independência da autenticação Cherry
+
+O login Google OIDC ou magic link não autoriza Calendar. Usuário autenticado inicia consentimento separado e pode escolher outra conta Google. Validar state e vínculo à sessão/usuário; nunca usar tokens Calendar para login. Desconexão revoga acesso da integração e preserva a sessão e os dados Cherry. Na POC, verificar escopos mínimos e comportamento de revogação (incluindo impacto de grants compartilhados); isolar clientes/projetos se necessário para evitar efeitos cruzados. Ver [ADR-009](adr/009-authentication.md).

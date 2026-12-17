@@ -42,6 +42,15 @@ Usar relógio controlado e fixtures determinísticas. Não usar contas Google re
 | T-20 | Aprovação IA (fase 04) | Sem escrita antes de aprovar; validação de conflitos |
 | T-21 | Exclusão de conta | Dados e jobs conforme política, tokens removidos |
 
+| T-22 | Login Google sem Calendar | Sessão Cherry válida; nenhuma autorização Calendar |
+| T-23 | ID token inválido/expirado/issuer ou audience incorreto | Rejeição; nenhum usuário ou sessão criado |
+| T-24 | Magic link expirado, repetido ou consumido concorrentemente | Apenas um consumo válido; nenhum token em logs |
+| T-25 | Solicitar magic link para conta existente/inexistente | Resposta pública indistinguível; rate limit |
+| T-26 | Vincular identidade com e-mail coincidente ou já associado | Sem merge automático; prova e reautenticação exigidas |
+| T-27 | Login A, Calendar B, desconectar Calendar | Conta e planejamento preservados; sessão permanece válida |
+| T-28 | Revogar sessão ou remover último método | Sessão revogada perde acesso; último método não removido |
+| T-29 | Cleo em atraso/sobrecarga/incerteza (fase 04) | Linguagem objetiva, respeitosa, justificativa baseada em dados; nenhuma ação não autorizada |
+
 ## Pipeline e gates
 
 Em PR: lint, typecheck, unitários, integração, build. Em merge/staging: E2E, verificação de migrations, smoke tests. Antes de release: jornadas críticas, acessibilidade manual, revisão de dependências, ensaio de restauração e testes externos Google aplicáveis. Falhas em cenários P0 bloqueiam release. Cobertura quantitativa inicial a definir; priorizar invariantes e caminhos de falha em vez de porcentagem isolada.
