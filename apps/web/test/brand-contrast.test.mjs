@@ -3,7 +3,8 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { URL } from "node:url";
 
-const css = await readFile(new URL("../src/styles.css", import.meta.url), "utf8");
+const cssUrl = new URL("../src/styles.css", import.meta.url);
+const css = await readFile(cssUrl, "utf8");
 const root = css.match(/:root\s*\{([^}]+)\}/)?.[1] ?? "";
 const tokens = new Map(
   [...root.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((match) => [
@@ -47,7 +48,8 @@ test("canonical palette matches the approved brand", () => {
     assert.equal(color(token).toLowerCase(), expected);
   }
   for (const token of Object.keys(approved)) {
-    assert.equal([...root.matchAll(new RegExp(`--${token}:`, "g"))].length, 1);
+    const declarations = [...root.matchAll(new RegExp(`--${token}:`, "g"))];
+    assert.equal(declarations.length, 1);
   }
 });
 
