@@ -36,18 +36,9 @@ export function App() {
   }, []);
 
   return (
-    <main className="min-h-screen bg-[#FAF8F5] px-6 py-16 text-[#242021]">
-      <div className="mx-auto max-w-xl border-t border-[#451322] pt-8">
-        <p className="text-sm uppercase tracking-widest">
-          Ambiente local · Foundation
-        </p>
-        <h1 className="mt-4 font-serif text-5xl text-[#451322]">Cherry</h1>
-        <p className="mt-6 text-lg">The Art of Planning.</p>
-        <Authentication />
-        <p role="status" className="mt-4 leading-relaxed">
-          {messages[status]}
-        </p>
-      </div>
-    </main>
+    <Authentication
+      connection={status}
+      connectionMessage={messages[status]}
+    />
   );
 }

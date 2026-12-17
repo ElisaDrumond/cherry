@@ -1,7 +1,17 @@
 import { useEffect, useState } from "react";
 import * as api from "./auth-api";
+import { Button } from "./Button";
+import { Layout } from "./Layout";
 
-export function Authentication() {
+type AuthenticationProps = {
+  connection: "loading" | "connected" | "unavailable";
+  connectionMessage: string;
+};
+
+export function Authentication({
+  connection,
+  connectionMessage,
+}: AuthenticationProps) {
   const [user, setUser] = useState<Awaited<
     ReturnType<typeof api.profile>
   > | null>(null);
@@ -15,6 +25,7 @@ export function Authentication() {
   const [isBusy, setIsBusy] = useState(true);
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
+  const [hasError, setHasError] = useState(false);
   const [didGoogleFail] = useState(() =>
     new URLSearchParams(window.location.search).has("authError"),
   );
@@ -54,17 +65,21 @@ export function Authentication() {
           setMethods(nextMethods);
           setSessions(nextSessions);
           setIsGoogleEnabled(google);
-          if (didGoogleFail)
+          if (didGoogleFail) {
+            setHasError(true);
             setMessage(
               "Não foi possível entrar ou vincular com Google. Tente novamente com um método já vinculado.",
             );
+          }
         }
       })
       .catch(() => {
-        if (isActive)
+        if (isActive) {
+          setHasError(true);
           setMessage(
             "Não foi possível consultar a sessão. Verifique a conexão e recarregue.",
           );
+        }
       })
       .finally(() => {
         if (isActive) setIsBusy(false);
@@ -77,9 +92,11 @@ export function Authentication() {
   async function run(action: () => Promise<void>) {
     setIsBusy(true);
     setMessage("");
+    setHasError(false);
     try {
       await action();
     } catch (error) {
+      setHasError(true);
       if (error instanceof api.AuthError && error.status === 401) setUser(null);
       setMessage(
         error instanceof Error ? error.message : "Não foi possível concluir.",
@@ -89,24 +106,41 @@ export function Authentication() {
     }
   }
 
-  const button =
-    "rounded border border-[#451322] px-4 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#451322] disabled:opacity-50 disabled:cursor-not-allowed";
   return (
-    <section aria-labelledby="auth-title" className="mt-8 space-y-5">
-      <h2 id="auth-title" className="font-serif text-2xl">
-        {user ? "Sua conta" : "Entre na Cherry"}
-      </h2>
-      <p role="status" aria-live="polite" className="min-h-6">
-        {isBusy ? "Aguarde…" : message}
-      </p>
+    <Layout
+      isAuthenticated={user !== null}
+      connection={connection}
+      connectionMessage={connectionMessage}
+    >
+      <section aria-labelledby="auth-title" className="cherry-stack">
+        <div>
+          <p className="cherry-eyebrow cherry-muted">
+            {user ? "Identidade e segurança" : "Seu tempo, do seu jeito"}
+          </p>
+          <h1 id="auth-title" className="cherry-heading">
+            {user ? "Sua conta" : "Entre na Cherry"}
+          </h1>
+          <p className="cherry-muted">
+            {user
+              ? "Gerencie seus métodos de entrada e sessões."
+              : "Comece com seu Google ou receba um link por e-mail."}
+          </p>
+        </div>
+        <p
+          role="status"
+          aria-live="polite"
+          className={`cherry-feedback${hasError ? " cherry-feedback--error" : ""}`}
+        >
+          {isBusy ? "Aguarde…" : message}
+        </p>
       {token && (
-        <div className="space-y-3 rounded border border-[#451322] p-4">
+        <div className="cherry-panel">
           <p>
             Confirme para utilizar o link recebido por e-mail. Ele expira em 15
             minutos e pode ser usado uma vez.
           </p>
-          <button
-            className={button}
+          <Button
+            variant="secondary"
             disabled={isBusy}
             onClick={() =>
               void run(async () => {
@@ -124,9 +158,9 @@ export function Authentication() {
             {user
               ? "Confirmar e vincular e-mail à minha conta"
               : "Confirmar entrada"}
-          </button>
-          <button
-            className={`${button} ml-2`}
+          </Button>
+          <Button
+            variant="secondary"
             disabled={isBusy}
             onClick={() => {
               setToken(null);
@@ -134,23 +168,25 @@ export function Authentication() {
             }}
           >
             Cancelar
-          </button>
+          </Button>
         </div>
       )}
       {!user ? (
         <>
-          <button
-            className={button}
+          <Button
+            variant="google"
+            fullWidth
             disabled={isBusy || !isGoogleEnabled}
             onClick={() => void run(() => api.google())}
           >
             Entrar com Google
-          </button>
+          </Button>
           {!isGoogleEnabled && (
-            <p className="text-sm">Login Google indisponível neste ambiente.</p>
+            <p className="cherry-muted">Login Google indisponível neste ambiente.</p>
           )}
+          <div className="cherry-divider">ou por e-mail</div>
           <form
-            className="space-y-3"
+            className="cherry-form"
             onSubmit={(event) => {
               event.preventDefault();
               void run(async () => {
@@ -161,7 +197,7 @@ export function Authentication() {
               });
             }}
           >
-            <label htmlFor="login-email" className="block">
+            <label htmlFor="login-email">
               Seu e-mail
             </label>
             <input
@@ -172,24 +208,29 @@ export function Authentication() {
               maxLength={254}
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              className="block w-full rounded border border-[#451322] bg-white p-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#451322]"
+              placeholder="seu@email.com"
+              className="cherry-input"
             />
-            <button className={button} disabled={isBusy}>
+            <Button type="submit" fullWidth disabled={isBusy}>
               Receber link de entrada
-            </button>
+            </Button>
           </form>
-          <p className="text-sm">
+          <p className="cherry-muted">
             Seus métodos de entrada precisam ser vinculados por você. Entrar com
             Google não conecta sua agenda.
           </p>
         </>
       ) : (
         <>
-          <p>
-            Sessão ativa: <strong className="break-all">{user.email}</strong>
-          </p>
-          <button
-            className={button}
+          <div className="cherry-panel cherry-account-header">
+            <div>
+              <span className="cherry-status-label">Conta autenticada</span>
+              <p className="mt-3">
+                Sessão ativa: <strong>{user.email}</strong>
+              </p>
+            </div>
+          <Button
+            variant="secondary"
             disabled={isBusy}
             onClick={() =>
               void run(async () => {
@@ -200,23 +241,25 @@ export function Authentication() {
             }
           >
             Sair
-          </button>
-          <h3 className="text-lg font-medium">Métodos de entrada</h3>
-          <p className="text-sm">
+          </Button>
+          </div>
+          <section id="auth-methods" className="cherry-panel" aria-labelledby="methods-title">
+          <h2 id="methods-title" className="cherry-subheading">Métodos de entrada</h2>
+          <p className="cherry-muted">
             Para vincular, remover ou revogar, entre novamente há menos de cinco
             minutos. Use “Sair” e um método já vinculado.
           </p>
-          <ul className="space-y-3">
+          <ul className="cherry-record-list">
             {methods.map((method) => (
               <li
                 key={method.id}
-                className="flex flex-wrap items-center justify-between gap-2"
+                className="cherry-record"
               >
                 <span>
                   {method.provider === "email" ? "Link por e-mail" : "Google"}
                 </span>
-                <button
-                  className={button}
+                <Button
+                  variant="secondary"
                   disabled={isBusy || methods.length < 2}
                   onClick={() =>
                     void run(async () => {
@@ -230,22 +273,22 @@ export function Authentication() {
                   }
                 >
                   Remover {method.provider === "email" ? "e-mail" : "Google"}
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
           {!methods.some((method) => method.provider === "google") && (
-            <button
-              className={button}
+            <Button
+              variant="secondary"
               disabled={isBusy || !isGoogleEnabled}
               onClick={() => void run(() => api.google(true))}
             >
               Vincular Google
-            </button>
+            </Button>
           )}
           {!methods.some((method) => method.provider === "email") && (
-            <button
-              className={button}
+            <Button
+              variant="secondary"
               disabled={isBusy}
               onClick={() =>
                 void run(async () => {
@@ -257,18 +300,22 @@ export function Authentication() {
               }
             >
               Vincular e-mail
-            </button>
+            </Button>
           )}
-          <h3 className="text-lg font-medium">Sessões ativas</h3>
-          <ul className="space-y-3">
+          </section>
+          <section id="auth-sessions" className="cherry-panel" aria-labelledby="sessions-title">
+          <h2 id="sessions-title" className="cherry-subheading">Sessões ativas</h2>
+          <p className="cherry-muted">Revise onde sua conta está conectada. Revogar uma sessão exige uma nova entrada naquele acesso.</p>
+          {sessions.length === 0 && <p className="cherry-feedback">Nenhuma sessão retornada. Atualize o estado para consultar novamente.</p>}
+          <ul className="cherry-record-list">
             {sessions.map((session) => (
-              <li key={session.id} className="space-y-2">
-                <p>
-                  {session.isCurrent ? "Esta sessão" : "Outra sessão"} · expira{" "}
-                  {new Date(session.expiresAt).toLocaleString("pt-BR")}
-                </p>
-                <button
-                  className={button}
+              <li key={session.id} className="cherry-record">
+                <div>
+                  {session.isCurrent ? <span className="cherry-status-label">Esta sessão</span> : <strong>Outra sessão</strong>}
+                  <time dateTime={session.expiresAt}>Expira: {new Date(session.expiresAt).toLocaleString("pt-BR")}</time>
+                </div>
+                <Button
+                  variant="secondary"
                   disabled={isBusy}
                   onClick={() =>
                     void run(async () => {
@@ -287,19 +334,21 @@ export function Authentication() {
                   }
                 >
                   Revogar {session.isCurrent ? "esta sessão" : "outra sessão"}
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
-          <button
-            className={button}
+          <Button
+            variant="secondary"
             disabled={isBusy}
             onClick={() => void run(refresh)}
           >
             Atualizar estado da sessão
-          </button>
+          </Button>
+          </section>
         </>
       )}
-    </section>
+      </section>
+    </Layout>
   );
 }
