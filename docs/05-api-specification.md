@@ -132,3 +132,7 @@ PATCH utiliza `version` esperada (ou If-Match, padronizar em ADR); divergência 
 | Vincular / desvincular | Exigir reautenticação e prova do novo método; rejeitar identidade de outra conta ou remoção do último método |
 
 Retornos de identidade devem impedir enumeração de contas, redirecionamentos abertos e vazamento de credenciais. O callback de `/integrations/google/callback` continua separado dos callbacks de login. Ver [ADR-009](adr/009-authentication.md).
+
+### Metadados de dispositivos — extensão de GET /api/v1/auth/sessions
+
+Cada sessão do proprietário autenticado inclui `createdAt`, `expiresAt`, `isCurrent`, `browser`, `operatingSystem`, `device` (desktop/mobile/tablet ou null), `location` (null enquanto não houver fonte aprovada) e `localEnvironment` (booleano de configuração do ambiente, não localização do usuário). Nomes de navegador e sistema podem ser null. Metadados são informativos, derivados da sessão cifrada já existente; não se devolvem token, ciphertext, IP ou user-agent bruto. Nenhum dado geográfico é inferido do fuso ou endereço local. Ver #26 para evolução de localização aproximada e atividade.

@@ -94,6 +94,18 @@ export async function sessions() {
       id: item.id,
       expiresAt: item.expiresAt,
       isCurrent: item.isCurrent,
+      createdAt: typeof item.createdAt === "string" ? item.createdAt : null,
+      browser: typeof item.browser === "string" ? item.browser : null,
+      operatingSystem:
+        typeof item.operatingSystem === "string" ? item.operatingSystem : null,
+      device:
+        item.device === "mobile" ||
+        item.device === "tablet" ||
+        item.device === "desktop"
+          ? item.device
+          : null,
+      location: typeof item.location === "string" ? item.location : null,
+      localEnvironment: item.localEnvironment === true,
     };
   });
 }

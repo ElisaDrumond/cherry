@@ -56,7 +56,12 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
   ) =>
     nativeFetch(`${base}${path}`, {
       method,
-      headers: { origin, cookie, "content-type": "application/json" },
+      headers: {
+        origin,
+        cookie,
+        "content-type": "application/json",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/130.0 OPR/114.0",
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
       redirect: "manual",
     });
@@ -230,6 +235,14 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
         await call("/auth/sessions", { cookie: bob.cookie })
       ).json();
       assert.ok(sessions[0].isCurrent);
+      assert.equal(sessions[0].browser, "Opera");
+      assert.equal(sessions[0].operatingSystem, "Windows");
+      assert.equal(sessions[0].device, "desktop");
+      assert.equal(sessions[0].location, null);
+      assert.equal(sessions[0].localEnvironment, true);
+      assert.equal(typeof sessions[0].createdAt, "string");
+      for (const privateField of ["ciphertext", "token", "userAgent", "ipAddress"])
+        assert.equal(privateField in sessions[0], false);
       assert.equal(
         (
           await call(`/auth/sessions/${sessions[0].id}`, {

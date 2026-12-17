@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { symmetricDecrypt, symmetricEncrypt } from "better-auth/crypto";
 import type { PrismaClient } from "../generated/prisma/client";
+import { describeSessionDevice } from "./session-device";
 
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -19,6 +20,28 @@ export function createAuthStorage(prisma: PrismaClient, secret: string) {
     return symmetricDecrypt({ key: secret, data: row.ciphertext });
   }
   return {
+    async sessionDevice(row: {
+      ciphertext: string | null;
+      sessionId: string | null;
+      expiresAt: Date;
+    }) {
+      try {
+        if (!row.ciphertext || row.expiresAt.getTime() <= Date.now())
+          return describeSessionDevice(null);
+        const value: unknown = JSON.parse(
+          await symmetricDecrypt({ key: secret, data: row.ciphertext }),
+        );
+        if (
+          record(value) &&
+          record(value.session) &&
+          value.session.id === row.sessionId
+        )
+          return describeSessionDevice(value.session.userAgent);
+      } catch {
+        // Missing or unreadable metadata must not disclose stored credentials.
+      }
+      return describeSessionDevice(null);
+    },
     async get(key: string) {
       return unpack(
         await prisma.authStore.findUnique({

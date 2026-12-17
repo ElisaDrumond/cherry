@@ -463,7 +463,7 @@ export function Authentication({
               aria-labelledby="sessions-title"
             >
               <h2 id="sessions-title" className="cherry-subheading">
-                Sessões ativas
+                Dispositivos conectados
               </h2>
               <p className="cherry-muted">
                 Revise onde sua conta está conectada. Revogar uma sessão exige
@@ -483,6 +483,34 @@ export function Authentication({
                         <span className="cherry-status-label">Esta sessão</span>
                       ) : (
                         <strong>Outra sessão</strong>
+                      )}
+                      <p className="mt-2 font-medium">
+                        {[
+                          session.browser,
+                          session.operatingSystem,
+                          session.device === "desktop"
+                            ? "Computador"
+                            : session.device === "mobile"
+                              ? "Celular"
+                              : session.device === "tablet"
+                                ? "Tablet"
+                                : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ") || "Dispositivo não identificado"}
+                      </p>
+                      <p className="cherry-muted">
+                        Localização aproximada:{" "}
+                        {session.location ??
+                          (session.localEnvironment
+                            ? "Indisponível no ambiente local"
+                            : "Indisponível")}
+                      </p>
+                      {session.createdAt && (
+                        <time dateTime={session.createdAt}>
+                          Entrada:{" "}
+                          {new Date(session.createdAt).toLocaleString("pt-BR")}
+                        </time>
                       )}
                       <time dateTime={session.expiresAt}>
                         Expira:{" "}

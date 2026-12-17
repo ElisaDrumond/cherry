@@ -39,7 +39,7 @@ export function Layout({
             <p className="cherry-eyebrow">Minha conta</p>
             <a href="#auth-title">Visão geral</a>
             <a href="#auth-methods">Métodos de entrada</a>
-            <a href="#auth-sessions">Sessões ativas</a>
+            <a href="#auth-sessions">Dispositivos conectados</a>
           </nav>
         ) : (
           <div className="cherry-story">

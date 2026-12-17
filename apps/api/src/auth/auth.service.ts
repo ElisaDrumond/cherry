@@ -242,13 +242,27 @@ export class AuthService {
         expiresAt: { gt: new Date() },
         sessionId: { not: null },
       },
-      select: { sessionId: true, expiresAt: true, sessionCreatedAt: true },
+      select: {
+        sessionId: true,
+        expiresAt: true,
+        sessionCreatedAt: true,
+        ciphertext: true,
+      },
+      orderBy: { sessionCreatedAt: "desc" },
     });
-    return rows.map((row) => ({
-      id: row.sessionId,
-      createdAt: row.sessionCreatedAt,
-      expiresAt: row.expiresAt,
-      isCurrent: row.sessionId === session.session.id,
-    }));
+    const local = ["localhost", "127.0.0.1", "[::1]"].includes(
+      new URL(this.config.origin).hostname,
+    );
+    return Promise.all(
+      rows.map(async (row) => ({
+        id: row.sessionId,
+        createdAt: row.sessionCreatedAt,
+        expiresAt: row.expiresAt,
+        isCurrent: row.sessionId === session.session.id,
+        ...(await this.storage.sessionDevice(row)),
+        location: null,
+        localEnvironment: local,
+      })),
+    );
   }
 }
