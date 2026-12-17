@@ -1,1 +1,79 @@
 @import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --brand-900: #451322;
+  --brand-700: #861f38;
+  --brand-500: #bc344a;
+  --brand-200: #d9b9bd;
+  --surface-200: #e9e1d8;
+  --surface-100: #faf8f5;
+  --text-primary: #242021;
+  --text-secondary: #5b514d;
+  --control-border: #a48f8c;
+  --panel: #ffffff;
+  --action: var(--brand-700);
+  --action-hover: var(--brand-900);
+  --on-action: var(--surface-100);
+  --focus: var(--brand-700);
+  --success-bg: #dce8da;
+  --success-text: #3c6541;
+  --warning-bg: #f0e1bf;
+  --warning-text: #795a24;
+  --error-bg: #f2d8db;
+  --error-text: var(--brand-700);
+  --font-editorial: "Bodoni Moda", Didot, "Bodoni MT", Georgia, serif;
+  --font-interface: Manrope, system-ui, sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, monospace;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --radius-control: 4px;
+  --radius-panel: 8px;
+  --transition-fast: 180ms;
+}
+
+@theme inline {
+  --color-cherry: var(--brand-900);
+  --color-morello: var(--brand-700);
+  --color-rose: var(--brand-200);
+  --color-paper: var(--surface-200);
+  --color-porcelain: var(--surface-100);
+  --color-ink: var(--text-primary);
+  --font-serif: var(--font-editorial);
+  --font-sans: var(--font-interface);
+  --font-mono: var(--font-data);
+}
+
+body {
+  margin: 0;
+  background: var(--surface-100);
+  color: var(--text-primary);
+  font-family: var(--font-interface);
+  line-height: 1.5;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: var(--brand-200);
+  color: var(--brand-900);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
