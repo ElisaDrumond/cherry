@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { fetchHealth } from "./health";
+import { Authentication } from "./Authentication";
 
 type ConnectionStatus = "loading" | "connected" | "unavailable";
 
@@ -41,9 +42,8 @@ export function App() {
           Ambiente local · Foundation
         </p>
         <h1 className="mt-4 font-serif text-5xl text-[#451322]">Cherry</h1>
-        <p className="mt-6 text-lg">
-          A base da aplicação está em funcionamento.
-        </p>
+        <p className="mt-6 text-lg">The Art of Planning.</p>
+        <Authentication />
         <p role="status" className="mt-4 leading-relaxed">
           {messages[status]}
         </p>
