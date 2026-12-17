@@ -97,6 +97,44 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
   const alice = await login("http-alice@example.invalid");
   const bob = await login("http-bob@example.invalid");
 
+  await t.test("Calendar POC requires a separate client and binds state to the initiating session", async () => {
+    const names = ["CALENDAR_POC_ENABLED", "CALENDAR_POC_CLIENT_ID", "CALENDAR_POC_CLIENT_SECRET"];
+    const previous = names.map((name) => process.env[name]);
+    try {
+      process.env.CALENDAR_POC_ENABLED = "true";
+      process.env.CALENDAR_POC_CLIENT_ID = config.googleClientId;
+      process.env.CALENDAR_POC_CLIENT_SECRET = "controlled-calendar-secret";
+      assert.deepEqual(await (await call("/calendar/poc", { cookie: alice.cookie })).json(), {
+        enabled: false,
+        result: null,
+      });
+      process.env.CALENDAR_POC_CLIENT_ID = "separate-calendar-client";
+      assert.equal((await call("/calendar/poc")).status, 401);
+      assert.equal((await call("/calendar/poc/start", { method: "POST", cookie: alice.cookie, origin: "https://untrusted.invalid" })).status, 403);
+      const start = await call("/calendar/poc/start", { method: "POST", cookie: alice.cookie });
+      assert.equal(start.status, 200);
+      const state = new URL((await start.json()).url).searchParams.get("state");
+      const callback = `/calendar/poc/callback?state=${state}&error=access_denied`;
+      assert.equal((await call(callback, { cookie: bob.cookie })).status, 401);
+      assert.equal((await call(callback, { cookie: alice.cookie })).status, 302);
+      assert.equal((await call(callback, { cookie: alice.cookie })).status, 401);
+      assert.deepEqual(await (await call("/calendar/poc", { cookie: alice.cookie })).json(), {
+        enabled: true,
+        result: "denied",
+      });
+      assert.deepEqual(await (await call("/calendar/poc", { cookie: bob.cookie })).json(), {
+        enabled: true,
+        result: null,
+      });
+      assert.equal((await call("/me", { cookie: alice.cookie })).status, 200);
+    } finally {
+      names.forEach((name, index) => {
+        if (previous[index] === undefined) delete process.env[name];
+        else process.env[name] = previous[index];
+      });
+    }
+  });
+
   await t.test(
     "T-24: POST confirmation, expiry, replay, concurrent use and prefetch",
     async () => {
