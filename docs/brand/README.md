@@ -1,6 +1,6 @@
 # Cherry — Brand assets
 
-Estado: v0.2, primeira entrega vetorial para revisão. Direção Cherry sofisticada/editorial aprovada; acabamento, legibilidade real e disponibilidade de marca ainda requerem validação. Não representa registro de marca.
+Estado: v0.2, assets vetoriais e direção editorial aprovados pela mantenedora em 16/12/2026. Legibilidade em contexto, contraste, integração e disponibilidade de marca ainda requerem validação técnica ou jurídica. Não representa registro de marca.
 
 ![Brand board](brand-board.svg)
 
@@ -20,4 +20,4 @@ Preservar proporção, ponto final e contraste. Não esticar, inclinar, aplicar 
 Conceito: The Art of Planning. Slogan: Grandes planos. Pequenos passos. Paleta, tipografia, tokens e componentes em [Design System](../07-design-system.md), fonte canônica. Grids editoriais, linhas finas, geometrias e círculos concêntricos; cores de projetos independentes. Fotografia editorial com luz natural e composição minimalista; usar apenas imagens próprias ou licenciadas. Não versionar imagens de referência sem licença. Cleo tem [identidade verbal](../13-cleo-voice.md), sem necessidade de rosto.
 
 ## Handoff
-Até decisão do monorepo, os SVGs vivem apenas aqui. Ao integrar no frontend, definir pipeline/cópia de build ou mover fonte canônica, sem manter versões divergentes. Validar contraste, tamanho pequeno, dark mode, exportações e licenças antes de fechar #18. Não distribuir arquivos de fontes neste pacote. Brand board PDF e raster são saídas derivadas, não fontes independentes. Nenhum arquivo Figma ou implementação UI incluído.
+Os SVGs vivem apenas aqui como fonte canônica até integração no frontend. Ao integrar no frontend, definir pipeline/cópia de build ou mover fonte canônica, sem manter versões divergentes. Validar contraste, tamanho pequeno, dark mode, exportações e licenças antes de fechar #18. Não distribuir arquivos de fontes neste pacote. Brand board PDF e raster são saídas derivadas, não fontes independentes. Nenhum arquivo Figma ou implementação UI incluído.

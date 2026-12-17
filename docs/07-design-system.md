@@ -1,6 +1,6 @@
 # 07 — Design System · Cherry Studio
 
-Estado: baseline visual aprovado conceitualmente; tokens abaixo são propostas de implementação. Logo definitivo ainda não vetorizado.
+Estado: baseline visual e assets vetoriais aprovados pela mantenedora em 16/12/2026; tokens abaixo são referência para implementação e validação técnica.
 
 ## Marca
 
@@ -64,7 +64,7 @@ Incentivar sem pressionar. “Seu plano precisa de alguns ajustes” em vez de �
 
 ## Handoff
 
-Criar tokens em CSS custom properties/Tailwind, catálogo de componentes e protótipos com estados vazios, carregamento e falha. Testar acessibilidade e responsividade antes de aprovar componentes. Os assets vetoriais iniciais estão em [brand](brand/README.md), sujeitos a validação visual. Não há arquivo Figma ou fontes incorporadas.
+Criar tokens em CSS custom properties/Tailwind, catálogo de componentes e protótipos com estados vazios, carregamento e falha. Testar acessibilidade e responsividade antes de aprovar componentes. Os assets vetoriais aprovados estão em [brand](brand/README.md); validar contraste e legibilidade na integração. Não há arquivo Figma ou fontes incorporadas.
 
 ## Entrada e assistente
 
