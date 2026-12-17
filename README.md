@@ -152,6 +152,8 @@ A única fonte dos modelos é `apps/api/prisma/schema.prisma`. O Client CommonJS
 | `pnpm --filter @cherry/api db:migrate --name descriptive_change` | Criar/evoluir migrations em um banco local de trabalho apropriado |
 | `pnpm --filter @cherry/api db:seed`                              | Compilar e inserir explicitamente as fixtures                     |
 
+Para visualizar e editar os dados locais pelo Prisma Studio, execute `pnpm db:studio` na raiz e abra o endereço exibido pela CLI. O script roda no contexto da API e carrega o `.env` da raiz, como os demais comandos Prisma. Use apenas com o banco de desenvolvimento e confira a `DATABASE_URL` antes de editar registros.
+
 O `db:status` da raiz consulta os containers; o comando filtrado da API consulta migrations. Não usar `db push` como substituto do histórico. Não usar `migrate reset`, apagar volumes ou aceitar sugestões de reset sobre um banco existente sem autorização. `migrate dev` usa shadow database; seu usuário precisa da permissão correspondente ou de uma configuração explícita em um ambiente de trabalho isolado.
 
 Migrations versionadas, ambas transacionais:
