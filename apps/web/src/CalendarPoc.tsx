@@ -56,8 +56,8 @@ export function CalendarPoc({
       <p>
         Teste a integração com uma conta Google de teste. Vamos solicitar
         autorização separada, criar uma agenda temporária, verificar
-        disponibilidade, sincronização e prevenção de duplicatas, e remover
-        os dados de teste.
+        disponibilidade, sincronização e prevenção de duplicatas, e remover os
+        dados de teste.
       </p>
       <p className="cherry-muted">
         O erro 410 é simulado; a recuperação consulta a agenda de teste real.

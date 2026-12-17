@@ -75,7 +75,10 @@ export async function runSyncProof(
   let injected = false;
   const recovered = await syncWithRecovery(
     (path, method, body, headers) => {
-      if (!injected && new URLSearchParams(path.split("?")[1]).has("syncToken")) {
+      if (
+        !injected &&
+        new URLSearchParams(path.split("?")[1]).has("syncToken")
+      ) {
         injected = true;
         return Promise.reject(new CalendarApiError(410));
       }
@@ -88,7 +91,8 @@ export async function runSyncProof(
     !injected ||
     !recovered.recovered ||
     recovered.snapshot.events.size !== 1 ||
-    recovered.snapshot.events.get(a.id)?.etag !== delta.events.get(a.id)?.etag ||
+    recovered.snapshot.events.get(a.id)?.etag !==
+      delta.events.get(a.id)?.etag ||
     recovered.snapshot.events.has(b.id) ||
     local.size !== 2 ||
     !local.has(first) ||

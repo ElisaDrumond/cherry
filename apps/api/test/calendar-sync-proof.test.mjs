@@ -19,7 +19,11 @@ test("sync proof exercises real request sequence, stale write and controlled rec
     calls.push({ method, id, query: url.searchParams });
     if (method === "POST") {
       if (events.has(body.id)) throw new CalendarApiError(409);
-      const created = { ...body, status: "confirmed", etag: String(++revision) };
+      const created = {
+        ...body,
+        status: "confirmed",
+        etag: String(++revision),
+      };
       events.set(body.id, created);
       return created;
     }
@@ -36,16 +40,26 @@ test("sync proof exercises real request sequence, stale write and controlled rec
       return null;
     }
     if (id) return events.get(id);
-    const items = [...events.values(), ...(url.searchParams.has("syncToken") ? deleted : [])];
+    const items = [
+      ...events.values(),
+      ...(url.searchParams.has("syncToken") ? deleted : []),
+    ];
     const offset = Number(url.searchParams.get("pageToken") ?? 0);
     return offset + 1 < items.length
-      ? { items: items.slice(offset, offset + 1), nextPageToken: String(offset + 1) }
+      ? {
+          items: items.slice(offset, offset + 1),
+          nextPageToken: String(offset + 1),
+        }
       : { items: items.slice(offset), nextSyncToken: "cursor-" + revision };
   };
   await runSyncProof(request, path, (stage) => stages.push(stage));
   assert.deepEqual(stages, [
-    "sync-idempotency", "sync-full", "sync-external-change", "sync-incremental",
-    "sync-conflict", "sync-recovery",
+    "sync-idempotency",
+    "sync-full",
+    "sync-external-change",
+    "sync-incremental",
+    "sync-conflict",
+    "sync-recovery",
   ]);
   assert.equal(events.size, 0);
   assert.equal(calls.filter((call) => call.method === "POST").length, 3);

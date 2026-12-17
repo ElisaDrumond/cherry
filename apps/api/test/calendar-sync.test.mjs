@@ -33,13 +33,20 @@ test("full and incremental pagination commit cursor only after final page", asyn
   }, path);
   assert.equal(calls.length, 2);
   assert.equal(initial.events.size, 2);
-  const incremental = await syncEvents(async (url) => {
-    const query = new URL(url, "https://test.invalid").searchParams;
-    assert.equal(query.get("syncToken"), "full");
-    return query.has("pageToken")
-      ? { items: [{ id: "second", status: "cancelled" }], nextSyncToken: "delta" }
-      : { items: [event(id, "v2")], nextPageToken: "delta-two" };
-  }, path, initial);
+  const incremental = await syncEvents(
+    async (url) => {
+      const query = new URL(url, "https://test.invalid").searchParams;
+      assert.equal(query.get("syncToken"), "full");
+      return query.has("pageToken")
+        ? {
+            items: [{ id: "second", status: "cancelled" }],
+            nextSyncToken: "delta",
+          }
+        : { items: [event(id, "v2")], nextPageToken: "delta-two" };
+    },
+    path,
+    initial,
+  );
   assert.equal(initial.events.get(id).etag, "v1");
   assert.equal(initial.events.size, 2);
   assert.equal(incremental.events.size, 1);
@@ -48,26 +55,51 @@ test("full and incremental pagination commit cursor only after final page", asyn
 });
 
 test("410 rebuilds only the external projection; failed page preserves previous state", async () => {
-  const prior = await syncEvents(async () => ({ items: [event(id)], nextSyncToken: "old" }), path);
+  const prior = await syncEvents(
+    async () => ({ items: [event(id)], nextSyncToken: "old" }),
+    path,
+  );
   const calls = [];
-  const recovered = await syncWithRecovery(async (url) => {
-    calls.push(url);
-    if (url.includes("syncToken=")) throw new CalendarApiError(410);
-    return { items: [event("replacement")], nextSyncToken: "new" };
-  }, path, prior);
+  const recovered = await syncWithRecovery(
+    async (url) => {
+      calls.push(url);
+      if (url.includes("syncToken=")) throw new CalendarApiError(410);
+      return { items: [event("replacement")], nextSyncToken: "new" };
+    },
+    path,
+    prior,
+  );
   assert.equal(recovered.recovered, true);
   assert.equal(recovered.snapshot.events.has(id), false);
   assert.equal(recovered.snapshot.syncToken, "new");
   assert.equal(prior.events.has(id), true);
   assert.equal(calls.length, 2);
-  await assert.rejects(syncEvents(async (url) => {
-    if (url.includes("pageToken=")) throw new CalendarApiError(503);
-    return { items: [event(id, "changed")], nextPageToken: "next" };
-  }, path, prior), /CALENDAR_API_FAILED/);
+  await assert.rejects(
+    syncEvents(
+      async (url) => {
+        if (url.includes("pageToken=")) throw new CalendarApiError(503);
+        return { items: [event(id, "changed")], nextPageToken: "next" };
+      },
+      path,
+      prior,
+    ),
+    /CALENDAR_API_FAILED/,
+  );
   assert.equal(prior.events.get(id).etag, "v1");
   assert.equal(prior.syncToken, "old");
-  await assert.rejects(syncWithRecovery(async () => { throw new CalendarApiError(403); }, path, prior));
-  await assert.rejects(syncEvents(async () => ({ items: [], nextPageToken: "loop" }), path), /REPEATED_PAGE_TOKEN/);
+  await assert.rejects(
+    syncWithRecovery(
+      async () => {
+        throw new CalendarApiError(403);
+      },
+      path,
+      prior,
+    ),
+  );
+  await assert.rejects(
+    syncEvents(async () => ({ items: [], nextPageToken: "loop" }), path),
+    /REPEATED_PAGE_TOKEN/,
+  );
 });
 
 test("same event ID reconciles 409 and lost response, rejects foreign identity", async () => {
@@ -90,19 +122,27 @@ test("same event ID reconciles 409 and lost response, rejects foreign identity",
   assert.equal(stored.id, id);
   stored = event(id);
   stored.extendedProperties.private.cherrySessionId = "foreign";
-  await assert.rejects(ensureEvent(request, path, sessionId, {}), /EVENT_IDENTITY_CONFLICT/);
+  await assert.rejects(
+    ensureEvent(request, path, sessionId, {}),
+    /EVENT_IDENTITY_CONFLICT/,
+  );
 });
 
 test("conditional write detects conflict without blind retry", async () => {
   let calls = 0;
-  const result = await conditionalUpdate(async (url, method, body, headers) => {
-    calls++;
-    assert.equal(url, path + "/" + id + "?sendUpdates=none");
-    assert.equal(method, "PATCH");
-    assert.deepEqual(body, { summary: "local edit" });
-    assert.equal(headers["If-Match"], "v1");
-    throw new CalendarApiError(412);
-  }, path + "/" + id, "v1", { summary: "local edit" });
+  const result = await conditionalUpdate(
+    async (url, method, body, headers) => {
+      calls++;
+      assert.equal(url, path + "/" + id + "?sendUpdates=none");
+      assert.equal(method, "PATCH");
+      assert.deepEqual(body, { summary: "local edit" });
+      assert.equal(headers["If-Match"], "v1");
+      throw new CalendarApiError(412);
+    },
+    path + "/" + id,
+    "v1",
+    { summary: "local edit" },
+  );
   assert.equal(result, "conflict");
   assert.equal(calls, 1);
 });

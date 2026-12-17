@@ -69,8 +69,7 @@ export async function syncEvents(
   if (previous) query.set("syncToken", previous.syncToken);
   for (let page = 0; page < 50; page++) {
     const response = object(await request(`${eventsPath}?${query}`));
-    if (!Array.isArray(response.items))
-      throw new Error("INVALID_EVENT_PAGE");
+    if (!Array.isArray(response.items)) throw new Error("INVALID_EVENT_PAGE");
     for (const raw of response.items) {
       const event = parseEvent(raw);
       if (event.status === "cancelled") events.delete(event.id);
@@ -94,16 +93,24 @@ export async function syncWithRecovery(
   previous: CalendarSnapshot,
 ): Promise<{ snapshot: CalendarSnapshot; recovered: boolean }> {
   try {
-    return { snapshot: await syncEvents(request, eventsPath, previous), recovered: false };
+    return {
+      snapshot: await syncEvents(request, eventsPath, previous),
+      recovered: false,
+    };
   } catch (error) {
-    if (!(error instanceof CalendarApiError) || error.status !== 410) throw error;
+    if (!(error instanceof CalendarApiError) || error.status !== 410)
+      throw error;
     // Only the external projection is rebuilt. Never delete local planning data.
     return { snapshot: await syncEvents(request, eventsPath), recovered: true };
   }
 }
 
 export function deterministicEventId(sessionId: string): string {
-  if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(sessionId))
+  if (
+    !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(
+      sessionId,
+    )
+  )
     throw new Error("INVALID_SESSION_ID");
   return `c${sessionId.replaceAll("-", "").toLowerCase()}`;
 }
@@ -124,12 +131,20 @@ export async function ensureEvent(
     });
   } catch (error) {
     // A duplicate or ambiguous write may already exist. Never generate a new ID.
-    if (error instanceof CalendarApiError && error.status !== 409 && error.status < 500)
+    if (
+      error instanceof CalendarApiError &&
+      error.status !== 409 &&
+      error.status < 500
+    )
       throw error;
     raw = await request(`${eventsPath}/${id}`);
   }
   const event = parseEvent(raw);
-  if (event.id !== id || event.sessionId !== sessionId || event.status === "cancelled")
+  if (
+    event.id !== id ||
+    event.sessionId !== sessionId ||
+    event.status === "cancelled"
+  )
     throw new Error("EVENT_IDENTITY_CONFLICT");
   return event;
 }
@@ -141,10 +156,13 @@ export async function conditionalUpdate(
   payload: Record<string, unknown>,
 ): Promise<"updated" | "conflict"> {
   try {
-    await request(`${path}?sendUpdates=none`, "PATCH", payload, { "If-Match": etag });
+    await request(`${path}?sendUpdates=none`, "PATCH", payload, {
+      "If-Match": etag,
+    });
     return "updated";
   } catch (error) {
-    if (error instanceof CalendarApiError && error.status === 412) return "conflict";
+    if (error instanceof CalendarApiError && error.status === 412)
+      return "conflict";
     throw error;
   }
 }
