@@ -88,6 +88,29 @@ Tempo planejado = duração das sessões não canceladas no intervalo, recortada
 
 ## Modelo físico inicial — FND-04
 
+```mermaid
+erDiagram
+  User ||--o{ AuthIdentity : identifies
+  User ||--o{ Area : owns
+  User ||--o{ Project : owns
+  Area o|--o{ Project : groups
+  Project ||--o{ ActionPlan : contains
+  ActionPlan o|--o{ Task : organizes
+  User ||--o{ Task : owns
+  Task ||--o{ ChecklistItem : contains
+  Task ||--o| RecurrenceRule : repeats
+  Task ||--o{ TaskOccurrence : generates
+  TaskOccurrence ||--o{ ChecklistItemState : records
+  ChecklistItem ||--o{ ChecklistItemState : tracks
+  TaskOccurrence ||--o{ Session : schedules
+  User ||--o{ AvailabilityRule : configures
+  User ||--o{ GoogleConnection : selects
+  GoogleConnection ||--o{ EventMapping : maps
+  Session ||--o{ EventMapping : links
+  GoogleConnection ||--o| SyncCursor : resumes
+  User ||--o{ OutboxEvent : owns
+```
+
 A fonte canônica dos modelos é `apps/api/prisma/schema.prisma`; o histórico em `apps/api/prisma/migrations` inclui o SQL complementar que o Prisma não representa. Não há outro schema, ORM no frontend ou comportamento de domínio implementado nesta etapa.
 
 - Todas as entidades da tabela lógica são persistidas, exceto `AuthSession`, deliberadamente pendente do provedor e mecanismo de sessão da FND-05. Não há tabela de senhas, tokens de login ou magic links.
