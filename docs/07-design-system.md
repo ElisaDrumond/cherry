@@ -1,0 +1,67 @@
+# 07 — Design System · Cherry Studio
+
+Estado: baseline visual aprovado conceitualmente; tokens abaixo são propostas de implementação. Logo definitivo ainda não vetorizado.
+
+## Marca
+
+- Nome: Cherry. Wordmark: `cherry.` em minúsculas; monograma `c.`
+- The Art of Planning. Grandes planos. Pequenos passos.
+- Personalidade editorial, sofisticada, contemporânea, intencional e acolhedora.
+- Grids editoriais, contrastes de escala tipográfica, linhas finas e formas geométricas. Evitar ícone literal de cereja como símbolo principal, excesso de sombras e gradientes.
+
+## Paleta
+
+| Token | Nome | Hex | Uso |
+|---|---|---|---|
+| brand-900 | Black Cherry | #451322 | Marca, fundo de navegação |
+| brand-700 | Morello | #861F38 | Ação primária, títulos |
+| brand-500 | Cherry Red | #BC344A | Destaques |
+| brand-200 | Dusty Rose | #D9B9BD | Seleções e detalhes |
+| surface-200 | Paper | #E9E1D8 | Superfície secundária |
+| surface-100 | Porcelain | #FAF8F5 | Fundo principal |
+| text-primary | Ink | #242021 | Texto principal |
+
+Proporção conceitual: 60% Porcelain, 20% Paper, 10% Black Cherry, 5% Dusty Rose, 5% Cherry Red. Morello e Ink aplicados conforme função; porcentagens não são regras rígidas.
+
+Cores personalizáveis de projetos: `#861F38`, `#C98E9B`, `#CB9165`, `#D4BB76`, `#819783`, `#709B9E`, `#8E93AD`, `#A88DAF`. Usar como marcador acompanhado de nome/ícone, não necessariamente como fundo de texto.
+
+Status: neutro `#E9E1D8`/`#5B514D`; andamento `#F0E1BF`/`#795A24`; concluída `#DCE8DA`/`#3C6541`; atrasada `#F2D8DB`/`#861F38`. Validar contraste de todos os estados com WCAG AA, inclusive foco, hover e desabilitado. Não depender exclusivamente de cor.
+
+## Tipografia
+
+Bodoni Moda para títulos e identidade; Manrope para interface; IBM Plex Mono para datas e numerações. Fontes e fallback devem ser testados em português, em telas pequenas e com zoom. Preferir carregar apenas pesos necessários; verificar licenças e estratégia de hospedagem.
+
+| Token | Tamanho / altura de linha sugeridos |
+|---|---|
+| display | 48/52 desktop; 36/40 mobile |
+| heading-1 | 36/42 desktop; 30/36 mobile |
+| heading-2 | 26/32 |
+| heading-3 | 20/28 |
+| body | 16/24 |
+| body-small | 14/20 |
+| metadata | 12/18 |
+
+## Componentes e layout
+
+Grid de 4px; espaçamentos 4, 8, 12, 16, 24, 32, 48, 64. Radius 4–8px; bordas 1px; sombras ausentes ou discretas. Ícones Lucide com rótulos acessíveis. Transições 150–250ms, respeitando `prefers-reduced-motion`. Desktop: grid de 12 colunas; mobile: coluna única ou composição adaptável; navegação responsiva. Alvos de toque preferencialmente 44px.
+
+Catálogo inicial: Button, IconButton, Input, Select, DatePicker, TimePicker, Dialog, Drawer, Tabs, StatusLabel, ProjectCard, ProgressBar, TaskRow, CalendarEvent, EmptyState, Toast, Skeleton, SyncIndicator. Todos devem prever estados default, hover, focus, disabled, loading e erro quando aplicáveis.
+
+## Telas prioritárias
+
+1. Visão geral: saudação, próximas ações, projetos ativos, progresso contextual.
+2. Projetos: lista/Kanban e filtros; detalhe com planos de ação e tarefas.
+3. Meu Dia: tarefas previstas, sessões e pendências; concluir e reagendar.
+4. Agenda: visualizações e filtros, distinção entre sessão Cherry e ocupado externo.
+5. Mapa do ano: trimestres, timeline, marcos e prioridades.
+6. Configurações: conexão Google, disponibilidade, fuso, privacidade.
+7. Revisão semanal (Insights): The Weekly Edition.
+8. Assistente de IA (Intelligence): proposta editável e aprovação.
+
+## Tom de voz
+
+Incentivar sem pressionar. “Seu plano precisa de alguns ajustes” em vez de “Você falhou”. Erros técnicos devem ser claros e acionáveis: “A sessão foi salva na Cherry, mas ainda não foi sincronizada. Tente novamente.” Não usar slogans no lugar de informações de status.
+
+## Handoff
+
+Criar tokens em CSS custom properties/Tailwind, catálogo de componentes e protótipos com estados vazios, carregamento e falha. Testar acessibilidade e responsividade antes de aprovar componentes. Esta documentação não fornece arquivos Figma, logo vetorial nem fontes incorporadas.

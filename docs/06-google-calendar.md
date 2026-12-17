@@ -1,0 +1,77 @@
+# 06 — Google Calendar Integration
+
+Estado: desenho técnico proposto; requer prova de conceito com conta de teste, OAuth configurado e validação de escopos.
+
+## Responsabilidade e consentimento
+
+Cherry é fonte de verdade para projetos, tarefas, status, prazos e regras de recorrência. Google representa sessões agendadas e disponibilidade externa. Criar calendário dedicado “Cherry” mediante autorização; nunca modificar outros calendários. Selecionar calendários de disponibilidade e consultar apenas períodos ocupados quando possível, sem importar títulos ou descrições de compromissos pessoais.
+
+## OAuth 2.0
+
+Fluxo de autorização de servidor, com `state` imprevisível, vinculado à sessão, uso único e validade curta; PKCE quando suportado pela biblioteca escolhida. Solicitar acesso offline para sincronização consentida; armazenar refresh token criptografado, renovar access tokens no backend e não enviá-los ao navegador. Se refresh token não vier em autorização subsequente, não sobrescrever token válido por vazio.
+
+Escopos candidatos: `https://www.googleapis.com/auth/calendar.app.created` para agendas secundárias criadas pelo app; `https://www.googleapis.com/auth/calendar.events.freebusy` para disponibilidade; `https://www.googleapis.com/auth/calendar.calendarlist.readonly` para seleção de agendas, se necessário. Validar combinação e permissões efetivas de `calendars.insert`, eventos, watch e freeBusy na POC. Evitar escopo completo como padrão. Confirmar classificação e verificação OAuth exigidas antes de disponibilização pública.
+
+## Mapeamento
+
+Cada sessão agendada gera um evento independente no MVP (não usar RRULE Google como fonte das recorrências Cherry). Mapear título da tarefa, intervalo, timezone e lembrete opcional; descrição mínima e link para Cherry, se desejado. Não enviar notas privadas por padrão. Usar `extendedProperties.private` com identificador opaco da sessão para reconciliação.
+
+Usar ID de evento determinístico compatível com restrições Google (por exemplo UUID sem hífens, prefixado por letra compatível) e manter mapeamento externo. Repetir criação após timeout deve consultar o ID e reconciliar em caso de existência, evitando eventos duplicados. Testar colisões e erros de permissão.
+
+## Fluxo de sincronização
+
+```mermaid
+sequenceDiagram
+  participant C as Cherry API
+  participant D as PostgreSQL/Outbox
+  participant W as Worker
+  participant G as Google Calendar
+  C->>D: Salvar sessão + operação na mesma transação
+  C-->>C: Responder PENDING
+  W->>D: Obter operação pendente
+  W->>G: Criar/alterar/remover evento
+  G-->>W: Resultado e versão externa
+  W->>D: Persistir mapping e status
+  G-->>C: Notificação de alteração
+  C->>D: Enfileirar reconciliação
+  W->>G: Buscar mudanças incrementais
+  W->>D: Aplicar alterações ou registrar conflito
+```
+
+Sincronização inicial percorre todas as páginas necessárias do calendário dedicado. Persistir `nextSyncToken` apenas após última página processada com sucesso. Nas consultas incrementais, respeitar parâmetros compatíveis com o token; não misturar filtros de data incompatíveis. Resposta 410 invalida cursor: reconstruir cache/mapeamento externo com sincronização integral sem apagar tarefas ou sessões de origem local.
+
+Webhook HTTPS via `events.watch`: guardar channel ID, resource ID, token aleatório e expiração; validar headers contra registro do canal, responder rapidamente e enfileirar consulta incremental. A notificação sinaliza mudança, não contém dados completos do evento. Renovar canais antes do vencimento; aceitar sobreposição/deduplicar; polling periódico de segurança para notificações perdidas. Não usar número de mensagem como ordenação global.
+
+## Política de mudanças (proposta)
+
+| Situação | Resolução |
+|---|---|
+| Mudança de horário apenas na Cherry | Enviar horário local atualizado |
+| Mudança de horário apenas no Google | Importar horário se válido; conflito com outra sessão local gera revisão |
+| Mudança simultânea de horário | Preservar versões local/externa e solicitar resolução |
+| Evento Google removido | Se não houve edição local concorrente, cancelar sessão vinculada e manter ocorrência; senão, conflito |
+| Título editado no Google | Não renomear tarefa; manter título externo até nova edição local explícita de título; conflito de título pode ser sinalizado |
+| Evento externo criado manualmente no calendário Cherry | Tratar como disponibilidade externa, sem criar tarefa automaticamente |
+| Sessão cancelada na Cherry | Remover evento vinculado; preservar histórico interno |
+| Conexão revogada | Suspender jobs, exibir reconexão necessária; manter dados locais |
+| Reconexão | Verificar conta/calendário, reconciliar mappings e eventos existentes antes de reenviar |
+
+Comparar versão local e etag/snapshot externo desde última base comum; evitar loops originados pelas próprias escritas. Escritas condicionais quando suportadas. Não aplicar last-write-wins cego. Concorrência por sessão, leases de worker e chave idempotente por agregado/versão.
+
+## Disponibilidade e recuperação
+
+FreeBusy consulta intervalos ocupados de agendas selecionadas. Combinar com sessões locais e janelas configuradas, excluindo a própria sessão ao reagendar. Se consulta falhar ou estiver desatualizada, mostrar disponibilidade desconhecida; nunca afirmar ausência de conflito. Entre checagem e escrita pode haver corrida: revalidar no envio e sinalizar conflitos posteriores. Google Agenda não oferece reserva atômica com o banco local.
+
+429/5xx e motivos de rate limit: retry exponencial com jitter e Retry-After quando presente. 401: renovar uma vez, depois solicitar reconexão. 403: distinguir quota de falta de acesso. 404 de evento: reconciliar ausência. 409 de criação: verificar ID. 412: recuperar versão e avaliar conflito. Jobs definitivamente falhos ficam visíveis e reprocessáveis.
+
+Desconectar: interromper jobs/canais, revogar token conforme fluxo Google, apagar credenciais; manter eventos por padrão. Oferecer limpeza explícita antes de revogar (se houver acesso). Exclusão de conta não deve prometer remoção externa após revogação.
+
+## Referências oficiais verificadas em 16/12/2026
+
+- Escopos: https://developers.google.com/workspace/calendar/api/auth
+- Sync: https://developers.google.com/workspace/calendar/api/guides/sync
+- Push: https://developers.google.com/workspace/calendar/api/guides/push
+- Recorrência: https://developers.google.com/workspace/calendar/api/guides/recurringevents
+- Disponibilidade: https://developers.google.com/workspace/calendar/api/v3/reference/freebusy/query
+- Inserção de evento: https://developers.google.com/workspace/calendar/api/v3/reference/events/insert
+- Erros: https://developers.google.com/workspace/calendar/api/guides/errors
