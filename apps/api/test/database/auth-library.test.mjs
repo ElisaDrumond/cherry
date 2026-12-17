@@ -85,6 +85,51 @@ test("Better Auth magic links use encrypted storage and atomic consumption", asy
       ),
     );
     assert.equal(results.filter((result) => result.status === 200).length, 1);
+    const secureTokens = [];
+    const secureConfig = {
+      ...config,
+      secret: randomBytes(32).toString("hex"),
+      origin: "https://auth-fixture.example.invalid",
+      secure: true,
+    };
+    const secureAuth = createAuthentication(
+      prisma,
+      secureConfig,
+      async (_email, url) => {
+        secureTokens.push(url.split("token=")[1]);
+      },
+    );
+    const secureHeaders = new globalThis.Headers({
+      origin: secureConfig.origin,
+    });
+    await secureAuth.api.signInMagicLink({
+      body: { email: "secure-cookie@example.invalid" },
+      headers: secureHeaders,
+    });
+    const secureResponse = await authOperation.run(
+      { emailConfirmation: true },
+      () =>
+        secureAuth.api.magicLinkVerify({
+          query: { token: secureTokens[0] },
+          headers: secureHeaders,
+          asResponse: true,
+        }),
+    );
+    assert.equal(secureResponse.status, 200);
+    const secureCookie = secureResponse.headers
+      .getSetCookie()
+      .find((cookie) => cookie.includes("session_token="));
+    assert.match(secureCookie, /; Secure/i);
+    assert.match(secureCookie, /; HttpOnly/i);
+    assert.match(secureCookie, /; SameSite=Lax/i);
+    const secureSession = await secureAuth.api.getSession({
+      headers: new globalThis.Headers({ cookie: secureCookie.split(";")[0] }),
+    });
+    assert.equal(
+      new Date(secureSession.session.expiresAt).getTime() -
+        new Date(secureSession.session.createdAt).getTime(),
+      86400000,
+    );
   } finally {
     await prisma.$disconnect();
   }

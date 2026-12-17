@@ -354,6 +354,9 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
     "T-22/T-23/T-27: Google signature, claims, PKCE, scopes, replay and Calendar separation",
     async () => {
       const before = await prisma.authPrincipal.count();
+      const sessionCount = await prisma.authStore.count({
+        where: { ownerId: { not: null } },
+      });
       for (const overrides of [
         { iss: "https://evil.invalid" },
         { aud: "another-client" },
@@ -363,6 +366,10 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
         const { result } = await google({ overrides });
         assert.match(result.headers.get("location"), /authError=failed/);
         assert.equal(await prisma.authPrincipal.count(), before);
+        assert.equal(
+          await prisma.authStore.count({ where: { ownerId: { not: null } } }),
+          sessionCount,
+        );
       }
       assert.match(
         (await google({ badSignature: true })).result.headers.get("location"),

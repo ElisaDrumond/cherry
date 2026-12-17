@@ -181,6 +181,7 @@ try {
   ]) {
     run(args);
   }
+  if (process.env.CHERRY_BROWSER_TESTS === "1") run(["test/browser-smoke.mjs"]);
 } finally {
   if (isCreated) docker("rm", "--force", container);
   rmSync(baseline, { recursive: true });
