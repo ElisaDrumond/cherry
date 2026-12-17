@@ -6,6 +6,8 @@ Estado: proposta · nomenclatura de código em inglês.
 
 ```mermaid
 erDiagram
+  USER ||--o{ AUTH_IDENTITY : authenticates
+  USER ||--o{ AUTH_SESSION : opens
   USER ||--o{ AREA : owns
   USER ||--o{ PROJECT : owns
   AREA o|--o{ PROJECT : groups
@@ -27,6 +29,8 @@ Todas as entidades pertencentes à conta têm ownerId ou relação obrigatória 
 | Entidade | Campos principais |
 |---|---|
 | User | id, email, timezone, locale |
+| AuthIdentity | id, userId, provider, issuer, subject, verifiedEmail?, linkedAt |
+| AuthSession | id, userId, expiresAt, revokedAt? (representação lógica, pode ser gerenciada pelo provedor) |
 | Area | id, ownerId, name, color, position |
 | Project | id, ownerId, areaId?, title, objective, description?, startDate?, dueDate?, priority, status |
 | ActionPlan | id, ownerId, projectId, title, description?, dueDate?, position, status |
@@ -41,7 +45,7 @@ Todas as entidades pertencentes à conta têm ownerId ou relação obrigatória 
 | SyncCursor | connectionId, calendarId, nextSyncToken?, updatedAt |
 | OutboxEvent | id, ownerId, type, aggregateId, version, attempts, nextAttemptAt, status |
 
-Cardinalidade Session→EventMapping permite histórico de conexões; apenas um mapeamento ativo por sessão na conexão ativa. Chave única externa `(connectionId, calendarId, externalEventId)` (calendarId mantido no mapping ou escopo equivalente). Uma conta Google por usuário no MVP.
+Cardinalidade Session→EventMapping permite histórico de conexões; apenas um mapeamento ativo por sessão na conexão ativa. Chave única externa `(connectionId, calendarId, externalEventId)` (calendarId mantido no mapping ou escopo equivalente). Uma conexão Calendar ativa por usuário no MVP; não limita as identidades de login.
 
 ## Estados
 
@@ -73,3 +77,11 @@ Gerar ocorrências em horizonte móvel de 90 dias (proposta), com índice único
 Por intervalo de relatório: `done / eligible`, em que elegíveis são ocorrências previstas ou com prazo no intervalo, sem canceladas; ocorrências únicas sem data são listadas separadamente. Deduplicar ocorrência mesmo se houver várias sessões. Sem elegíveis: mostrar “sem atividades”, não 100%. Na visão de projeto, destacar intervalo usado (ex.: mês atual) e manter conclusão estratégica explícita, pois séries sem fim não têm percentual global definitivo.
 
 Tempo planejado = duração das sessões não canceladas no intervalo, recortadas aos limites. Tempo realizado exige registro explícito futuro; não inferir pela passagem do tempo.
+
+## Invariantes de identidade
+
+- `User.id` é estável. `AuthIdentity` é única por `(issuer, subject)`; Google usa `sub` validado, não o e-mail. Para magic link, usar o identificador estável do provedor ou identidade interna vinculada a endereço verificado.
+- Nunca mesclar automaticamente contas apenas por igualdade de e-mail; colisão exige prova de controle da conta existente e vinculação explícita. Operação transacional com restrição única; não transferir uma identidade já vinculada a outro usuário.
+- Não remover o último método de acesso. Vinculação/desvinculação e exclusão exigem autenticação recente; revogar sessões conforme política.
+- `GoogleConnection` é independente de `AuthIdentity`; desconectar Calendar não exclui usuário, tarefas ou sessão Cherry. Uma conta Google de integração pode diferir da de login.
+- `AuthSession` é modelo lógico; persistência e tokens de magic link podem ser gerenciados pelo provedor escolhido. Não persistir tokens em claro.

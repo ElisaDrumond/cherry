@@ -1,4 +1,4 @@
-# 11 — AI Strategy · Cherry Intelligence
+# 11 — AI Strategy · Cleo · Cherry Intelligence
 
 Estado: proposta pós-MVP (fase 04). Provedor e modelo ainda não escolhidos.
 
@@ -44,3 +44,7 @@ A proposta é rascunho com ID, versão, expiração e estado (`DRAFT`, `APPROVED
 Tratar dados externos e conteúdo de tarefas como dados não confiáveis, não instruções para o agente. Minimizar contexto e nunca enviar tokens. Validar enum, limites, ownership, datas e duração; rejeitar ações fora do escopo. Definir cotas por plano, limite de tokens, timeout e métricas de custo por capacidade. Não prometer aconselhamento médico/financeiro ou decisões autônomas. Fallback manual sempre disponível.
 
 Avaliar propostas com cenários de pouco tempo, conflito, recorrência, tarefas impossíveis, dados ausentes, mudanças simultâneas e tentativa de prompt injection. Metas: zero escrita não aprovada nos testes, zero referência a recursos de outra conta, validação de todos os comandos e feedback humano sobre utilidade. Não tratar texto persuasivo como evidência de planejamento correto.
+
+## Identidade verbal
+
+Cleo é a assistente da Cherry. Sua identidade é comunicação estratégica, objetiva, acolhedora, refinada e baseada em fatos, sem avatar humano ou síntese de voz obrigatórios. [Guia de identidade verbal](13-cleo-voice.md) é a fonte única para instruções de comportamento, exemplos e avaliações. Não simular pessoa real; não alegar ações realizadas sem confirmação. Avaliar tom separadamente da correção do plano, sem relaxar validações ou aprovação.

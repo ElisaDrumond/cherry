@@ -27,7 +27,7 @@ React + TypeScript + Tailwind CSS; NestJS + Prisma + PostgreSQL; FullCalendar (a
 
 | Módulo | Responsabilidade |
 |---|---|
-| Identity | Contas, sessões, preferências e autorização |
+| Identity | Contas, AuthIdentity, sessões, preferências, autenticação Google OIDC/magic link e autorização |
 | Planning | Áreas, projetos, planos, tarefas e subtarefas |
 | Recurrence | Geração idempotente de ocorrências e exceções |
 | Scheduling | Disponibilidade, sessões, conflitos e calendário |
@@ -73,4 +73,8 @@ Local: Docker Compose para banco; variáveis de ambiente documentadas em `.env.e
 
 ## Decisões pendentes
 
-Provedor de identidade (login separado da autorização Calendar), deploy, serviço de segredos, estratégia de sessão, ferramenta de observabilidade, necessidade de Redis e capacidade de infraestrutura. Não existe implementação validada nesta versão.
+Implementação/provedor de identidade, mecanismo de sessão e serviço de e-mail (métodos aprovados: Google OIDC e magic link; Calendar separado), deploy, serviço de segredos, estratégia de sessão, ferramenta de observabilidade, necessidade de Redis e capacidade de infraestrutura. Não existe implementação validada nesta versão.
+
+## Limites de identidade
+
+Identity controla a identidade interna e sessão Cherry. Integrations controla consentimento e credenciais Calendar; nunca usa token de acesso Calendar como sessão. Identificar Google por `(issuer, subject)` após validação server-side; e-mail é contato, não chave de identidade externa. Magic links com token aleatório, digest persistido, expiração e consumo atômico; provedor gerenciado pode fornecer garantias equivalentes. Reautenticação para vincular/desvincular identidades. Separar credenciais por ambiente; avaliar clientes/projetos OAuth separados e testar efeitos de revogação cruzada no POC. O mecanismo de sessão e o provedor permanecem pendentes no [ADR-009](adr/009-authentication.md). Aplicar [padrões de engenharia](12-engineering-standards.md).
