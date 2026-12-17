@@ -26,6 +26,18 @@ Uma issue com critérios verificáveis; branches curtas feat/, fix/, refactor/, 
 - Preservar a sequência de commits significativos ao abrir o PR; não compactar toda a issue em um único commit por conveniência. Preferir merge que preserve o histórico quando autorizado; não fazer force push ou reescrever commits publicados sem autorização.
 - No PR e relatório final, listar hashes, mensagens, responsabilidade e validações relevantes. A revisão deve considerar também a qualidade da divisão dos commits.
 
+## Pipeline CI — FND-09
+
+O workflow [CI](../.github/workflows/ci.yml) executa em PRs para main, pushes na main e disparo manual. Runner Ubuntu 24.04, versão exata de Node e pnpm do package.json, dependências com lockfile congelado; ações de terceiros fixadas por SHA completo e token somente contents:read, sem credenciais persistidas no checkout. Sem cache inicialmente para simplificar a prova e sem segredos externos. Cancelar execuções anteriores da mesma ref; timeout de 30 minutos.
+
+O job Quality and integration executa pnpm check (lint, Prettier, typecheck, build, testes unitários API/web) e pnpm test:database com CHERRY_BROWSER_TESTS=1 (PostgreSQL descartável via Docker, migrations, upgrade, integridade, seed, HTTP/auth e smoke Chrome). DATABASE_URL de geração não aponta para banco real; o runner de integração substitui essa configuração e cria credenciais descartáveis. Calendar POC desabilitada; Google e e-mail externos não são usados. Não copiar .env local nem cadastrar credenciais reais no CI. Nenhum deploy automático nesta fase.
+
+### Política de merge e proteção
+
+Após a primeira execução bem-sucedida, em Settings > Branches ou Rules > Rulesets, proteger main: exigir pull request, exigir status check Quality and integration (selecionar o contexto exibido pelo GitHub e origem GitHub Actions quando disponível), exigir branch atualizada antes do merge, bloquear force push e exclusão e aplicar a regra também à mantenedora sem bypass rotineiro. Não exigir aprovação de outra pessoa neste projeto individual; revisão da mantenedora e aprovação explícita de merge continuam obrigatórias. Não usar merge queue nesta fase. Não liberar falhas com continue-on-error ou desativação de testes.
+
+O conector não possui acesso administrativo à configuração de branch protection (HTTP 403); a mantenedora precisa habilitar e verificar a regra no GitHub. Não declarar proteção ativa antes de confirmar. Evidência da FND-09: execução verde em PR, check obrigatório configurado e verificação de que um PR com check pendente/falho não pode ser integrado. Usar PR de teste/draft para demonstrar bloqueio sem alterar main. Em caso de falha, consultar Actions > CI > Quality and integration, corrigir em commit atômico e repetir; não mascarar falhas. Referências: [workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax), [required checks](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks).
+
 ## Definition of Done
 - Critérios de aceitação demonstrados; escopo respeitado.
 - Responsabilidades, nomes, dependências e arquivos revisados; sem código morto.
