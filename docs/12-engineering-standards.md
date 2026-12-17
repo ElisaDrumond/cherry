@@ -17,13 +17,22 @@ Validar dados no servidor; contratos tipados e validação runtime. Erros explí
 ## Git e revisão
 Uma issue com critérios verificáveis; branches curtas feat/, fix/, refactor/, docs/, chore/; main protegida quando configurada; sem develop inicial. Conventional Commits em inglês (feat, fix, refactor, docs, test, chore, style, perf, ci; style apenas formatação sem mudança de significado). Ex.: feat(planning): add project creation. Commits pequenos e coesos; evitar refatoração alheia. PR descreve objetivo, issue, alterações, testes realmente executados, riscos e migrações. Revisão e CI antes de merge; não alegar proteção/CI já configurados.
 
+### Política obrigatória de commits atômicos
+
+- Planejar a divisão da implementação em mudanças lógicas relacionadas. Issues com múltiplas responsabilidades ou etapas independentes não devem ser concentradas em um único commit; uma mudança realmente indivisível pode ter um único commit, com justificativa. Não impor quantidade mínima artificial.
+- Cada commit representa uma intenção identificável e agrupa código, configuração, testes, documentação e lockfile diretamente necessários à mesma mudança. Separar funcionalidades, infraestrutura, refatorações, testes e documentação quando forem alterações independentes; não separar por arquivo nem deixar dependências ou testes essenciais para um commit posterior.
+- Manter cada commit tecnicamente consistente, revisável e, na medida aplicável, compilável e validado. Revisar o diff staged e executar as verificações relevantes antes de commitar; registrar verificações não executadas e suas razões. Evitar mudanças alheias à issue.
+- Utilizar Conventional Commits em inglês, com escopo coerente e descrição específica. Exemplos ilustrativos: `feat(web): initialize React application`, `feat(api): initialize NestJS application`, `chore(database): configure PostgreSQL container`, `docs(setup): document local development`.
+- Preservar a sequência de commits significativos ao abrir o PR; não compactar toda a issue em um único commit por conveniência. Preferir merge que preserve o histórico quando autorizado; não fazer force push ou reescrever commits publicados sem autorização.
+- No PR e relatório final, listar hashes, mensagens, responsabilidade e validações relevantes. A revisão deve considerar também a qualidade da divisão dos commits.
+
 ## Definition of Done
 - Critérios de aceitação demonstrados; escopo respeitado.
 - Responsabilidades, nomes, dependências e arquivos revisados; sem código morto.
 - Testes relevantes (unitário/integração/E2E), cenários de erro e borda; lint, typecheck e build passam.
 - Segurança, autorização, acessibilidade e responsividade avaliadas conforme escopo.
 - Contratos, migrations, compatibilidade e documentação atualizados quando aplicável.
-- PR revisado; evidências e limitações explícitas. Não mascarar falhas desabilitando testes/regras.
+- Commits atômicos e semanticamente organizados conforme política de Git; PR revisado; evidências e limitações explícitas. Não mascarar falhas desabilitando testes/regras.
 - Sem testes possíveis: declarar não executados e justificar; não declarar concluído se critério obrigatório não cumprido.
 
 ## Agentes de IA
