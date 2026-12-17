@@ -103,6 +103,10 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
       assert.match(alice.response.headers.get("set-cookie"), /HttpOnly/i);
       assert.match(alice.response.headers.get("set-cookie"), /SameSite=Lax/i);
       assert.deepEqual(await alice.response.json(), { authenticated: true });
+      assert.equal(typeof alice.user.createdAt, "string");
+      assert.equal(typeof alice.user.firstLoginAt, "string");
+      assert.equal(alice.user.firstLoginAt, alice.user.lastLoginAt);
+      assert.equal(alice.user.onboardingCompletedAt, null);
       assert.equal(
         (
           await call("/auth/email/confirm", {
@@ -207,6 +211,11 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
       );
       const next = await login("http-alice@example.invalid");
       assert.notEqual(next.cookie, alice.cookie);
+      assert.equal(next.user.firstLoginAt, alice.user.firstLoginAt);
+      assert.ok(Date.parse(next.user.lastLoginAt) >= Date.parse(alice.user.lastLoginAt));
+      const polled = await (await call("/me", { cookie: next.cookie })).json();
+      assert.equal(polled.lastLoginAt, next.user.lastLoginAt);
+      assert.equal(polled.onboardingCompletedAt, null);
       assert.equal(
         (await call("/auth/logout", { method: "POST", cookie: next.cookie }))
           .status,
@@ -391,6 +400,9 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
       const good = await google();
       assert.equal(good.result.headers.get("location"), config.origin);
       const me = await (await call("/me", { cookie: good.cookie })).json();
+      assert.equal(typeof me.firstLoginAt, "string");
+      assert.equal(typeof me.lastLoginAt, "string");
+      assert.equal(me.onboardingCompletedAt, null);
       assert.equal(me.email, "google@example.invalid");
       assert.equal(
         await prisma.authIdentity.count({

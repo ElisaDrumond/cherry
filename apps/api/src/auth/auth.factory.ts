@@ -7,6 +7,7 @@ import { APIError } from "better-auth/api";
 import type { PrismaClient } from "../generated/prisma/client";
 import type { AuthConfig } from "./auth.config";
 import { createAuthStorage } from "./auth.storage";
+import { recordLogin } from "./login-lifecycle";
 import {
   authorizeLatestMagicLink,
   MAGIC_LINK_TTL_SECONDS,
@@ -194,6 +195,11 @@ export function createAuthentication(
               });
             }
             return { data: session };
+          },
+          after: async (session) => {
+            // Linking a new identity is not a separate login event.
+            if (authOperation.getStore()?.linkUserId) return;
+            await recordLogin(prisma, session.userId, new Date(session.createdAt));
           },
         },
       },
