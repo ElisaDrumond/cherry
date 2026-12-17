@@ -35,7 +35,7 @@ Status: Accepted — baseline e escopo aprovados pela mantenedora em 16/12/2026.
 
 ## Sincronização Calendar — FND-08
 
-[ADR-013](013-calendar-sync.md): proposta de refinamento de ADR-003/005/007 para cursor incremental, reconstrução externa após 410, ID determinístico, reconciliação e ETag; validação POC pendente.
+[ADR-013](013-calendar-sync.md): refinamento aceito de ADR-003/005/007 para cursor incremental, reconstrução externa após 410, ID determinístico, reconciliação e ETag; POC real validada em 17/12/2026.
 
 ## Decisões abertas
 
