@@ -2,6 +2,8 @@
 
 Estado: contrato REST preliminar, não executável. Gerar OpenAPI a partir dos DTOs e validar no CI durante implementação.
 
+Exceção implementada na FND-03: `GET /api/v1/health` retorna HTTP 200 com `{"status":"ok"}`, sem autenticação ou detalhes internos. Verifica apenas a resposta da API, sem consultar banco ou integrações. Os contratos de negócio abaixo permanecem preliminares.
+
 Base: `/api/v1`. JSON UTF-8. Autenticação de sessão da Cherry; autorização Calendar não substitui identidade. Identificadores UUID. Datas RFC 3339 com offset quando instante; `YYYY-MM-DD` para datas civis. Listas paginadas por cursor estável (`limit` padrão 25, máximo 100, propostos).
 
 ## Endpoints
