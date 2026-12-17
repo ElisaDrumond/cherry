@@ -24,6 +24,7 @@ export function Authentication({
   >([]);
   const [isGoogleEnabled, setIsGoogleEnabled] = useState(false);
   const [isChecking, setIsChecking] = useState(true);
+  const [sessionEnded, setSessionEnded] = useState(false);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const actionLock = useRef(false);
   const isBusy = isChecking || pendingAction !== null;
@@ -40,6 +41,16 @@ export function Authentication({
       ? new URLSearchParams(window.location.hash.slice(1)).get("token")
       : null,
   );
+
+  const endSession = useCallback(() => {
+    setUser(null);
+    setMethods([]);
+    setSessions([]);
+    setNotice("");
+    setMessage("");
+    setHasError(false);
+    setSessionEnded(true);
+  }, []);
 
   async function refresh() {
     const next = await api.profile();
@@ -95,6 +106,48 @@ export function Authentication({
     };
   }, [didGoogleFail]);
 
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId || token || isBusy || sessionEnded) return;
+    let active = true;
+    let checking = false;
+
+    async function verifySession() {
+      if (
+        !active ||
+        checking ||
+        actionLock.current ||
+        document.visibilityState !== "visible"
+      )
+        return;
+      checking = true;
+      try {
+        await api.profile();
+      } catch (error) {
+        if (
+          active &&
+          !actionLock.current &&
+          error instanceof api.AuthError &&
+          error.status === 401
+        )
+          endSession();
+      } finally {
+        checking = false;
+      }
+    }
+
+    const timer = window.setInterval(() => void verifySession(), 30000);
+    const check = () => void verifySession();
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [userId, token, isBusy, sessionEnded, endSession]);
+
   async function run(key: string, action: () => Promise<void>) {
     if (isChecking || actionLock.current) return;
     actionLock.current = true;
@@ -107,11 +160,25 @@ export function Authentication({
       await action();
       navigating = key === "google" || key === "link-google";
     } catch (error) {
-      setHasError(true);
-      if (error instanceof api.AuthError && error.status === 401) setUser(null);
-      setMessage(
-        error instanceof Error ? error.message : "Não foi possível concluir.",
-      );
+      if (
+        user &&
+        key !== "confirm" &&
+        error instanceof api.AuthError &&
+        error.status === 401
+      ) {
+        endSession();
+      } else {
+        setHasError(true);
+        setMessage(
+          key === "confirm" &&
+            error instanceof api.AuthError &&
+            error.status === 401
+            ? "Não foi possível confirmar o acesso. Solicite um novo link se necessário."
+            : error instanceof Error
+              ? error.message
+              : "Não foi possível concluir.",
+        );
+      }
     } finally {
       if (!navigating) {
         actionLock.current = false;
@@ -120,7 +187,34 @@ export function Authentication({
     }
   }
 
-  if (isChecking) {
+  if (sessionEnded) {
+    return (
+      <Layout
+        isAuthenticated={false}
+        connection={connection}
+        connectionMessage={connectionMessage}
+      >
+        <section
+          className="cherry-stack cherry-session-ended"
+          aria-labelledby="auth-title"
+        >
+          <p className="cherry-eyebrow cherry-muted">Identidade e segurança</p>
+          <h1 id="auth-title" className="cherry-heading">
+            Sua sessão foi encerrada.
+          </h1>
+          <p role="status" className="cherry-muted">
+            Seu acesso não está mais ativo. Ele pode ter expirado ou sido
+            desconectado em outro acesso. Entre novamente para continuar.
+          </p>
+          <Button fullWidth onClick={() => setSessionEnded(false)}>
+            Entrar novamente
+          </Button>
+        </section>
+      </Layout>
+    );
+  }
+
+  if (isChecking || pendingAction === "confirm") {
     return (
       <Layout
         isAuthenticated={false}
@@ -128,7 +222,11 @@ export function Authentication({
         connection={connection}
         connectionMessage={connectionMessage}
       >
-        <p role="status">Verificando sua sessão…</p>
+        <p role="status">
+          {pendingAction === "confirm"
+            ? "Confirmando sua entrada…"
+            : "Verificando sua sessão…"}
+        </p>
       </Layout>
     );
   }

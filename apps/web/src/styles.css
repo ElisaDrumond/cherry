@@ -688,3 +688,18 @@ body {
     animation: none;
   }
 }
+
+.cherry-session-ended {
+  animation: cherry-enter var(--transition-fast) ease-out both;
+}
+
+@keyframes cherry-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

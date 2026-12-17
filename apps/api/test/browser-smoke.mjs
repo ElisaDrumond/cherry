@@ -251,7 +251,26 @@ try {
     await evaluate("fetch('/api/v1/me').then(response => response.status)"),
     401,
   );
+  await evaluate(`
+    window.originalCherryFetch = window.fetch;
+    window.fetch = async (...args) => {
+      if (args[0] === "/api/v1/me") {
+        await new Promise(resolve => { window.releaseCherryProfile = resolve; });
+      }
+      return window.originalCherryFetch(...args);
+    };
+  `);
   await click("Confirmar entrada");
+  await waitFor("typeof window.releaseCherryProfile === 'function'");
+  assert.equal(
+    await evaluate("Boolean(document.querySelector('.cherry-gate'))"),
+    true,
+  );
+  assert.equal(
+    await evaluate("Boolean(document.querySelector('#login-email'))"),
+    false,
+  );
+  await evaluate("window.releaseCherryProfile(); window.fetch = window.originalCherryFetch");
   await waitFor("document.body.textContent.includes('Sessão ativa:')");
   assert.equal(
     await evaluate("document.cookie.includes('session_token')"),
@@ -328,10 +347,15 @@ try {
     where: { ownerId: principal.id },
     data: { expiresAt: new Date(0) },
   });
-  await click("Atualizar estado da sessão");
+  await evaluate("window.dispatchEvent(new Event('focus'))");
   await waitFor(
-    "document.body.textContent.includes('Sua sessão expirou. Entre novamente.')",
+    "document.body.textContent.includes('Sua sessão foi encerrada.')",
   );
+  assert.equal(
+    await evaluate("Boolean(document.querySelector('#login-email'))"),
+    false,
+  );
+  await click("Entrar novamente");
   await requestLink();
   await command("Page.navigate", { url: deliveries.at(-1) });
   await waitFor(
