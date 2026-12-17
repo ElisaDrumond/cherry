@@ -198,3 +198,7 @@ As fixtures usam UUIDs na faixa `f0040000-0000-4000-8000-*`, e-mails `example.in
 `pnpm test:database` exige Docker disponível e a imagem `postgres:18.7-bookworm` (pode ser obtida com `docker pull postgres:18.7-bookworm`). O runner usa container com nome aleatório, porta dinâmica vinculada ao loopback e dados em tmpfs. Ele substitui `DATABASE_URL` apenas nos subprocessos de teste e remove somente o container que criou, inclusive em falhas. Não usa o banco ou volume de desenvolvimento, não executa reset e não depende de variáveis de teste apontando para um banco existente. `pnpm check` continua sem depender de infraestrutura; execute também `pnpm test:database` para validar persistência.
 
 FND-05 acrescenta autenticação, sessão delegada com persistência cifrada, reautenticação, vinculação e autorização HTTP por proprietário. As FKs não substituem esses controles. Google Calendar OAuth, motores de recorrência/agendamento, processamento de outbox e criptografia de credenciais Calendar permanecem fora da implementação. A próxima issue só começa após revisão e aprovação da mantenedora.
+
+### Interface — FND-06
+
+O frontend tem uma implementação inicial do shell responsivo Cherry e tokens semânticos em `apps/web/src/styles.css`. Assets SVG vêm de `docs/brand`; fontes licenciadas são servidas localmente. A navegação da conta preserva os métodos de autenticação e sessões existentes. O [Design System](docs/07-design-system.md) registra o escopo, decisões e validações pendentes.

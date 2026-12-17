@@ -69,3 +69,15 @@ Criar tokens em CSS custom properties/Tailwind, catálogo de componentes e prot�
 ## Entrada e assistente
 
 Tela de login editorial com botão Google conforme [diretrizes oficiais](https://developers.google.com/identity/branding-guidelines), alternativa por magic link e estados de envio/expiração/erro. Não antecipar Apple na UI ativa. Cleo utiliza nome tipográfico, sem rosto obrigatório; sua identidade principal é verbal: [guia Cleo](13-cleo-voice.md). Tokens deste documento são referência até implementação da fonte única em código; assets não devem ser duplicados em apps antes da estrutura do monorepo aprovada.
+
+## Implementação inicial — FND-06
+
+A fonte de tokens de execução é `apps/web/src/styles.css`, com propriedades CSS e aliases Tailwind. O shell responsivo usa os SVGs canônicos diretamente de `docs/brand/` por imports Vite, sem duplicação; o ícone aprovado também é o favicon SVG.
+
+A entrada editorial, botões reutilizáveis, formulário, feedbacks, painel de conta, navegação por âncoras e lista de sessões preservam os fluxos da FND-05. Só áreas disponíveis têm navegação ativa; planejamento, agenda e insights continuam nas fases correspondentes. Metadados de dispositivos conectados são escopo da issue #26.
+
+Bodoni Moda, Manrope e IBM Plex Mono são servidas localmente com fallbacks e licenças SIL OFL 1.1, sem requisições a CDN externa; origens e hashes Git em `apps/web/public/fonts/README.md`. A integração utiliza TTFs originais; otimização WOFF2/subsets é uma oportunidade de melhoria. A imagem oficial do botão Google e sua verificação integral de marca permanecem pendentes; o botão existente mantém o fluxo OAuth e apresentação neutra, sem logo redesenhado.
+
+Contraste calculado (cores sólidas, não auditoria completa): Black Cherry/Porcelain 14,47:1; Morello/Porcelain 8,74:1; texto secundário/Porcelain 7,26:1; texto secundário/Paper 5,95:1; Dusty Rose/Black Cherry 8,49:1; estado sucesso 5,30:1; estado erro 6,89:1; borda #8C7674/Porcelain 4,00:1. A borda também atende 3:1 sobre Paper (3,27:1) e branco (4,24:1).
+
+Validações obrigatórias antes de aprovar: pnpm check, pnpm test:database com CHERRY_BROWSER_TESTS=1, verificação real das fontes e assets em dev/build, Chrome desktop/mobile (320/390px), zoom 200%, teclado, foco, loading, erros e contraste contextual. O smoke test de navegador foi ampliado, mas não executado nesta revisão. Componentes de planejamento, calendários, modais e gráficos serão introduzidos com consumidores reais, evitando abstrações e telas fictícias.
