@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Quality and integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CI: "true"
+      # A placeholder for Prisma generation; the database runner overrides it.
+      DATABASE_URL: postgresql://cherry_test:cherry_test_only@127.0.0.1:1/cherry_test
+      CALENDAR_POC_ENABLED: "false"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          run_install: false
+
+      - name: Verify toolchain
+        run: |
+          test "$(node -p 'process.versions.node')" = "$(node -p "require('./package.json').engines.node")"
+          test "$(pnpm --version)" = "$(node -p "require('./package.json').engines.pnpm")"
+
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint, format, typecheck, build and unit tests
+        run: pnpm check
+
+      - name: Verify integration prerequisites
+        run: |
+          docker info >/dev/null
+          google-chrome --version
+          test -x /opt/google/chrome/chrome
+          test -x /opt/google/chrome/chrome-sandbox
+          sudo chown root:root /opt/google/chrome/chrome-sandbox
+          sudo chmod 4755 /opt/google/chrome/chrome-sandbox
+
+      - name: Database, HTTP and browser integration tests
+        env:
+          CHERRY_BROWSER_TESTS: "1"
+          CHERRY_BROWSER_EXECUTABLE: /opt/google/chrome/chrome
+          CHROME_DEVEL_SANDBOX: /opt/google/chrome/chrome-sandbox
+        run: pnpm test:database
