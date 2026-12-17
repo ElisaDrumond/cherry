@@ -68,11 +68,11 @@ Criar tokens em CSS custom properties/Tailwind, catálogo de componentes e prot�
 
 ## Entrada e assistente
 
-Tela de login editorial com botão Google conforme [diretrizes oficiais](https://developers.google.com/identity/branding-guidelines), alternativa por magic link e estados de envio/expiração/erro. Não antecipar Apple na UI ativa. Cleo utiliza nome tipográfico, sem rosto obrigatório; sua identidade principal é verbal: [guia Cleo](13-cleo-voice.md). Tokens deste documento são referência documental; a fonte única em execução é apps/web/src/styles.css. Assets não devem ser duplicados entre docs e apps.
+Tela de login editorial com botão Google conforme [diretrizes oficiais](https://developers.google.com/identity/branding-guidelines), alternativa por magic link e estados de envio/expiração/erro. Não antecipar Apple na UI ativa. Cleo utiliza nome tipográfico, sem rosto obrigatório; sua identidade principal é verbal: [guia Cleo](13-cleo-voice.md). Tokens deste documento são referência documental; a fonte única em execução é apps/web/src/shared/styles/styles.css. Assets não devem ser duplicados entre docs e apps.
 
 ## Implementação inicial — FND-06
 
-A fonte de tokens de execução é `apps/web/src/styles.css`, com propriedades CSS e aliases Tailwind. O shell responsivo usa os SVGs canônicos diretamente de `docs/brand/` por imports Vite, sem duplicação; o ícone aprovado também é o favicon SVG.
+A fonte de tokens de execução é `apps/web/src/shared/styles/styles.css`, com propriedades CSS e aliases Tailwind. O shell responsivo usa os SVGs canônicos diretamente de `docs/brand/` por imports Vite, sem duplicação; o ícone aprovado também é o favicon SVG.
 
 A entrada editorial, botões reutilizáveis, formulário, feedbacks, painel de conta, navegação por âncoras e lista de sessões preservam os fluxos da FND-05. Só áreas disponíveis têm navegação ativa; planejamento, agenda e insights continuam nas fases correspondentes. Metadados de dispositivos conectados são escopo da issue #26.
 
@@ -110,7 +110,7 @@ Após login por magic link bem-sucedido, o servidor remove apenas o contador do 
 
 ## Validação técnica da identidade — FND-11
 
-A fonte única de tokens continua em apps/web/src/styles.css: propriedades CSS no :root e aliases em @theme inline; não introduzir JSON ou pacote paralelo. Na futura refatoração frontend, mover a fonte canônica inteira se necessário e atualizar os consumidores/testes, nunca duplicar valores. Os SVGs canônicos permanecem em docs/brand; fontes locais e respectivas licenças em apps/web/public/fonts. Sem mudanças na autenticação, dependências ou estrutura do frontend nesta etapa.
+A fonte única de tokens continua em apps/web/src/shared/styles/styles.css: propriedades CSS no :root e aliases em @theme inline; não introduzir JSON ou pacote paralelo. A refatoração pré-Planning moveu a fonte canônica inteira para shared/styles, com atualização dos consumidores e testes; não duplicar valores. Os SVGs canônicos permanecem em docs/brand; fontes locais e respectivas licenças em apps/web/public/fonts. Sem mudanças na autenticação, dependências ou estrutura do frontend nesta etapa.
 
 Testes Node validam paleta aprovada, unicidade de tokens, resolução de aliases e 16 pares semânticos. Cálculo de contraste sobre cores sólidas (WCAG AA: 4,5:1 texto normal; 3:1 elementos não textuais essenciais):
 

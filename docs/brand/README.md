@@ -24,12 +24,12 @@ Os SVGs neste diretório são a fonte canônica. O frontend consome os arquivos 
 
 ## Integração inicial — FND-06
 
-Os SVGs canônicos continuam neste diretório. A aplicação importa `logo-inverse.svg` e `app-icon.svg` via Vite, sem duplicar arquivos. O ícone é usado como favicon SVG e o wordmark negativo preserva a proporção sobre Black Cherry. Tokens de execução vivem em `apps/web/src/styles.css`; licenças e origem das fontes de interface estão em `apps/web/public/fonts/`. A validação visual real de legibilidade, tamanho pequeno e integração ainda impede fechar #18. Exportações adicionais serão feitas apenas quando necessárias.
+Os SVGs canônicos continuam neste diretório. A aplicação importa `logo-inverse.svg` e `app-icon.svg` via Vite, sem duplicar arquivos. O ícone é usado como favicon SVG e o wordmark negativo preserva a proporção sobre Black Cherry. Tokens de execução vivem em `apps/web/src/shared/styles/styles.css`; licenças e origem das fontes de interface estão em `apps/web/public/fonts/`. A validação visual foi confirmada pela mantenedora no PR #34, encerrando #18. Exportações adicionais serão feitas apenas quando necessárias.
 
 ## Validação técnica — FND-11
 
 - Preservar os contornos aprovados: 7 paths no wordmark (incluindo ponto), 2 no monograma. Variantes positiva/negativa e monograma/ícone compartilham geometria. Removidas transformações identidade redundantes, sem arredondamento de curvas, sem nova dependência de SVG e sem alteração da direção visual.
 - SVGs autônomos, sem fontes externas, scripts ou imagens incorporadas. Favicon SVG deriva do app-icon original e é registrado pelo entrypoint Vite. Não gerar ICO, PNG, manifest ou pacote de fontes adicional sem consumidor real. Não duplicar o asset para otimizar tamanho.
 - Wordmark: mínimo de 96px de largura; a UI usa 112px no mobile e 148px no desktop. Ícone: testar 16, 32 e 48px. O teste Chrome carrega o favicon, rasteriza amostras reais e verifica conteúdo e presença do ponto final; isso não substitui julgamento humano de legibilidade. Confirmar visualmente em navegador/tela real, incluindo abas claras e escuras, antes de encerrar a issue.
-- O teste de geometria verifica paths, viewBox, fills, metadados e ausência de dependências de fontes externas; a validação de contraste usa os tokens reais de styles.css. A tabela em Design System documenta os valores, não é uma segunda fonte de execução.
+- O teste de geometria verifica paths, viewBox, fills, metadados e ausência de dependências de fontes externas; a validação de contraste usa os tokens reais de shared/styles/styles.css. A tabela em Design System documenta os valores, não é uma segunda fonte de execução.
 - Não há dark mode de aplicação implementado; a versão negativa é usada sobre Black Cherry. Não reivindicar auditoria WCAG completa, registro de marca ou conformidade com branding Google. O botão Google e revisão jurídica ficam como pré-requisitos do lançamento.
