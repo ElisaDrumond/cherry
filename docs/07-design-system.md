@@ -69,3 +69,41 @@ Criar tokens em CSS custom properties/Tailwind, catálogo de componentes e prot�
 ## Entrada e assistente
 
 Tela de login editorial com botão Google conforme [diretrizes oficiais](https://developers.google.com/identity/branding-guidelines), alternativa por magic link e estados de envio/expiração/erro. Não antecipar Apple na UI ativa. Cleo utiliza nome tipográfico, sem rosto obrigatório; sua identidade principal é verbal: [guia Cleo](13-cleo-voice.md). Tokens deste documento são referência até implementação da fonte única em código; assets não devem ser duplicados em apps antes da estrutura do monorepo aprovada.
+
+## Implementação inicial — FND-06
+
+A fonte de tokens de execução é `apps/web/src/styles.css`, com propriedades CSS e aliases Tailwind. O shell responsivo usa os SVGs canônicos diretamente de `docs/brand/` por imports Vite, sem duplicação; o ícone aprovado também é o favicon SVG.
+
+A entrada editorial, botões reutilizáveis, formulário, feedbacks, painel de conta, navegação por âncoras e lista de sessões preservam os fluxos da FND-05. Só áreas disponíveis têm navegação ativa; planejamento, agenda e insights continuam nas fases correspondentes. Metadados de dispositivos conectados são escopo da issue #26.
+
+Bodoni Moda, Manrope e IBM Plex Mono são servidas localmente com fallbacks e licenças SIL OFL 1.1, sem requisições a CDN externa; origens e hashes Git em `apps/web/public/fonts/README.md`. A integração utiliza TTFs originais; otimização WOFF2/subsets é uma oportunidade de melhoria. A imagem oficial do botão Google e sua verificação integral de marca permanecem pendentes; o botão existente mantém o fluxo OAuth e apresentação neutra, sem logo redesenhado.
+
+Contraste calculado (cores sólidas, não auditoria completa): Black Cherry/Porcelain 14,47:1; Morello/Porcelain 8,74:1; texto secundário/Porcelain 7,26:1; texto secundário/Paper 5,95:1; Dusty Rose/Black Cherry 8,49:1; estado sucesso 5,30:1; estado erro 6,89:1; borda #8C7674/Porcelain 4,00:1. A borda também atende 3:1 sobre Paper (3,27:1) e branco (4,24:1).
+
+Validações obrigatórias antes de aprovar: pnpm check, pnpm test:database com CHERRY_BROWSER_TESTS=1, verificação real das fontes e assets em dev/build, Chrome desktop/mobile (320/390px), zoom 200%, teclado, foco, loading, erros e contraste contextual. O smoke test de navegador foi ampliado, mas não executado nesta revisão. Componentes de planejamento, calendários, modais e gráficos serão introduzidos com consumidores reais, evitando abstrações e telas fictícias.
+
+### Refinamento de interação — revisão da mantenedora
+
+Durante a resolução inicial da sessão, o shell mostra uma tela de transição neutra com a marca, sem exibir formulário de login nem conta antes de conhecer o estado autenticado. A confirmação de magic link tem tela exclusiva, ação primária e cancelamento; conserva o POST explícito que protege contra prefetch/scanners e permite verificar a intenção de entrada ou vinculação. Nenhum fluxo de autenticação, duração de sessão ou endpoint foi modificado.
+
+Ações concluídas, como revogação, remoção de método e logout, exibem snackbar não bloqueante de 6 segundos, dispensável manualmente e com pausa durante hover/foco. Erros e instruções de envio de e-mail permanecem visíveis no conteúdo. O indicador de carregamento pertence apenas ao botão acionado; ações concorrentes são bloqueadas sem alterar a apresentação dos demais botões disponíveis. O smoke test exercita esses estados; execução local ainda necessária.
+
+### Dispositivos e encerramento de sessão
+
+A confirmação de magic link mantém a transição de marca até o perfil e as listas autenticadas serem resolvidos. A sessão ativa é consultada a cada 30 segundos somente com a aba visível, no retorno de foco/visibilidade e nas operações protegidas. Uma resposta 401 durante o uso autenticado mostra uma página de encerramento com ação explícita para entrar novamente; falha de rede não equivale a sessão revogada. O servidor continua sendo a autoridade e não há renovação automática. A UI não diferencia expiração de revogação remota sem evidência do servidor.
+
+A lista de dispositivos deriva navegador, sistema e categoria do user-agent já contido na sessão cifrada; a API não retorna o user-agent bruto, token, IP nem ciphertext. Classificação aproximada, não confiável para decisões de segurança. Data de entrada e expiração vêm dos metadados existentes. Localização permanece indisponível: ambiente local usa loopback e produção ainda não possui fonte GeoIP confiável aprovada. Não há GPS, IP externo, serviço de geolocalização nem dados inventados. Última atividade, localização de produção, método de autenticação por sessão e revogação em massa continuam em #26. Sem migration, dependência nova ou alteração de TTL.
+
+### Reenvio de magic link
+
+O botão de solicitar link e o de vincular e-mail compartilham um intervalo progressivo de UX: 30s, 60s, depois 15min; a sequência reinicia após 15min sem solicitação aceita. A contagem é calculada por prazo absoluto e impede também o submit por teclado durante o bloqueio. O estado fica em memória e sessionStorage da aba, sem e-mail ou token. Resposta HTTP aceita inicia o intervalo, inclusive quando a resposta genérica não corresponde a envio real; não há indicação de existência de conta. Erros de rede não são apresentados como sucesso. O contador é proteção de UX, não substitui o limite no servidor (3 solicitações por e-mail em 15min e 10 por origem em 10min), nem representa o prazo exato do servidor. Recarregar a aba mantém o bloqueio, outras abas e navegadores continuam sujeitos ao servidor. Sem alteração de backend, schema ou dependências.
+
+### Política de magic link mais recente
+
+O servidor autoriza somente o último link emitido por e-mail normalizado e finalidade (entrada ou vinculação). O Better Auth continua responsável pela geração, hash, validade e verificação do token. A tabela MagicLinkIntent usa hashes HMAC separados de escopo, token e proprietário, com upsert atômico e consumo por DELETE condicional; não armazena e-mail ou token em texto puro. A vinculação exige o proprietário autenticado e reautenticado. Links antigos, utilizados, expirados ou de finalidade incorreta recebem 401 genérico na confirmação (vinculação continua sujeita à autorização). A UI apresenta uma página de recuperação e diferencia a finalidade pelo fragmento do link; o servidor não confia no fragmento para autorizar a operação. O POST explícito continua obrigatório. A ordem de emissão é a ordem de atualização no banco, não a ordem de entrega SMTP. Falha de entrega após emissão não reativa o link antigo; o usuário pode solicitar outro respeitando o limite. Links pendentes emitidos antes da atualização deixam de funcionar; sessões existentes são preservadas. Registros expirados deverão ser incluídos na política de limpeza da FND-10.
+
+### Ciclo de acesso e onboarding
+
+A Foundation persiste firstLoginAt, lastLoginAt e onboardingCompletedAt no usuário canônico. O cadastro continua representado por createdAt. O primeiro e o último login são atualizados após criação bem-sucedida de sessão por magic link ou Google, sem atualização por polling, consulta de perfil ou vinculação de e-mail. As operações min/max preservam a ordem cronológica sob concorrência. Para usuários anteriores à migration, as datas históricas não são inventadas; o próximo login registra o primeiro acesso observado após a mudança. OnboardingCompletedAt permanece nulo até existir uma jornada real de onboarding da Cherry; não há tela artificial nem marcação automática de conclusão. A apresentação, consentimento, preferências e onboarding próprio da Cleo pertencem à fase de inteligência e não foram implementados.
+
+Após login por magic link bem-sucedido, o servidor remove apenas o contador do e-mail comprovado pelo provedor; a interface limpa o cooldown da aba. O limite global por IP não é resetado. Login Google, confirmação inválida e vinculação de e-mail não resetam os contadores. As janelas existentes continuam válidas: 3 solicitações por e-mail em 15 minutos e 10 por origem em 10 minutos.

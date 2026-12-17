@@ -56,7 +56,12 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
   ) =>
     nativeFetch(`${base}${path}`, {
       method,
-      headers: { origin, cookie, "content-type": "application/json" },
+      headers: {
+        origin,
+        cookie,
+        "content-type": "application/json",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/130.0 OPR/114.0",
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
       redirect: "manual",
     });
@@ -98,6 +103,10 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
       assert.match(alice.response.headers.get("set-cookie"), /HttpOnly/i);
       assert.match(alice.response.headers.get("set-cookie"), /SameSite=Lax/i);
       assert.deepEqual(await alice.response.json(), { authenticated: true });
+      assert.equal(typeof alice.user.createdAt, "string");
+      assert.equal(typeof alice.user.firstLoginAt, "string");
+      assert.equal(alice.user.firstLoginAt, alice.user.lastLoginAt);
+      assert.equal(alice.user.onboardingCompletedAt, null);
       assert.equal(
         (
           await call("/auth/email/confirm", {
@@ -142,6 +151,43 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
           where: { email: "expired@example.invalid" },
         }),
         0,
+      );
+    },
+  );
+
+  await t.test(
+    "successful email login resets only its address limit",
+    async () => {
+      const email = "reset-limit@example.invalid";
+      const token = await emailToken(email);
+      const accountKey = authKey(`mail-account:${email}`, config.secret);
+      const originBefore = await prisma.authStore.findMany({
+        where: { ciphertext: null, keyHash: { not: accountKey } },
+        orderBy: { keyHash: "asc" },
+      });
+      assert.ok(originBefore.length > 0);
+      assert.ok(
+        await prisma.authStore.findUnique({ where: { keyHash: accountKey } }),
+      );
+      assert.equal(
+        (
+          await call("/auth/email/confirm", {
+            method: "POST",
+            body: { token },
+          })
+        ).status,
+        200,
+      );
+      assert.equal(
+        await prisma.authStore.findUnique({ where: { keyHash: accountKey } }),
+        null,
+      );
+      assert.deepEqual(
+        await prisma.authStore.findMany({
+          where: { ciphertext: null, keyHash: { not: accountKey } },
+          orderBy: { keyHash: "asc" },
+        }),
+        originBefore,
       );
     },
   );
@@ -202,6 +248,13 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
       );
       const next = await login("http-alice@example.invalid");
       assert.notEqual(next.cookie, alice.cookie);
+      assert.equal(next.user.firstLoginAt, alice.user.firstLoginAt);
+      assert.ok(
+        Date.parse(next.user.lastLoginAt) >= Date.parse(alice.user.lastLoginAt),
+      );
+      const polled = await (await call("/me", { cookie: next.cookie })).json();
+      assert.equal(polled.lastLoginAt, next.user.lastLoginAt);
+      assert.equal(polled.onboardingCompletedAt, null);
       assert.equal(
         (await call("/auth/logout", { method: "POST", cookie: next.cookie }))
           .status,
@@ -230,6 +283,19 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
         await call("/auth/sessions", { cookie: bob.cookie })
       ).json();
       assert.ok(sessions[0].isCurrent);
+      assert.equal(sessions[0].browser, "Opera");
+      assert.equal(sessions[0].operatingSystem, "Windows");
+      assert.equal(sessions[0].device, "desktop");
+      assert.equal(sessions[0].location, null);
+      assert.equal(sessions[0].localEnvironment, true);
+      assert.equal(typeof sessions[0].createdAt, "string");
+      for (const privateField of [
+        "ciphertext",
+        "token",
+        "userAgent",
+        "ipAddress",
+      ])
+        assert.equal(privateField in sessions[0], false);
       assert.equal(
         (
           await call(`/auth/sessions/${sessions[0].id}`, {
@@ -378,6 +444,9 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
       const good = await google();
       assert.equal(good.result.headers.get("location"), config.origin);
       const me = await (await call("/me", { cookie: good.cookie })).json();
+      assert.equal(typeof me.firstLoginAt, "string");
+      assert.equal(typeof me.lastLoginAt, "string");
+      assert.equal(me.onboardingCompletedAt, null);
       assert.equal(me.email, "google@example.invalid");
       assert.equal(
         await prisma.authIdentity.count({
@@ -545,6 +614,18 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
       202,
     );
     assert.equal(deliveries.length, after);
+    const confirmations = await Promise.all(
+      deliveries.slice(before, after).map(({ token }) =>
+        call("/auth/email/confirm", {
+          method: "POST",
+          body: { token },
+        }),
+      ),
+    );
+    assert.deepEqual(
+      confirmations.map((result) => result.status).sort(),
+      [200, 401, 401],
+    );
   });
 
   await t.test(
@@ -579,6 +660,17 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
         202,
       );
       const proof = deliveries.at(-1).token;
+      assert.notEqual(token, proof);
+      assert.equal(
+        (
+          await call("/auth/email/confirm", {
+            method: "POST",
+            cookie,
+            body: { token, link: true },
+          })
+        ).status,
+        401,
+      );
       const owner = await (await call("/me", { cookie })).json();
       assert.equal(
         await prisma.authIdentity.count({ where: { userId: owner.id } }),
@@ -619,12 +711,16 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
       const email = "concurrent-account@example.invalid";
       const first = await emailToken(email);
       const second = await emailToken(email);
+      assert.notEqual(first, second);
       const attempts = await Promise.all(
         [first, second].map((token) =>
           call("/auth/email/confirm", { method: "POST", body: { token } }),
         ),
       );
-      assert.ok(attempts.some((result) => result.status === 200));
+      assert.deepEqual(
+        attempts.map((result) => result.status),
+        [401, 200],
+      );
       const principal = await prisma.authPrincipal.findUniqueOrThrow({
         where: { email },
       });

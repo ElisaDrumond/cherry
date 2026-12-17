@@ -1,9 +1,16 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { setTimeout } from "node:timers/promises";
+import { URL } from "node:url";
 import process from "node:process";
 import console from "node:console";
-import { cpSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import {
+  cpSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 
@@ -130,17 +137,20 @@ try {
     ],
     upgradeEnv,
   );
-  run(["prisma/seed.mjs"], upgradeEnv);
+  // This fixture deliberately targets the historical SQL schema, not the
+  // current generated Prisma client (which expects all later columns).
   docker(
     "exec",
     container,
     "psql",
+    "-v",
+    "ON_ERROR_STOP=1",
     "-U",
     "cherry_test",
     "-d",
     "cherry_upgrade",
     "-c",
-    `INSERT INTO "AuthIdentity" ("userId",provider,issuer,subject) SELECT id,'google','https://accounts.google.com','pre-upgrade-controlled' FROM "User" ORDER BY id LIMIT 1`,
+    readFileSync(new URL("./foundation-upgrade.sql", import.meta.url), "utf8"),
   );
   const snapshot = () =>
     docker(
@@ -153,12 +163,45 @@ try {
       "cherry_upgrade",
       "-At",
       "-c",
-      `SELECT ${["User", "AuthIdentity", "Project", "Task", "Session"].map((table) => `(SELECT md5(coalesce(string_agg(row_to_json(t)::text,'' ORDER BY t.id),'')) FROM ${table === "AuthIdentity" ? '(SELECT id,"userId",provider,issuer,subject,"verifiedEmail","linkedAt","createdAt","updatedAt" FROM "AuthIdentity")' : `"${table}"`} t)`).join(" || ")}`,
+      `SELECT ${[
+        "User",
+        "AuthIdentity",
+        "Area",
+        "Project",
+        "ActionPlan",
+        "Task",
+        "TaskOccurrence",
+        "Session",
+      ]
+        .map((table) => {
+          const source =
+            table === "AuthIdentity"
+              ? '(SELECT id,"userId",provider,issuer,subject,"verifiedEmail","linkedAt","createdAt","updatedAt" FROM "AuthIdentity")'
+              : table === "User"
+                ? '(SELECT id,email,timezone,locale,"createdAt","updatedAt",version FROM "User")'
+                : `"${table}"`;
+          return `(SELECT md5(coalesce(string_agg(row_to_json(t)::text,'' ORDER BY t.id),'')) FROM ${source} t)`;
+        })
+        .join(" || ")}`,
     );
   const before = snapshot();
   run(["node_modules/prisma/build/index.js", "migrate", "deploy"], upgradeEnv);
   if (snapshot() !== before)
     throw new Error("Authentication upgrade changed existing foundation rows.");
+  const historicalUsers = docker(
+    "exec",
+    container,
+    "psql",
+    "-U",
+    "cherry_test",
+    "-d",
+    "cherry_upgrade",
+    "-At",
+    "-c",
+    'SELECT count(*) FROM "User" WHERE "firstLoginAt" IS NULL AND "lastLoginAt" IS NULL AND "onboardingCompletedAt" IS NULL',
+  );
+  if (historicalUsers !== "2")
+    throw new Error("Upgrade fabricated historical login or onboarding dates.");
   run(["node_modules/prisma/build/index.js", "migrate", "status"], upgradeEnv);
   console.info(
     "FND-04 upgrade preserved existing user, identity and planning rows.",

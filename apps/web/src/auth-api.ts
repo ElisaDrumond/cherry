@@ -41,7 +41,19 @@ export async function profile() {
     typeof value.email !== "string"
   )
     throw new Error("Resposta de sessão inválida.");
-  return { id: value.id, email: value.email };
+  return {
+    id: value.id,
+    email: value.email,
+    createdAt: typeof value.createdAt === "string" ? value.createdAt : null,
+    firstLoginAt:
+      typeof value.firstLoginAt === "string" ? value.firstLoginAt : null,
+    lastLoginAt:
+      typeof value.lastLoginAt === "string" ? value.lastLoginAt : null,
+    onboardingCompletedAt:
+      typeof value.onboardingCompletedAt === "string"
+        ? value.onboardingCompletedAt
+        : null,
+  };
 }
 
 export async function capabilities() {
@@ -94,6 +106,18 @@ export async function sessions() {
       id: item.id,
       expiresAt: item.expiresAt,
       isCurrent: item.isCurrent,
+      createdAt: typeof item.createdAt === "string" ? item.createdAt : null,
+      browser: typeof item.browser === "string" ? item.browser : null,
+      operatingSystem:
+        typeof item.operatingSystem === "string" ? item.operatingSystem : null,
+      device:
+        item.device === "mobile" ||
+        item.device === "tablet" ||
+        item.device === "desktop"
+          ? item.device
+          : null,
+      location: typeof item.location === "string" ? item.location : null,
+      localEnvironment: item.localEnvironment === true,
     };
   });
 }

@@ -7,9 +7,18 @@ import { APIError } from "better-auth/api";
 import type { PrismaClient } from "../generated/prisma/client";
 import type { AuthConfig } from "./auth.config";
 import { createAuthStorage } from "./auth.storage";
+import { recordLogin } from "./login-lifecycle";
+import {
+  authorizeLatestMagicLink,
+  MAGIC_LINK_TTL_SECONDS,
+} from "./magic-link-intent";
 
 export const authOperation = new AsyncLocalStorage<{
   emailConfirmation: boolean;
+  linkUserId?: string;
+}>();
+
+export const magicLinkIssuance = new AsyncLocalStorage<{
   linkUserId?: string;
 }>();
 export type SendLoginEmail = (email: string, url: string) => Promise<void>;
@@ -104,12 +113,21 @@ export function createAuthentication(
         : {},
     plugins: [
       magicLink({
-        expiresIn: 900,
+        expiresIn: MAGIC_LINK_TTL_SECONDS,
         storeToken: "hashed",
         sendMagicLink: async ({ email, token }) => {
+          const linkUserId = magicLinkIssuance.getStore()?.linkUserId;
+          await authorizeLatestMagicLink(
+            prisma,
+            config.secret,
+            email,
+            token,
+            linkUserId,
+          );
+          const purpose = linkUserId ? "purpose=link&" : "";
           await sendEmail(
             email,
-            `${config.origin}/auth/confirm#token=${encodeURIComponent(token)}`,
+            `${config.origin}/auth/confirm#${purpose}token=${encodeURIComponent(token)}`,
           );
         },
       }),
@@ -177,6 +195,15 @@ export function createAuthentication(
               });
             }
             return { data: session };
+          },
+          after: async (session) => {
+            // Linking a new identity is not a separate login event.
+            if (authOperation.getStore()?.linkUserId) return;
+            await recordLogin(
+              prisma,
+              session.userId,
+              new Date(session.createdAt),
+            );
           },
         },
       },

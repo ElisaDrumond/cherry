@@ -181,7 +181,16 @@ export class IdentityController {
     res.setHeader("Cache-Control", "no-store");
     return this.auth.prisma.user.findUniqueOrThrow({
       where: { id: req.userId },
-      select: { id: true, email: true, timezone: true, locale: true },
+      select: {
+        id: true,
+        email: true,
+        timezone: true,
+        locale: true,
+        createdAt: true,
+        firstLoginAt: true,
+        lastLoginAt: true,
+        onboardingCompletedAt: true,
+      },
     });
   }
   @Get("projects/:id") async project(

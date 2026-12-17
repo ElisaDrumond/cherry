@@ -43,13 +43,16 @@ enum RecurrenceFrequency {
 }
 
 model User {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  email     String
-  timezone  String
-  locale    String
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
-  version   Int      @default(1)
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email                 String
+  timezone              String
+  locale                String
+  createdAt             DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  version               Int       @default(1)
+  firstLoginAt          DateTime? @db.Timestamptz(3)
+  lastLoginAt           DateTime? @db.Timestamptz(3)
+  onboardingCompletedAt DateTime? @db.Timestamptz(3)
 
   identities    AuthIdentity[]
   areas         Area[]
@@ -108,6 +111,16 @@ model AuthStore {
   owner            User?     @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([ownerId, expiresAt])
+  @@index([expiresAt])
+}
+
+// Application-level latest-link authorization; Better Auth owns token verification.
+model MagicLinkIntent {
+  scopeHash     String   @id @db.VarChar(64)
+  tokenHash     String   @unique @db.VarChar(64)
+  linkOwnerHash String?  @db.VarChar(64)
+  expiresAt     DateTime @db.Timestamptz(3)
+
   @@index([expiresAt])
 }
 
