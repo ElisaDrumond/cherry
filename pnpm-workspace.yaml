@@ -8,3 +8,5 @@ strictPeerDependencies: true
 # Nest CLI 12.0.15 pins a vulnerable patch; remove when upstream updates it.
 overrides:
   "@nestjs/cli>minimatch": 11.0.13
+  # GHSA-7589-6fvf-x4pw; keep Prisma config on the patched Effect 3 line.
+  "@prisma/config>effect": 3.22.1

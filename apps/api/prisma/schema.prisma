@@ -1,0 +1,337 @@
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  moduleFormat           = "cjs"
+  generatedFileExtension = "ts"
+  importFileExtension    = ""
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum PlanningStatus {
+  ACTIVE
+  COMPLETED
+  ARCHIVED
+}
+
+enum OccurrenceStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+  CANCELLED
+}
+
+enum SessionStatus {
+  SCHEDULED
+  CANCELLED
+}
+
+enum SyncStatus {
+  LOCAL_ONLY
+  PENDING
+  SYNCED
+  FAILED
+  CONFLICT
+}
+
+enum RecurrenceFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+model User {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email     String
+  timezone  String
+  locale    String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  version   Int      @default(1)
+
+  identities   AuthIdentity[]
+  areas        Area[]
+  projects     Project[]
+  tasks        Task[]
+  availability AvailabilityRule[]
+  connections  GoogleConnection[]
+  outbox       OutboxEvent[]
+}
+
+model AuthIdentity {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String   @db.Uuid
+  provider      String
+  issuer        String
+  subject       String
+  verifiedEmail String?
+  linkedAt      DateTime @default(now()) @db.Timestamptz(3)
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  user          User     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([issuer, subject])
+  @@index([userId])
+}
+
+model Area {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId   String    @db.Uuid
+  name      String
+  color     String?
+  position  Int       @default(0)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  version   Int       @default(1)
+  owner     User      @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  projects  Project[]
+
+  @@unique([ownerId, id])
+}
+
+model Project {
+  id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId     String         @db.Uuid
+  areaId      String?        @db.Uuid
+  title       String
+  objective   String?
+  description String?
+  startDate   DateTime?      @db.Date
+  dueDate     DateTime?      @db.Date
+  priority    String?
+  status      PlanningStatus @default(ACTIVE)
+  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime       @default(now()) @updatedAt @db.Timestamptz(3)
+  version     Int            @default(1)
+  owner       User           @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  area        Area?          @relation(fields: [ownerId, areaId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
+  plans       ActionPlan[]
+
+  @@unique([ownerId, id])
+  @@index([ownerId, areaId])
+  @@index([ownerId, status])
+}
+
+model ActionPlan {
+  id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId     String         @db.Uuid
+  projectId   String         @db.Uuid
+  title       String
+  description String?
+  dueDate     DateTime?      @db.Date
+  position    Int            @default(0)
+  status      PlanningStatus @default(ACTIVE)
+  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime       @default(now()) @updatedAt @db.Timestamptz(3)
+  version     Int            @default(1)
+  project     Project        @relation(fields: [ownerId, projectId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
+  tasks       Task[]
+
+  @@unique([ownerId, id])
+  @@index([ownerId, projectId])
+}
+
+model Task {
+  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId         String           @db.Uuid
+  actionPlanId    String?          @db.Uuid
+  title           String
+  notes           String?
+  estimateMinutes Int?
+  dueDate         DateTime?        @db.Date
+  priority        String?
+  archivedAt      DateTime?        @db.Timestamptz(3)
+  createdAt       DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime         @default(now()) @updatedAt @db.Timestamptz(3)
+  version         Int              @default(1)
+  owner           User             @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actionPlan      ActionPlan?      @relation(fields: [ownerId, actionPlanId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
+  checklist       ChecklistItem[]
+  recurrence      RecurrenceRule?
+  occurrences     TaskOccurrence[]
+
+  @@unique([ownerId, id])
+  @@index([ownerId, actionPlanId])
+  @@index([ownerId, dueDate])
+}
+
+model ChecklistItem {
+  id        String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId   String               @db.Uuid
+  taskId    String               @db.Uuid
+  label     String
+  position  Int                  @default(0)
+  createdAt DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime             @default(now()) @updatedAt @db.Timestamptz(3)
+  version   Int                  @default(1)
+  task      Task                 @relation(fields: [ownerId, taskId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
+  states    ChecklistItemState[]
+
+  @@unique([ownerId, taskId, id])
+}
+
+model RecurrenceRule {
+  id          String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId     String              @db.Uuid
+  taskId      String              @db.Uuid
+  frequency   RecurrenceFrequency
+  interval    Int                 @default(1)
+  weekdays    Int[]               @default([])
+  monthDay    Int?
+  startDate   DateTime            @db.Date
+  endDate     DateTime?           @db.Date
+  timezone    String
+  ruleVersion Int                 @default(1)
+  createdAt   DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime            @default(now()) @updatedAt @db.Timestamptz(3)
+  task        Task                @relation(fields: [ownerId, taskId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([ownerId, taskId])
+}
+
+model TaskOccurrence {
+  id            String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId       String               @db.Uuid
+  taskId        String               @db.Uuid
+  recurrenceKey String
+  plannedDate   DateTime?            @db.Date
+  dueDate       DateTime?            @db.Date
+  status        OccurrenceStatus     @default(TODO)
+  completedAt   DateTime?            @db.Timestamptz(3)
+  createdAt     DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime             @default(now()) @updatedAt @db.Timestamptz(3)
+  version       Int                  @default(1)
+  task          Task                 @relation(fields: [ownerId, taskId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
+  sessions      Session[]
+  checklist     ChecklistItemState[]
+
+  @@unique([taskId, recurrenceKey])
+  @@unique([ownerId, id])
+  @@unique([ownerId, taskId, id])
+  @@index([ownerId, plannedDate])
+  @@index([ownerId, status, dueDate])
+}
+
+model ChecklistItemState {
+  id              String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId         String         @db.Uuid
+  taskId          String         @db.Uuid
+  occurrenceId    String         @db.Uuid
+  checklistItemId String         @db.Uuid
+  isDone          Boolean        @default(false)
+  createdAt       DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime       @default(now()) @updatedAt @db.Timestamptz(3)
+  version         Int            @default(1)
+  occurrence      TaskOccurrence @relation(fields: [ownerId, taskId, occurrenceId], references: [ownerId, taskId, id], onDelete: Restrict, onUpdate: Restrict)
+  checklistItem   ChecklistItem  @relation(fields: [ownerId, taskId, checklistItemId], references: [ownerId, taskId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([occurrenceId, checklistItemId])
+  @@index([ownerId, taskId, occurrenceId])
+  @@index([ownerId, taskId, checklistItemId])
+}
+
+model Session {
+  id           String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId      String         @db.Uuid
+  occurrenceId String         @db.Uuid
+  startAt      DateTime       @db.Timestamptz(3)
+  endAt        DateTime       @db.Timestamptz(3)
+  timezone     String
+  status       SessionStatus  @default(SCHEDULED)
+  syncStatus   SyncStatus     @default(LOCAL_ONLY)
+  createdAt    DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime       @default(now()) @updatedAt @db.Timestamptz(3)
+  version      Int            @default(1)
+  occurrence   TaskOccurrence @relation(fields: [ownerId, occurrenceId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
+  mappings     EventMapping[]
+
+  @@unique([ownerId, id])
+  @@index([ownerId, occurrenceId])
+  @@index([ownerId, startAt])
+}
+
+model AvailabilityRule {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId    String   @db.Uuid
+  weekday    Int
+  startLocal DateTime @db.Time(0)
+  endLocal   DateTime @db.Time(0)
+  timezone   String
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  version    Int      @default(1)
+  owner      User     @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([ownerId, weekday])
+}
+
+model GoogleConnection {
+  id                   String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId              String         @db.Uuid
+  externalAccountId    String
+  encryptedCredentials Bytes?
+  calendarId           String
+  isActive             Boolean        @default(false)
+  createdAt            DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime       @default(now()) @updatedAt @db.Timestamptz(3)
+  version              Int            @default(1)
+  owner                User           @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  mappings             EventMapping[]
+  cursors              SyncCursor[]
+
+  @@unique([ownerId, id, calendarId])
+}
+
+model EventMapping {
+  id                String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId           String           @db.Uuid
+  connectionId      String           @db.Uuid
+  calendarId        String
+  sessionId         String           @db.Uuid
+  externalEventId   String
+  etag              String?
+  lastCommonVersion Int?
+  isActive          Boolean          @default(true)
+  createdAt         DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime         @default(now()) @updatedAt @db.Timestamptz(3)
+  version           Int              @default(1)
+  connection        GoogleConnection @relation(fields: [ownerId, connectionId, calendarId], references: [ownerId, id, calendarId], onDelete: Restrict, onUpdate: Restrict)
+  session           Session          @relation(fields: [ownerId, sessionId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([connectionId, calendarId, externalEventId])
+  @@index([ownerId, connectionId, calendarId])
+  @@index([ownerId, sessionId])
+}
+
+model SyncCursor {
+  id                     String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId                String           @db.Uuid
+  connectionId           String           @db.Uuid
+  calendarId             String
+  encryptedNextSyncToken Bytes?
+  createdAt              DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt              DateTime         @default(now()) @updatedAt @db.Timestamptz(3)
+  connection             GoogleConnection @relation(fields: [ownerId, connectionId, calendarId], references: [ownerId, id, calendarId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([connectionId, calendarId])
+  @@index([ownerId, connectionId, calendarId])
+}
+
+model OutboxEvent {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId       String    @db.Uuid
+  type          String
+  aggregateId   String    @db.Uuid
+  version       Int       @default(1)
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now()) @db.Timestamptz(3)
+  processedAt   DateTime? @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  owner         User      @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([processedAt, nextAttemptAt])
+  @@index([ownerId, aggregateId])
+}

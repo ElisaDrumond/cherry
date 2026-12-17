@@ -10,6 +10,7 @@ export default defineConfig([
     "**/dist/**",
     "**/build/**",
     "**/coverage/**",
+    "apps/api/src/generated/**",
   ]),
   js.configs.recommended,
   {
