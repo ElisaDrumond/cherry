@@ -13,6 +13,7 @@
     "typecheck": "tsc --project tsconfig.json && pnpm -r typecheck",
     "build": "pnpm -r build",
     "dev:api": "pnpm --filter @cherry/api dev",
+    "dev:web": "pnpm --filter @cherry/web dev",
     "test": "pnpm -r test",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm build && pnpm test"
   },
@@ -20,6 +21,8 @@
     "@eslint/js": "10.0.1",
     "eslint": "10.17.0",
     "prettier": "3.10.3",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "eslint-plugin-react-refresh": "0.5.8",
     "typescript": "6.0.3",
     "typescript-eslint": "8.76.0"
   }
