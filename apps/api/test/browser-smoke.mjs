@@ -174,6 +174,22 @@ try {
       `Array.from(document.querySelectorAll('button')).find(button => button.textContent === ${JSON.stringify(label)}).click()`,
     );
   async function requestLink() {
+    // Advance only the browser's clock between independent login scenarios.
+    // The API's real rate limit and token expiry remain unchanged.
+    await evaluate(`
+      (() => {
+        const cooldown = JSON.parse(
+          sessionStorage.getItem("cherry:email-cooldown") ?? "null",
+        );
+        if (cooldown && cooldown.retryAt > Date.now()) {
+          const originalNow = Date.now.bind(Date);
+          Date.now = () => Math.max(originalNow(), cooldown.retryAt + 1);
+        }
+      })()
+    `);
+    await waitFor(
+      "document.querySelector('form button') && !document.querySelector('form button').disabled",
+    );
     await evaluate(
       "document.querySelector('#login-email').focus(); document.querySelector('#login-email').select()",
     );
@@ -230,6 +246,18 @@ try {
     true,
   );
   await requestLink();
+  await waitFor(
+    "document.querySelector('form button')?.textContent.startsWith('Reenviar em ')",
+  );
+  assert.equal(await evaluate("document.querySelector('form button').disabled"), true);
+  assert.equal(
+    await evaluate(
+      "JSON.parse(sessionStorage.getItem('cherry:email-cooldown')).attempts",
+    ),
+    1,
+  );
+  await evaluate("document.querySelector('form').requestSubmit()");
+  await pause(200);
   assert.equal(deliveries.length, 1);
   await command("Page.removeScriptToEvaluateOnNewDocument", {
     identifier: sessionGate.identifier,
