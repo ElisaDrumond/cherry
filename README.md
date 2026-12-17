@@ -44,7 +44,7 @@ A documentação está em português; nomes de arquivos, identificadores de cód
 
 Revisão documental v0.2. Assets vetoriais aprovados para uso; validação técnica de integração, tamanhos e contraste ainda pendente. Licença e hospedagem ainda indefinidas.
 
-## Desenvolvimento local — FND-05
+## Desenvolvimento local
 
 Requisitos: Node.js **24.24.0**, pnpm **10.34.10** e Docker com Compose. `.node-version`, `packageManager` e engines mantêm as versões da FND-02. Ative o Node no gerenciador de sua preferência. Se o pnpm já estiver disponível, use-o diretamente; com Corepack disponível, `corepack pnpm` executa a versão fixada. Para os scripts que chamam pnpm, disponibilize seu launcher no PATH (por exemplo, `corepack enable` na sua instalação, por sua iniciativa). No PowerShell com scripts bloqueados, use `pnpm.cmd`; não é preciso alterar a política de execução.
 
@@ -59,7 +59,15 @@ pnpm --filter @cherry/api db:seed
 
 Confira `DATABASE_URL` no `.env` antes de aplicar migrations. As credenciais e a porta devem corresponder ao seu PostgreSQL local; valores personalizados precisam ser codificados para URL. Preserve o `.env` existente e adicione apenas as variáveis novas. `db:seed` é opcional e explícito; não roda na inicialização e não sobrescreve linhas existentes.
 
-Em dois terminais separados, na raiz:
+Para iniciar o PostgreSQL local e os dois servidores de desenvolvimento em um único terminal, com Docker Desktop/Compose disponível e o banco já migrado:
+
+```sh
+pnpm dev
+```
+
+O comando aguarda o PostgreSQL e usa a execução paralela nativa do pnpm para API e web. Aguarde ambos os servidores estarem prontos antes de abrir o navegador. Não instala dependências, aplica migrations, executa seed nem inicia Mailpit automaticamente. Use Ctrl+C para encerrar os processos de desenvolvimento; o banco permanece ativo para preservar o fluxo local. Para parar o banco, execute pnpm db:down explicitamente. Se um processo falhar, interrompa a execução e investigue o log correspondente.
+
+Os comandos individuais continuam disponíveis em dois terminais separados, na raiz:
 
 ```sh
 pnpm dev:api
@@ -69,7 +77,7 @@ pnpm dev:api
 pnpm dev:web
 ```
 
-Abra http://127.0.0.1:5173. A página mínima consulta `/api/v1/health` pelo proxy do Vite e mostra carregamento, conexão confirmada ou indisponibilidade (timeout de cinco segundos). Não representa o design system ou uma tela definitiva. A API usa o adaptador Express padrão do NestJS e escuta apenas em `127.0.0.1`, assim como o servidor Vite. Não é necessário liberar CORS.
+Abra http://127.0.0.1:5173. A aplicação consulta `/api/v1/health` pelo proxy do Vite e mostra carregamento, conexão confirmada ou indisponibilidade (timeout de cinco segundos). A API usa o adaptador Express padrão do NestJS e escuta apenas em `127.0.0.1`, assim como o servidor Vite. Não é necessário liberar CORS.
 
 ### Autenticação local
 
