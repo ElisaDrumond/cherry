@@ -155,6 +155,38 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
     },
   );
 
+  await t.test("successful email login resets only its address limit", async () => {
+    const email = "reset-limit@example.invalid";
+    const token = await emailToken(email);
+    const accountKey = authKey(`mail-account:${email}`, config.secret);
+    const originBefore = await prisma.authStore.findMany({
+      where: { ciphertext: null, keyHash: { not: accountKey } },
+      orderBy: { keyHash: "asc" },
+    });
+    assert.ok(originBefore.length > 0);
+    assert.ok(await prisma.authStore.findUnique({ where: { keyHash: accountKey } }));
+    assert.equal(
+      (
+        await call("/auth/email/confirm", {
+          method: "POST",
+          body: { token },
+        })
+      ).status,
+      200,
+    );
+    assert.equal(
+      await prisma.authStore.findUnique({ where: { keyHash: accountKey } }),
+      null,
+    );
+    assert.deepEqual(
+      await prisma.authStore.findMany({
+        where: { ciphertext: null, keyHash: { not: accountKey } },
+        orderBy: { keyHash: "asc" },
+      }),
+      originBefore,
+    );
+  });
+
   await t.test(
     "ownership, default protection, CSRF, fixation and logout",
     async () => {

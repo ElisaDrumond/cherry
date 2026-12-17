@@ -82,3 +82,11 @@ export function saveEmailCooldown(cooldown: EmailCooldown): void {
     // The in-memory cooldown still applies if browser storage is unavailable.
   }
 }
+
+export function clearEmailCooldown(): void {
+  try {
+    sessionStorage.removeItem(EMAIL_COOLDOWN_KEY);
+  } catch {
+    // In-memory state is cleared by the caller.
+  }
+}

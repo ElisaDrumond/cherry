@@ -327,6 +327,10 @@ try {
   await evaluate("window.releaseCherryProfile(); window.fetch = window.originalCherryFetch");
   await waitFor("document.body.textContent.includes('Sessão ativa:')");
   assert.equal(
+    await evaluate("sessionStorage.getItem('cherry:email-cooldown')"),
+    null,
+  );
+  assert.equal(
     await evaluate("document.cookie.includes('session_token')"),
     false,
   );

@@ -134,6 +134,28 @@ export class AuthService {
     );
     if (response.status !== 200)
       throw new UnauthorizedException("INVALID_OR_EXPIRED_LINK");
+    if (!link) {
+      // Only the address proven by the successful provider response is reset.
+      try {
+        const result: unknown = await response.clone().json();
+        if (
+          typeof result === "object" &&
+          result !== null &&
+          "user" in result &&
+          typeof result.user === "object" &&
+          result.user !== null &&
+          "email" in result.user &&
+          typeof result.user.email === "string"
+        ) {
+          await this.storage.delete(
+            `mail-account:${result.user.email.trim().toLowerCase()}`,
+          );
+        }
+      } catch {
+        // A housekeeping failure must not invalidate an established session.
+        Logger.error("Email rate limit reset failed.", "Authentication");
+      }
+    }
     return response;
   }
 

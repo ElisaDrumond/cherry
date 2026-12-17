@@ -4,6 +4,7 @@ import { Button } from "./Button";
 import { Layout } from "./Layout";
 import { Snackbar } from "./Snackbar";
 import {
+  clearEmailCooldown,
   formatCooldown,
   nextEmailCooldown,
   readEmailCooldown,
@@ -357,6 +358,10 @@ export function Authentication({
                     token,
                     link: linkIntent,
                   });
+                  if (!linkIntent) {
+                    clearEmailCooldown();
+                    setEmailCooldown(null);
+                  }
                   setToken(null);
                   window.history.replaceState(null, "", "/");
                   await refresh();
