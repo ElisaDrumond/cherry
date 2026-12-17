@@ -106,7 +106,14 @@ test("missing scopes prevent writes, and failed freeBusy still cleans up", async
   assert.equal(await runCalendarPoc(config, "code", "verifier", denied.fetcher), "failed");
   assert.equal(denied.calls.length, 1);
   const broken = controlledGoogle({ failFreeBusy: true });
-  assert.equal(await runCalendarPoc(config, "code", "verifier", broken.fetcher), "failed");
+  const failures = [];
+  assert.equal(
+    await runCalendarPoc(config, "code", "verifier", broken.fetcher, (stage) =>
+      failures.push(stage),
+    ),
+    "failed",
+  );
+  assert.deepEqual(failures, ["freebusy"]);
   assert.equal(broken.calls.at(-1).method, "DELETE");
   const cleanup = controlledGoogle({ failCleanup: true });
   assert.equal(await runCalendarPoc(config, "code", "verifier", cleanup.fetcher), "cleanup-required");

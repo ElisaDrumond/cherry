@@ -78,11 +78,13 @@ export async function runCalendarPoc(
   code: string,
   verifier: string,
   fetcher: typeof fetch = fetch,
+  onFailure: (stage: string) => void = () => {},
 ): Promise<CalendarPocResult> {
   let calendarPath: string | undefined;
   let calendarCreationAttempted = false;
   let result: CalendarPocResult = "failed";
   let accessToken: string | undefined;
+  let stage = "authorization-code";
 
   async function request(path: string, method = "GET", body?: unknown) {
     const response = await fetcher(calendarEndpoint + path, {
@@ -110,9 +112,11 @@ export async function runCalendarPoc(
       },
       fetcher,
     );
+    stage = "granted-scopes";
     validateScopes(initial.scope);
     const refreshToken = requiredString(initial.refresh_token);
     // Exercise offline access explicitly; neither token leaves this process.
+    stage = "refresh-token";
     const refreshed = await exchange(
       config,
       { refresh_token: refreshToken, grant_type: "refresh_token" },
@@ -121,6 +125,7 @@ export async function runCalendarPoc(
     if (refreshed.scope !== undefined) validateScopes(refreshed.scope);
     accessToken = requiredString(refreshed.access_token);
     const runId = randomUUID().replaceAll("-", "");
+    stage = "calendar-create";
     calendarCreationAttempted = true;
     const calendar = object(
       await request("/calendars", "POST", {
@@ -147,6 +152,7 @@ export async function runCalendarPoc(
       transparency: "opaque",
       reminders: { useDefault: false, overrides: [] },
     });
+    stage = "event-create";
     const created = object(
       await request(events + "?sendUpdates=none", "POST", {
         id: eventId,
@@ -154,13 +160,19 @@ export async function runCalendarPoc(
       }),
     );
     if (created.id !== eventId) throw new Error("EVENT_ID_MISMATCH");
-    await request(eventPath + "?sendUpdates=none", "PUT", payload("Cherry POC updated", updatedEnd));
+    stage = "event-update";
+    await request(
+      eventPath + "?sendUpdates=none",
+      "PUT",
+      payload("Cherry POC updated", updatedEnd),
+    );
     const updated = object(await request(eventPath));
     if (
       updated.summary !== "Cherry POC updated" ||
       Date.parse(requiredString(object(updated.end).dateTime)) !== updatedEnd.getTime()
     )
       throw new Error("EVENT_UPDATE_NOT_VERIFIED");
+    stage = "freebusy";
     const availability = object(
       await request("/freeBusy", "POST", {
         timeMin: start.toISOString(),
@@ -181,16 +193,19 @@ export async function runCalendarPoc(
       })
     )
       throw new Error("FREEBUSY_NOT_VERIFIED");
+    stage = "event-delete";
     await request(eventPath + "?sendUpdates=none", "DELETE");
     result = "passed";
   } catch {
     // Provider responses may contain credentials or personal data.
+    onFailure(stage);
     result = "failed";
   } finally {
     if (calendarPath) {
       try {
         await request(calendarPath, "DELETE");
       } catch {
+        onFailure("calendar-cleanup");
         result = "cleanup-required";
       }
     } else if (calendarCreationAttempted) {

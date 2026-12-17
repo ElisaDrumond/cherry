@@ -100,3 +100,5 @@ POST start exige sessão recente e Origin exata; state aleatório e PKCE S256, v
 ### Evidências e pendências
 
 Testes controlados verificam escopos e PKCE, troca/refresh, CRUD, freeBusy, erros de permissão/consulta/limpeza; integração HTTP verifica configuração, autenticação, CSRF, state cross-user e replay. Executar pnpm check e pnpm test:database com CHERRY_BROWSER_TESTS=1. A validação com conta real de teste, classificação dos escopos e eventual reconexão ainda é obrigatória antes de fechar #8. FND-08 (#9) tratará sync incremental, erro 410 e idempotência; esta POC não os comprova.
+
+O log da API registra apenas a etapa fixa em caso de falha (authorization-code, granted-scopes, refresh-token, calendar-create, event-create, event-update, freebusy, event-delete, calendar-cleanup); nunca registrar o erro bruto do provedor, código OAuth, tokens, IDs de calendário ou payloads. Isso permite diagnosticar a execução local sem expor credenciais.

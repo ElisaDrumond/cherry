@@ -2,6 +2,7 @@ import process from "node:process";
 import {
   ForbiddenException,
   Injectable,
+  Logger,
   ServiceUnavailableException,
   UnauthorizedException,
 } from "@nestjs/common";
@@ -82,7 +83,9 @@ export class CalendarPocService {
     const result = params.has("error")
       ? "denied"
       : code && code.length <= 4096
-        ? await runCalendarPoc(config, code, verifier)
+        ? await runCalendarPoc(config, code, verifier, fetch, (stage) => {
+            Logger.warn(`Calendar POC failed at ${stage}.`, "CalendarPoc");
+          })
         : "failed";
     // Keep only a short-lived sanitized outcome, never Google credentials.
     await this.auth.storage.set(`${key}:result`, result, 600);
