@@ -251,10 +251,63 @@ try {
     true,
   );
   await waitFor("document.querySelector('.cherry-wordmark')?.naturalWidth > 0");
-  assert.equal(
-    await evaluate("Boolean(document.querySelector('link[rel=icon]'))"),
-    true,
-  );
+  const brand = await evaluate(`
+    (async () => {
+      const wordmark = document.querySelector(".cherry-wordmark");
+      const favicon = document.querySelector('link[rel="icon"]');
+      if (!wordmark || !favicon) throw new Error("Brand assets missing");
+      const icon = new Image();
+      icon.src = favicon.href;
+      await icon.decode();
+
+      function raster(image, width, height, isIcon) {
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext("2d");
+        context.drawImage(image, 0, 0, width, height);
+        const pixels = context.getImageData(0, 0, width, height).data;
+        let visible = 0;
+        let dot = 0;
+        for (let y = 0; y < height; y++) {
+          for (let x = 0; x < width; x++) {
+            const index = (y * width + x) * 4;
+            if (
+              pixels[index + 3] > 128 &&
+              (!isIcon || pixels[index] > 200)
+            ) {
+              visible++;
+              if (x >= width * (isIcon ? 0.75 : 0.94)) dot++;
+            }
+          }
+        }
+        return { width, visible, dot };
+      }
+
+      const fonts = await Promise.all(
+        ['400 24px "Bodoni Moda"', "600 16px Manrope",
+          '400 12px "IBM Plex Mono"'].map(async (font) => {
+          const faces = await document.fonts.load(font);
+          return faces.length > 0 && faces.every(face => face.status === "loaded");
+        }),
+      );
+      return {
+        fonts,
+        iconType: favicon.type,
+        wordmarkName: wordmark.alt,
+        marks: [96, 112, 148].map(width =>
+          raster(wordmark, width, Math.round(width * 1050 / 2940), false)),
+        icons: [16, 32, 48].map(size => raster(icon, size, size, true)),
+      };
+    })()
+  `);
+  assert.deepEqual(brand.fonts, [true, true, true]);
+  assert.equal(brand.iconType, "image/svg+xml");
+  assert.equal(brand.wordmarkName, "Cherry");
+  for (const sample of [...brand.marks, ...brand.icons]) {
+    assert.ok(sample.visible > 0, `Empty asset at ${sample.width}px`);
+    assert.ok(sample.dot > 0, `Missing final dot at ${sample.width}px`);
+  }
   assert.equal(
     await evaluate(
       "document.querySelector('#login-email').getBoundingClientRect().height >= 44",
@@ -367,16 +420,25 @@ try {
     ),
     true,
   );
-  await command("Emulation.setDeviceMetricsOverride", {
-    width: 390,
-    height: 844,
-    deviceScaleFactor: 1,
-    mobile: true,
-  });
-  assert.equal(
-    await evaluate("document.documentElement.scrollWidth <= innerWidth"),
-    true,
-  );
+  for (const width of [320, 390]) {
+    await command("Emulation.setDeviceMetricsOverride", {
+      width,
+      height: 844,
+      deviceScaleFactor: 1,
+      mobile: true,
+    });
+    await waitFor(`innerWidth === ${width}`);
+    assert.equal(
+      await evaluate("document.documentElement.scrollWidth <= innerWidth"),
+      true,
+    );
+    assert.ok(
+      (await evaluate(
+        "document.querySelector('.cherry-wordmark').getBoundingClientRect().width",
+      )) >= 96,
+      `Wordmark below minimum at ${width}px viewport`,
+    );
+  }
   assert.equal(
     await evaluate(
       "Boolean(document.querySelector('nav a[href=\\\"#auth-sessions\\\"]'))",
