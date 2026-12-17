@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
+import { URL } from "node:url";
 
 const css = await readFile(new URL("../src/styles.css", import.meta.url), "utf8");
 const root = css.match(/:root\s*\{([^}]+)\}/)?.[1] ?? "";
@@ -46,10 +47,7 @@ test("canonical palette matches the approved brand", () => {
     assert.equal(color(token).toLowerCase(), expected);
   }
   for (const token of Object.keys(approved)) {
-    assert.equal(
-      [...root.matchAll(new RegExp(`--${token}:`, "g"))].length,
-      1,
-    );
+    assert.equal([...root.matchAll(new RegExp(`--${token}:`, "g"))].length, 1);
   }
 });
 
