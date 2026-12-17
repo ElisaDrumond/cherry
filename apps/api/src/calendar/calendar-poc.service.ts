@@ -35,7 +35,7 @@ export class CalendarPocService {
 
   private async sessionKey(headers: Headers, fresh = false) {
     const session = await this.auth.requireSession(headers, fresh);
-    return `calendar-poc:${session.user.id}:${session.session.id}`;
+    return `calendar-poc-sync:${session.user.id}:${session.session.id}`;
   }
 
   async status(headers: Headers) {

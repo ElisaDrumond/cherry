@@ -33,6 +33,10 @@ Status: Accepted — baseline e escopo aprovados pela mantenedora em 16/12/2026.
 
 [ADR-012](012-authentication-provider.md): Better Auth 1.7.30, SMTP/Nodemailer e armazenamento secundário cifrado no PostgreSQL. Complementa ADR-009; seleção técnica delegada, sujeita à revisão da implementação. Credenciais Google e configuração SMTP de produção dependem da mantenedora.
 
+## Sincronização Calendar — FND-08
+
+[ADR-013](013-calendar-sync.md): refinamento aceito de ADR-003/005/007 para cursor incremental, reconstrução externa após 410, ID determinístico, reconciliação e ETag; POC real validada em 17/12/2026.
+
 ## Decisões abertas
 
 - Serviço SMTP de produção, entregabilidade e operação de segredos (provedor e sessão definidos no ADR-012).

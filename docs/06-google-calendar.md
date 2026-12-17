@@ -99,6 +99,27 @@ POST start exige sessão recente e Origin exata; state aleatório e PKCE S256, v
 
 ### Evidências e pendências
 
-Testes controlados verificam escopos e PKCE, troca/refresh, CRUD, freeBusy, erros de permissão/consulta/limpeza; integração HTTP verifica configuração, autenticação, CSRF, state cross-user e replay. Executar pnpm check e pnpm test:database com CHERRY_BROWSER_TESTS=1. A validação com conta real de teste, classificação dos escopos e eventual reconexão ainda é obrigatória antes de fechar #8. FND-08 (#9) tratará sync incremental, erro 410 e idempotência; esta POC não os comprova.
+Testes controlados verificam escopos e PKCE, troca/refresh, CRUD, freeBusy, erros de permissão/consulta/limpeza; integração HTTP verifica configuração, autenticação, CSRF, state cross-user e replay. Executar pnpm check e pnpm test:database com CHERRY_BROWSER_TESTS=1. A validação real, revogação independente e reconexão foram aprovadas pela mantenedora no PR #28; classificação/verificação pública dos escopos segue pendente.
 
 O log da API registra apenas a etapa fixa em caso de falha (authorization-code, granted-scopes, refresh-token, calendar-create, event-create, event-update, freebusy, event-delete, calendar-cleanup); nunca registrar o erro bruto do provedor, código OAuth, tokens, IDs de calendário ou payloads. Isso permite diagnosticar a execução local sem expor credenciais.
+
+## POC de sincronização — FND-08 (#9)
+
+A mesma seção experimental de Calendar executa primeiro a prova FND-07 e depois uma sequência FND-08, em uma única agenda descartável. Não exige novas credenciais, escopos, tabelas ou migrations. A autorização mantém PKCE, state de uso único, sessão recente e limite de três inícios por sessão em dez minutos. O namespace do resultado foi alterado para impedir que um resultado antigo da FND-07 seja interpretado como prova de sincronização.
+
+### Cenários executados na conta de teste
+
+1. Criar dois eventos fictícios com UUIDs de sessão opacos. O ID externo é a letra c seguida pelo UUID sem hífens, compatível com o alfabeto base32hex permitido. A propriedade privada cherrySessionId confirma o vínculo. Repetir a criação do primeiro evento com o mesmo ID. Em caso de 409, falha de rede ou 5xx, consultar esse ID e aceitar apenas se pertencer à sessão esperada. Não criar outro ID nem sobrescrever uma identidade divergente.
+2. Executar full sync de events.list com showDeleted=true e maxResults=1 para exercitar paginação. Consumir todas as páginas e aceitar nextSyncToken somente na última; verificar exatamente dois eventos ativos.
+3. Simular uma alteração externa com PATCH condicional usando o ETag atual e excluir o segundo evento. Executar sync incremental com o cursor anterior, mantendo os parâmetros de listagem. Verificar novo ETag do primeiro evento e remoção do segundo por tombstone cancelled. A alteração é produzida pelo backend contra o Google real, não por edição manual na interface Calendar.
+4. Tentar modificar o primeiro evento com o ETag antigo usando If-Match. Exigir resposta 412, tratar como conflito e não sobrescrever automaticamente.
+5. Injetar **um erro 410 controlado** no limite da chamada incremental, pois a expiração real de cursor não é controlável. A recuperação executa full sync no Google real, verifica a projeção reconstruída e preserva os dois identificadores locais fictícios. Não afirmar que o Google retornou 410 nesta execução.
+6. Excluir o evento restante e a agenda descartável. A interface só informa sucesso se todas as etapas e a limpeza forem bem-sucedidas; se a limpeza falhar, orientar remoção manual. A POC não modifica projetos, tarefas ou sessões de planejamento reais.
+
+### Falhas e conflitos
+
+A projeção externa é reconstruída em memória e o cursor só avança após todas as páginas; falha intermediária mantém o snapshot anterior intacto. Limite de 50 páginas e detecção de cursor de paginação repetido impedem loops. O limite é exclusivo da POC (duas entradas sintéticas); não transportar essa restrição arbitrária para a implementação definitiva. Um 410 em sync incremental permite uma reconstrução integral; falhas na reconstrução propagam erro. Outros erros, inclusive 403, 429 e 5xx na leitura, não são tratados como cursor inválido. A POC não implementa backoff/worker permanente; falhas são exibidas e podem ser repetidas com novo consentimento. Em produção, aplicar a política de retries e conflitos acima, persistir projeção e cursor atomicamente no PostgreSQL, coordenar concorrência de workers e reconciliar por sessão/versão sem apagar origem local. A operação de teste com ETag comprova a precondição HTTP, não a resolução de conflitos de negócio.
+
+### Validação
+
+Executar pnpm format, pnpm check e pnpm test:database com CHERRY_BROWSER_TESTS=1. Testes controlados cobrem múltiplas páginas, atualização e tombstone, 410, falha intermediária, 403, loop de paginação, resposta perdida/409, colisão de identidade e 412; também exercitam a sequência integrada contra provider controlado. Depois entrar novamente na Cherry, executar a POC com a mesma conta de teste e conferir a mensagem ampliada. Verificar ausência de agendas Cherry POC residuais. Resultado real aprovado em 17/12/2026; a mantenedora autorizou o merge após solicitação de confirmação dos checks locais. Logs completos não compartilhados; validação independente de CI será realizada em FND-09. Não há armazenamento persistente de cursores/tokens nem sincronização em segundo plano nesta prova. Ver [ADR-013](adr/013-calendar-sync.md).
