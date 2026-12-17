@@ -5,16 +5,13 @@ import {
   Post,
   Req,
   Res,
-  UseFilters,
 } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { fromNodeHeaders } from "better-auth/node";
-import { AuthExceptionFilter } from "../auth/auth.filter";
 import { AuthService } from "../auth/auth.service";
 import { CalendarPocService } from "./calendar-poc.service";
 
 @Controller("calendar/poc")
-@UseFilters(AuthExceptionFilter)
 export class CalendarPocController {
   constructor(
     private readonly poc: CalendarPocService,

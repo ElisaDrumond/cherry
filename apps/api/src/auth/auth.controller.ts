@@ -9,13 +9,11 @@ import {
   Req,
   Res,
   NotFoundException,
-  UseFilters,
 } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { fromNodeHeaders } from "better-auth/node";
 import { AuthService } from "./auth.service";
 import { Public } from "./auth.guard";
-import { AuthExceptionFilter } from "./auth.filter";
 import type { AuthenticatedRequest } from "./auth.guard";
 
 function cookies(result: globalThis.Response, response: Response) {
@@ -25,7 +23,6 @@ function cookies(result: globalThis.Response, response: Response) {
 }
 
 @Controller("auth")
-@UseFilters(AuthExceptionFilter)
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
   @Public() @Get("capabilities") capabilities() {
@@ -171,7 +168,6 @@ export class AuthController {
 }
 
 @Controller()
-@UseFilters(AuthExceptionFilter)
 export class IdentityController {
   constructor(private readonly auth: AuthService) {}
   @Get("me") async me(
