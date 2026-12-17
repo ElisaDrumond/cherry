@@ -203,6 +203,17 @@ try {
     ),
     true,
   );
+  await waitFor("document.querySelector('.cherry-wordmark')?.naturalWidth > 0");
+  assert.equal(
+    await evaluate("Boolean(document.querySelector('link[rel=icon]'))"),
+    true,
+  );
+  assert.equal(
+    await evaluate(
+      "document.querySelector('#login-email').getBoundingClientRect().height >= 44",
+    ),
+    true,
+  );
   await requestLink();
   assert.equal(deliveries.length, 1);
   await command("Page.navigate", { url: deliveries[0] });
@@ -234,6 +245,12 @@ try {
   });
   assert.equal(
     await evaluate("document.documentElement.scrollWidth <= innerWidth"),
+    true,
+  );
+  assert.equal(
+    await evaluate(
+      "Boolean(document.querySelector('nav a[href=\\\"#auth-sessions\\\"]'))",
+    ),
     true,
   );
   await click("Revogar esta sessão");
