@@ -70,6 +70,8 @@ try {
   for (const args of [
     ["node_modules/prisma/build/index.js", "migrate", "deploy"],
     ["node_modules/prisma/build/index.js", "migrate", "status"],
+    ["node_modules/prisma/build/index.js", "db", "seed"],
+    ["node_modules/prisma/build/index.js", "db", "seed"],
     [
       "node_modules/prisma/build/index.js",
       "migrate",
