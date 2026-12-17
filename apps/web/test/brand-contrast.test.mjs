@@ -2,10 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
-const css = await readFile(
-  new URL("../src/styles.css", import.meta.url),
-  "utf8",
-);
+const css = await readFile(new URL("../src/styles.css", import.meta.url), "utf8");
 const root = css.match(/:root\s*\{([^}]+)\}/)?.[1] ?? "";
 const tokens = new Map(
   [...root.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((match) => [

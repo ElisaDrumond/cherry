@@ -64,11 +64,11 @@ Incentivar sem pressionar. “Seu plano precisa de alguns ajustes” em vez de �
 
 ## Handoff
 
-Criar tokens em CSS custom properties/Tailwind, catálogo de componentes e protótipos com estados vazios, carregamento e falha. Testar acessibilidade e responsividade antes de aprovar componentes. Os assets vetoriais aprovados estão em [brand](brand/README.md); validar contraste e legibilidade na integração. Não há arquivo Figma ou fontes incorporadas.
+Criar tokens em CSS custom properties/Tailwind, catálogo de componentes e protótipos com estados vazios, carregamento e falha. Testar acessibilidade e responsividade antes de aprovar componentes. Os assets vetoriais aprovados estão em [brand](brand/README.md); validar contraste e legibilidade na integração. Não há arquivo Figma nem fontes incorporadas aos SVGs.
 
 ## Entrada e assistente
 
-Tela de login editorial com botão Google conforme [diretrizes oficiais](https://developers.google.com/identity/branding-guidelines), alternativa por magic link e estados de envio/expiração/erro. Não antecipar Apple na UI ativa. Cleo utiliza nome tipográfico, sem rosto obrigatório; sua identidade principal é verbal: [guia Cleo](13-cleo-voice.md). Tokens deste documento são referência até implementação da fonte única em código; assets não devem ser duplicados em apps antes da estrutura do monorepo aprovada.
+Tela de login editorial com botão Google conforme [diretrizes oficiais](https://developers.google.com/identity/branding-guidelines), alternativa por magic link e estados de envio/expiração/erro. Não antecipar Apple na UI ativa. Cleo utiliza nome tipográfico, sem rosto obrigatório; sua identidade principal é verbal: [guia Cleo](13-cleo-voice.md). Tokens deste documento são referência documental; a fonte única em execução é apps/web/src/styles.css. Assets não devem ser duplicados entre docs e apps.
 
 ## Implementação inicial — FND-06
 
@@ -80,7 +80,7 @@ Bodoni Moda, Manrope e IBM Plex Mono são servidas localmente com fallbacks e li
 
 Contraste calculado (cores sólidas, não auditoria completa): Black Cherry/Porcelain 14,47:1; Morello/Porcelain 8,74:1; texto secundário/Porcelain 7,26:1; texto secundário/Paper 5,95:1; Dusty Rose/Black Cherry 8,49:1; estado sucesso 5,30:1; estado erro 6,89:1; borda #8C7674/Porcelain 4,00:1. A borda também atende 3:1 sobre Paper (3,27:1) e branco (4,24:1).
 
-Validações obrigatórias antes de aprovar: pnpm check, pnpm test:database com CHERRY_BROWSER_TESTS=1, verificação real das fontes e assets em dev/build, Chrome desktop/mobile (320/390px), zoom 200%, teclado, foco, loading, erros e contraste contextual. O smoke test de navegador foi ampliado, mas não executado nesta revisão. Componentes de planejamento, calendários, modais e gráficos serão introduzidos com consumidores reais, evitando abstrações e telas fictícias.
+Validações obrigatórias antes de aprovar: pnpm check, pnpm test:database com CHERRY_BROWSER_TESTS=1, verificação real das fontes e assets em dev/build, Chrome desktop/mobile (320/390px), zoom 200%, teclado, foco, loading, erros e contraste contextual. O smoke test de navegador passou a integrar o CI obrigatório na FND-09; validações adicionais de marca são descritas na FND-11. Componentes de planejamento, calendários, modais e gráficos serão introduzidos com consumidores reais, evitando abstrações e telas fictícias.
 
 ### Refinamento de interação — revisão da mantenedora
 
@@ -107,3 +107,24 @@ O servidor autoriza somente o último link emitido por e-mail normalizado e fina
 A Foundation persiste firstLoginAt, lastLoginAt e onboardingCompletedAt no usuário canônico. O cadastro continua representado por createdAt. O primeiro e o último login são atualizados após criação bem-sucedida de sessão por magic link ou Google, sem atualização por polling, consulta de perfil ou vinculação de e-mail. As operações min/max preservam a ordem cronológica sob concorrência. Para usuários anteriores à migration, as datas históricas não são inventadas; o próximo login registra o primeiro acesso observado após a mudança. OnboardingCompletedAt permanece nulo até existir uma jornada real de onboarding da Cherry; não há tela artificial nem marcação automática de conclusão. A apresentação, consentimento, preferências e onboarding próprio da Cleo pertencem à fase de inteligência e não foram implementados.
 
 Após login por magic link bem-sucedido, o servidor remove apenas o contador do e-mail comprovado pelo provedor; a interface limpa o cooldown da aba. O limite global por IP não é resetado. Login Google, confirmação inválida e vinculação de e-mail não resetam os contadores. As janelas existentes continuam válidas: 3 solicitações por e-mail em 15 minutos e 10 por origem em 10 minutos.
+
+## Validação técnica da identidade — FND-11
+
+A fonte única de tokens continua em apps/web/src/styles.css: propriedades CSS no :root e aliases em @theme inline; não introduzir JSON ou pacote paralelo. Na futura refatoração frontend, mover a fonte canônica inteira se necessário e atualizar os consumidores/testes, nunca duplicar valores. Os SVGs canônicos permanecem em docs/brand; fontes locais e respectivas licenças em apps/web/public/fonts. Sem mudanças na autenticação, dependências ou estrutura do frontend nesta etapa.
+
+Testes Node validam paleta aprovada, unicidade de tokens, resolução de aliases e 16 pares semânticos. Cálculo de contraste sobre cores sólidas (WCAG AA: 4,5:1 texto normal; 3:1 elementos não textuais essenciais):
+
+| Aplicação | Razão |
+|---|---:|
+| Ink / Porcelain | 15,20:1 |
+| Black Cherry / Porcelain (logo e hover) | 14,47:1 |
+| Morello / Porcelain (ação e foco) | 8,74:1 |
+| Dusty Rose / Black Cherry | 8,49:1 |
+| Texto secundário / Porcelain | 7,26:1 |
+| Texto secundário / Paper | 5,95:1 |
+| Sucesso | 5,30:1 |
+| Aviso | 4,92:1 |
+| Erro | 6,89:1 |
+| Borda / Porcelain, Paper, branco | 4,00 / 3,27 / 4,24:1 |
+
+O smoke Chrome verifica fontes carregadas (Bodoni Moda, Manrope, IBM Plex Mono), favicon decodificável, wordmark rasterizado em 96/112/148px, ícone em 16/32/48px, presença do ponto final e layout autenticado em 320/390px sem overflow horizontal. A confirmação depende do CI; não confundir testes de pixel/contraste com auditoria integral de acessibilidade ou legibilidade humana. Revisar em navegador real, incluindo zoom 200%, foco e teclado. Branding oficial Google, WOFF2 se medição justificar, dark mode e disponibilidade jurídica da marca não fazem parte da conclusão técnica dos assets Foundation.
