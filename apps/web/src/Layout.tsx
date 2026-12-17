@@ -33,9 +33,7 @@ export function Layout({
         ) : (
           <div className="cherry-story">
             <p className="cherry-eyebrow">The Art of Planning</p>
-            <p className="cherry-display">
-              Grandes planos. Pequenos passos.
-            </p>
+            <p className="cherry-display">Grandes planos. Pequenos passos.</p>
             <p className="cherry-story-note">
               Um espaço para organizar o que importa e transformar intenção em
               ação, no seu ritmo.
