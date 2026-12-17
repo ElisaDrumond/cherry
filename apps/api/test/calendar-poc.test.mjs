@@ -38,7 +38,7 @@ function controlledGoogle({ denyScopes = false, failCleanup = false, failFreeBus
   const calls = [];
   let event;
   const id = "test@group.calendar.google.com";
-  const json = (value) => Response.json(value);
+  const json = (value) => globalThis.Response.json(value);
   async function fetcher(input, options) {
     const url = new URL(input);
     calls.push({ path: url.pathname, method: options.method });
@@ -73,7 +73,7 @@ function controlledGoogle({ denyScopes = false, failCleanup = false, failFreeBus
         return json(event);
       }
       if (options.method === "GET") return json(event);
-      if (options.method === "DELETE") return new Response(null, { status: 204 });
+      if (options.method === "DELETE") return new globalThis.Response(null, { status: 204 });
     }
     if (path === "/calendar/v3/freeBusy") {
       assert.deepEqual(JSON.parse(options.body).items, [{ id }]);
@@ -86,7 +86,7 @@ function controlledGoogle({ denyScopes = false, failCleanup = false, failFreeBus
       });
     }
     if (path === calendar && options.method === "DELETE")
-      return new Response(null, { status: failCleanup ? 503 : 204 });
+      return new globalThis.Response(null, { status: failCleanup ? 503 : 204 });
     throw new Error("Unexpected provider request");
   }
   return { calls, fetcher };
