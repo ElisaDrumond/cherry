@@ -113,7 +113,7 @@ erDiagram
 
 A fonte canônica dos modelos é `apps/api/prisma/schema.prisma`; o histórico em `apps/api/prisma/migrations` inclui o SQL complementar que o Prisma não representa. Não há outro schema, ORM no frontend ou comportamento de domínio implementado nesta etapa.
 
-- Todas as entidades da tabela lógica são persistidas, exceto `AuthSession`, deliberadamente pendente do provedor e mecanismo de sessão da FND-05. Não há tabela de senhas, tokens de login ou magic links.
+- A FND-04 persistiu as entidades da tabela lógica exceto `AuthSession`. A FND-05 delega essa sessão ao Better Auth com AuthStore cifrado, conforme a seção ao final; não existe tabela de senhas própria ou AuthSession duplicada.
 - `ChecklistItemState` normaliza `TaskOccurrence.checklistState`: uma linha por ocorrência/item, com `isDone` e FKs compostas por proprietário, tarefa e ocorrência/item. Isso impede associar um item de outra tarefa ou conta e permite conclusões distintas em ocorrências diferentes.
 - UUIDs são gerados pelo PostgreSQL (`gen_random_uuid()`). Datas civis usam `DATE`, instantes `TIMESTAMPTZ(3)` e horários locais de disponibilidade `TIME(0)`, sempre com timezone armazenado separadamente. A futura camada de aplicação deve validar identificadores IANA e interpretar horários civis explicitamente. O banco não resolve políticas de DST, séries ou janelas que cruzam a meia-noite.
 - `createdAt` e `updatedAt` têm valor inicial no banco. `@updatedAt` é mantido pelo Prisma; SQL externo deve atualizar esse campo explicitamente. `version` positiva é armazenada nos recursos editáveis, mas sua comparação e incremento atômicos pertencem aos futuros casos de uso; não há controle otimista automático nesta entrega.
@@ -139,4 +139,12 @@ O modelo lógico ainda não aprova enumerações de estados para conexões, mape
 
 `OutboxEvent.aggregateId` é UUID polimórfico, sem FK para um tipo de agregado ainda não fixado. Apenas o proprietário referencia `User`; o futuro serviço deverá garantir tipo/aggregateId coerentes e gravar alteração local + outbox na mesma transação. Os testes exercitam commit/rollback de persistência, sem processar mensagens.
 
-Integridade referencial impede associações inválidas, mas não autoriza leituras ou alterações: a FND-05 e os futuros casos de uso deverão autenticar, filtrar por proprietário, impedir transferências indevidas e testar acesso cruzado. Também permanecem pendentes reautenticação, último método de acesso, retenção e consentimento. Não há RLS ou autorização implementada pelo schema.
+Integridade referencial impede associações inválidas, mas não autoriza leituras ou alterações. A FND-05 implementa a base HTTP com guard e filtro por proprietário; futuros casos de uso devem manter essa fronteira. Não há RLS. Retenção e consentimento de produção continuam pendentes.
+
+### Persistência de autenticação — FND-05
+
+Migration adicional `20261217000300_authentication`; as duas anteriores permanecem intactas. User é a identidade interna, com UUID independente dos métodos. AuthPrincipal é o registro operacional Better Auth: PK/FK id igual a User.id, e-mail de login único, nome e verificação. Trigger cria User no mesmo INSERT transacional do principal. Dados anteriores não são reivindicados ou vinculados por e-mail; fixtures não concedem login.
+
+AuthIdentity continua a fonte de métodos e preserva unicidade `(issuer, subject)`; índice `(provider, subject)` adapta o lookup da biblioteca aos dois provedores suportados. Google usa issuer canônico `https://accounts.google.com` e subject validado; e-mail usa `urn:cherry:email` e UUID interno após prova do endereço. Trigger impede alteração de proprietário, issuer, subject ou provider. Campos de compatibilidade do adapter para tokens/senha são opcionais; CHECK SQL obriga segredos Google e senha a permanecerem NULL.
+
+AuthStore implementa o armazenamento autoritativo de sessões delegado à biblioteca: chave HMAC, valor cifrado, expiração e contador atômico de abuso. ownerId/sessionId/sessionCreatedAt são metadados para gerenciar sessões próprias; não contêm o token de sessão. Não há tabela AuthSession duplicada. Não confundir a sessão de login com Session de planejamento. O consumo de verificação usa DELETE RETURNING; remoção de métodos serializa no User via FOR UPDATE e impede remover o último. Vinculação requer prova e sessão recente. Ver [ADR-012](adr/012-authentication-provider.md).

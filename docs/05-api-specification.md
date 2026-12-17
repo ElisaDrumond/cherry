@@ -1,12 +1,35 @@
 # 05 — API Specification
 
-Estado: contrato REST preliminar, não executável. Gerar OpenAPI a partir dos DTOs e validar no CI durante implementação.
+Estado: autenticação e leitura mínima implementadas na FND-05 conforme seção específica abaixo; os demais contratos REST são preliminares. Gerar OpenAPI a partir dos DTOs e validar no CI durante a evolução dos contratos.
 
 Exceção implementada na FND-03: `GET /api/v1/health` retorna HTTP 200 com `{"status":"ok"}`, sem autenticação ou detalhes internos. Verifica apenas a resposta da API, sem consultar banco ou integrações. Os contratos de negócio abaixo permanecem preliminares.
 
 Base: `/api/v1`. JSON UTF-8. Autenticação de sessão da Cherry; autorização Calendar não substitui identidade. Identificadores UUID. Datas RFC 3339 com offset quando instante; `YYYY-MM-DD` para datas civis. Listas paginadas por cursor estável (`limit` padrão 25, máximo 100, propostos).
 
 ## Endpoints
+
+### Contratos implementados — FND-05
+
+Rotas protegidas por padrão. Exceções públicas explícitas: health, capacidades, início Google, callback Google, solicitação/confirmação de e-mail. Mutações exigem Origin exata de `AUTH_ORIGIN` e rejeitam Fetch Metadata cross-site. Sessão via cookie; retornos privados têm `Cache-Control: no-store`. Ausência/sessão inválida retorna 401; reautenticação necessária retorna 403. Erros seguem o formato nativo NestJS nesta etapa; a padronização de todos os contratos preliminares abaixo não foi antecipada.
+
+| Método | Rota relativa a /api/v1 | Contrato |
+| --- | --- | --- |
+| GET | /auth/capabilities | Público: `{google:boolean,magicLink:true}` |
+| POST | /auth/email/request | Público: `{email}`; 202 com mensagem genérica, inclusive quando limitado ou SMTP falha |
+| POST | /auth/email/confirm | Público: `{token,link?:boolean}`; 200 `{authenticated:true}` e cookie; link exige sessão recente e proprietário correspondente |
+| POST | /auth/google | Público: 200 `{url}` e cookie de state; destinos fixados no servidor |
+| GET | /auth/engine/callback/google | Público: verifica state/PKCE/ID token, cria sessão e redireciona à origem fixa; falha retorna `/?authError=failed` |
+| GET | /me | `{id,email,timezone,locale}` do User autenticado |
+| GET | /projects/:id | Leitura mínima `{id,title,status}`; WHERE id + ownerId autenticado; 404 para inexistente ou outro proprietário |
+| GET | /auth/methods | Métodos próprios: `{id,provider,verifiedEmail}[]` |
+| POST | /auth/link/google | Sessão recente: `{url}` para provar Google; callback preso à mesma sessão |
+| POST | /auth/link/email | Sessão recente: 202; prova enviada ao e-mail de login da própria conta |
+| DELETE | /auth/methods/:id | Sessão recente: `{removed:true}`; 403 para último método ou método alheio |
+| GET | /auth/sessions | Sessões próprias: `{id,createdAt,expiresAt,isCurrent}[]`; sem bearer token |
+| DELETE | /auth/sessions/:id | Sessão recente: `{revoked:true}`; filtro por proprietário, resposta idempotente também para sessão alheia |
+| POST | /auth/logout | Revoga a sessão atual, expira cookie; `{authenticated:false}` |
+
+E-mail sintaticamente inválido/token malformado/UUID inválido retorna 400 (projeto inválido: 404). Token expirado/consumido retorna 401. `/auth/engine` não é um proxy público genérico: somente o callback Google está montado. GET de verificação de magic link não existe e não consome prova. Campos de redirecionamento e ownerId fornecidos pelo cliente não são usados como autoridade. Endpoints de planejamento restantes na tabela abaixo continuam preliminares.
 
 | Método | Rota | Resultado |
 |---|---|---|
