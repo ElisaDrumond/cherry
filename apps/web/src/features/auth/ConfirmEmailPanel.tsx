@@ -20,13 +20,12 @@ export function ConfirmEmailPanel({
   return (
     <div className="cherry-panel">
       <p>
-        Confirme para utilizar o link recebido por e-mail. Ele expira em
-        15 minutos e pode ser usado uma vez.
+        Confirme para utilizar o link recebido por e-mail. Ele expira em 15
+        minutos e pode ser usado uma vez.
       </p>
       {linkIntent && !hasUser && (
         <p className="cherry-muted">
-          Entre com um método já vinculado e solicite novamente o link de
-          vinculação.
+          Entre com um método já vinculado e solicite novamente o link de vinculação.
         </p>
       )}
       <Button

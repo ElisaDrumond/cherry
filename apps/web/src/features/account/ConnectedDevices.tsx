@@ -26,13 +26,12 @@ export function ConnectedDevices({
         Dispositivos conectados
       </h2>
       <p className="cherry-muted">
-        Revise onde sua conta está conectada. Revogar uma sessão exige
-        uma nova entrada naquele acesso.
+        Revise onde sua conta está conectada. Revogar uma sessão exige uma
+        nova entrada naquele acesso.
       </p>
       {sessions.length === 0 && (
         <p className="cherry-feedback">
-          Nenhuma sessão retornada. Atualize o estado para consultar
-          novamente.
+          Nenhuma sessão retornada. Atualize o estado para consultar novamente.
         </p>
       )}
       <ul className="cherry-record-list">
@@ -83,8 +82,7 @@ export function ConnectedDevices({
               busy={pendingAction === `revoke:${session.id}`}
               onClick={() => onRevoke(session.id, session.isCurrent)}
             >
-              Revogar{" "}
-              {session.isCurrent ? "esta sessão" : "outra sessão"}
+              Revogar {session.isCurrent ? "esta sessão" : "outra sessão"}
             </Button>
           </li>
         ))}

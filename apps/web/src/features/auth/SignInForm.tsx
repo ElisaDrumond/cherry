@@ -76,8 +76,8 @@ export function SignInForm({
         </Button>
       </form>
       <p className="cherry-muted">
-        Seus métodos de entrada precisam ser vinculados por você. Entrar
-        com Google não conecta sua agenda.
+        Seus métodos de entrada precisam ser vinculados por você. Entrar com
+        Google não conecta sua agenda.
       </p>
     </>
   );

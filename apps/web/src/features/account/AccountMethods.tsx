@@ -33,16 +33,14 @@ export function AccountMethods({
         Métodos de entrada
       </h2>
       <p className="cherry-muted">
-        Para vincular, remover ou revogar, entre novamente há menos de
-        cinco minutos. Use “Sair” e um método já vinculado.
+        Para vincular, remover ou revogar, entre novamente há menos de cinco
+        minutos. Use “Sair” e um método já vinculado.
       </p>
       <ul className="cherry-record-list">
         {methods.map((method) => (
           <li key={method.id} className="cherry-record">
             <span>
-              {method.provider === "email"
-                ? "Link por e-mail"
-                : "Google"}
+              {method.provider === "email" ? "Link por e-mail" : "Google"}
             </span>
             <Button
               variant="secondary"
@@ -51,8 +49,7 @@ export function AccountMethods({
               busy={pendingAction === `remove:${method.id}`}
               onClick={() => onRemove(method.id)}
             >
-              Remover{" "}
-              {method.provider === "email" ? "e-mail" : "Google"}
+              Remover {method.provider === "email" ? "e-mail" : "Google"}
             </Button>
           </li>
         ))}
