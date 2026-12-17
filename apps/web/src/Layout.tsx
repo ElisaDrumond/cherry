@@ -3,6 +3,7 @@ import logoInverse from "../../../docs/brand/logo-inverse.svg";
 
 type LayoutProps = {
   isAuthenticated: boolean;
+  isChecking?: boolean;
   connection: "loading" | "connected" | "unavailable";
   connectionMessage: string;
   children: ReactNode;
@@ -10,10 +11,20 @@ type LayoutProps = {
 
 export function Layout({
   isAuthenticated,
+  isChecking = false,
   connection,
   connectionMessage,
   children,
 }: LayoutProps) {
+  if (isChecking) {
+    return (
+      <main className="cherry-gate" aria-busy="true">
+        <img className="cherry-wordmark" src={logoInverse} alt="Cherry" />
+        <div className="cherry-gate-status">{children}</div>
+      </main>
+    );
+  }
+
   return (
     <div
       className={`cherry-layout${isAuthenticated ? " cherry-layout--account" : ""}`}
