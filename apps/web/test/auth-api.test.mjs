@@ -17,11 +17,19 @@ test("authentication client keeps credentials same-origin and validates private 
     return Response.json({
       id: "canonical-user",
       email: "fixture@example.invalid",
+      createdAt: "2026-12-17T10:00:00.000Z",
+      firstLoginAt: "2026-12-17T10:00:01.000Z",
+      lastLoginAt: "2026-12-17T11:00:00.000Z",
+      onboardingCompletedAt: null,
     });
   });
   assert.deepEqual(await profile(), {
     id: "canonical-user",
     email: "fixture@example.invalid",
+    createdAt: "2026-12-17T10:00:00.000Z",
+    firstLoginAt: "2026-12-17T10:00:01.000Z",
+    lastLoginAt: "2026-12-17T11:00:00.000Z",
+    onboardingCompletedAt: null,
   });
   fetch.mock.mockImplementation(
     async () => new Response(null, { status: 401 }),

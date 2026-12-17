@@ -41,7 +41,19 @@ export async function profile() {
     typeof value.email !== "string"
   )
     throw new Error("Resposta de sessão inválida.");
-  return { id: value.id, email: value.email };
+  return {
+    id: value.id,
+    email: value.email,
+    createdAt: typeof value.createdAt === "string" ? value.createdAt : null,
+    firstLoginAt:
+      typeof value.firstLoginAt === "string" ? value.firstLoginAt : null,
+    lastLoginAt:
+      typeof value.lastLoginAt === "string" ? value.lastLoginAt : null,
+    onboardingCompletedAt:
+      typeof value.onboardingCompletedAt === "string"
+        ? value.onboardingCompletedAt
+        : null,
+  };
 }
 
 export async function capabilities() {

@@ -140,3 +140,7 @@ Cada sessão do proprietário autenticado inclui `createdAt`, `expiresAt`, `isCu
 ### Magic link — substituição e consumo
 
 POST /api/v1/auth/email/request e POST /api/v1/auth/link/email preservam as respostas genéricas e limites. A emissão autorizada substitui atomicamente a autorização anterior do mesmo e-mail e finalidade. POST /api/v1/auth/email/confirm consome a autorização correspondente ao token e finalidade antes da verificação Better Auth; token substituído, expirado, reutilizado ou incompatível retorna 401 genérico. Vinculação exige sessão recente do proprietário. O link de vinculação inclui purpose=link no fragmento para orientar a interface, não como prova de autorização. Links anteriores à migração não são aceitos. Nenhum contrato de sessão foi alterado.
+
+### Ciclo de vida da conta — GET /api/v1/me
+
+O perfil autenticado inclui createdAt e os campos nullable firstLoginAt, lastLoginAt e onboardingCompletedAt. As datas são serializadas em ISO 8601. Os campos de login representam a criação de sessões de entrada, não atividade de navegação. Não há endpoint de conclusão de onboarding até que sua jornada seja implementada. Não são expostos dados de outros usuários. O sucesso de POST /api/v1/auth/email/confirm para login libera apenas o limite do endereço confirmado; o limite por origem permanece.
