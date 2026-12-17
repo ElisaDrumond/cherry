@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { CalendarApiError, object, requiredString } from "./calendar-sync";
 
 export const calendarScopes = [
   "https://www.googleapis.com/auth/calendar.app.created",
@@ -15,18 +16,6 @@ export type CalendarPocResult = "passed" | "failed" | "cleanup-required";
 
 const tokenEndpoint = "https://oauth2.googleapis.com/token";
 const calendarEndpoint = "https://www.googleapis.com/calendar/v3";
-
-function object(value: unknown): Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value))
-    throw new Error("INVALID_GOOGLE_RESPONSE");
-  return value as Record<string, unknown>;
-}
-
-function requiredString(value: unknown): string {
-  if (typeof value !== "string" || !value)
-    throw new Error("INVALID_GOOGLE_RESPONSE");
-  return value;
-}
 
 function validateScopes(value: unknown): void {
   const granted = requiredString(value).split(/\s+/);
@@ -86,18 +75,24 @@ export async function runCalendarPoc(
   let accessToken: string | undefined;
   let stage = "authorization-code";
 
-  async function request(path: string, method = "GET", body?: unknown) {
+  async function request(
+    path: string,
+    method = "GET",
+    body?: unknown,
+    headers?: Record<string, string>,
+  ) {
     const response = await fetcher(calendarEndpoint + path, {
       method,
       headers: {
         authorization: `Bearer ${accessToken}`,
         "content-type": "application/json",
+        ...headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
       redirect: "error",
       signal: AbortSignal.timeout(15_000),
     });
-    if (!response.ok) throw new Error("CALENDAR_API_FAILED");
+    if (!response.ok) throw new CalendarApiError(response.status);
     return response.status === 204 ? null : response.json();
   }
 
