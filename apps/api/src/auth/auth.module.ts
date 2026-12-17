@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
-import { APP_GUARD } from "@nestjs/core";
+import { APP_FILTER, APP_GUARD } from "@nestjs/core";
+import { AuthExceptionFilter } from "./auth.filter";
 import { DatabaseModule } from "../database/database.module";
 import { readAuthConfig } from "./auth.config";
 import { AuthController, IdentityController } from "./auth.controller";
@@ -24,6 +25,7 @@ import type { AuthConfig } from "./auth.config";
     },
     AuthService,
     { provide: APP_GUARD, useClass: AuthGuard },
+    { provide: APP_FILTER, useClass: AuthExceptionFilter },
   ],
   exports: [AuthService],
 })

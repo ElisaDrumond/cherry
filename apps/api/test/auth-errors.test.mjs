@@ -1,7 +1,12 @@
 import "reflect-metadata";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Logger, UnauthorizedException } from "@nestjs/common";
+import {
+  BadRequestException,
+  Logger,
+  NotFoundException,
+  UnauthorizedException,
+} from "@nestjs/common";
 import { AuthExceptionFilter } from "../dist/auth/auth.filter.js";
 
 test("authentication errors never log raw provider or database exceptions", (t) => {
@@ -28,10 +33,15 @@ test("authentication errors never log raw provider or database exceptions", (t) 
   );
   assert.equal(status, 500);
   assert.deepEqual(body, { statusCode: 500, message: "Internal server error" });
-  assert.deepEqual(logs, [
-    ["Authentication request failed.", "Authentication"],
-  ]);
+  assert.deepEqual(logs, [["API request failed.", "API"]]);
   filter.catch(new UnauthorizedException(), host);
   assert.equal(status, 401);
+  assert.equal(logs.length, 1);
+  filter.catch(new BadRequestException("private-token"), host);
+  assert.deepEqual(body, { statusCode: 400, message: "Bad Request" });
+  filter.catch(new NotFoundException("GET /private-path?code=secret"), host);
+  assert.deepEqual(body, { statusCode: 404, message: "Not Found" });
+  filter.catch(new BadRequestException("INVALID_EMAIL"), host);
+  assert.deepEqual(body, { statusCode: 400, message: "INVALID_EMAIL" });
   assert.equal(logs.length, 1);
 });
