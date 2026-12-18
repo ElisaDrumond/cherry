@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { fetchHealth } from "./health";
-import { Authentication } from "./Authentication";
+import { fetchHealth } from "../shared/api/health";
+import { Authentication } from "../features/auth/Authentication";
 
 type ConnectionStatus = "loading" | "connected" | "unavailable";
 

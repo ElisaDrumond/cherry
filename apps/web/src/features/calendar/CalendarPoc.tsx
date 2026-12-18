@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button } from "./Button";
+import { Button } from "../../shared/ui/Button";
 import { calendarPocStatus, startCalendarPoc } from "./calendar-poc-api";
 import type { CalendarPocResult } from "./calendar-poc-api";
 

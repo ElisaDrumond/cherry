@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fetchHealth } from "../src/health.ts";
+import { fetchHealth } from "../src/shared/api/health.ts";
 
 test("health client accepts only successful, valid API responses", async (t) => {
   const signal = new AbortController().signal;

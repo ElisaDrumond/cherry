@@ -12,6 +12,7 @@
     "format:check": "prettier . --check",
     "typecheck": "tsc --project tsconfig.json && pnpm -r typecheck",
     "build": "pnpm -r build",
+    "dev": "pnpm db:up && pnpm -r --parallel --filter @cherry/api --filter @cherry/web run dev",
     "dev:api": "pnpm --filter @cherry/api dev",
     "dev:web": "pnpm --filter @cherry/web dev",
     "db:up": "docker compose up -d --wait postgres",
