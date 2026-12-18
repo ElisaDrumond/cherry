@@ -532,9 +532,7 @@ try {
     await evaluate("document.querySelectorAll('[role=menuitem]').length"),
     0,
   );
-  await evaluate(
-    "document.querySelector('.cherry-area-menu-trigger').focus()",
-  );
+  await evaluate("document.querySelector('.cherry-area-menu-trigger').focus()");
   await evaluate(
     "document.querySelector('.cherry-area-menu-trigger').dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true}))",
   );
