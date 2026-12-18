@@ -29,12 +29,12 @@ export function AccountMethods({
       className="cherry-panel"
       aria-labelledby="methods-title"
     >
-      <h2 id="methods-title" className="cherry-subheading">
+      <h1 id="methods-title" className="cherry-heading">
         Métodos de entrada
-      </h2>
+      </h1>
       <p className="cherry-muted">
         Para vincular, remover ou revogar, entre novamente há menos de cinco
-        minutos. Use “Sair” e um método já vinculado.
+        minutos. Em Visão geral, use “Sair” e entre com um método já vinculado.
       </p>
       <ul className="cherry-record-list">
         {methods.map((method) => (

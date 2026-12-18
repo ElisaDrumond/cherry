@@ -4,8 +4,14 @@ import { AreaForm } from "./AreaForm";
 import type { Area, AreaFields, AreaState } from "./areas-api";
 import { useAreas } from "./useAreas";
 
-export function AreasPanel({ onSessionEnded }: { onSessionEnded: () => void }) {
-  const state = useAreas(onSessionEnded);
+export function AreasPanel({
+  onSessionEnded,
+  onNotice,
+}: {
+  onSessionEnded: () => void;
+  onNotice: (message: string) => void;
+}) {
+  const state = useAreas(onSessionEnded, onNotice);
   const [editing, setEditing] = useState<Area | "new" | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const disabled = state.pending || state.loading;
@@ -24,19 +30,19 @@ export function AreasPanel({ onSessionEnded }: { onSessionEnded: () => void }) {
     <section
       id="planning-areas"
       aria-labelledby="planning-areas-title"
-      className="cherry-panel cherry-areas"
+      className="cherry-stack cherry-areas"
     >
       <div className="cherry-account-header">
         <div>
           <p className="cherry-eyebrow cherry-muted">Planejamento</p>
-          <h2
+          <h1
             ref={title}
             tabIndex={-1}
-            className="cherry-subheading"
+            className="cherry-heading"
             id="planning-areas-title"
           >
             Áreas
-          </h2>
+          </h1>
           <p className="cherry-muted">
             Organize seus projetos nas áreas da sua vida.
           </p>
@@ -59,9 +65,6 @@ export function AreasPanel({ onSessionEnded }: { onSessionEnded: () => void }) {
         />
       )}
 
-      <p role="status" className="cherry-feedback">
-        {state.notice}
-      </p>
       {state.mutationError && (
         <p role="alert" className="cherry-feedback cherry-feedback--error">
           {state.mutationError}

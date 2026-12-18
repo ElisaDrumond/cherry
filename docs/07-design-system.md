@@ -47,6 +47,8 @@ Grid de 4px; espaçamentos 4, 8, 12, 16, 24, 32, 48, 64. Radius 4–8px; bordas 
 
 Catálogo inicial: Button, IconButton, Input, Select, DatePicker, TimePicker, Dialog, Drawer, Tabs, StatusLabel, ProjectCard, ProgressBar, TaskRow, CalendarEvent, EmptyState, Toast, Skeleton, SyncIndicator. Todos devem prever estados default, hover, focus, disabled, loading e erro quando aplicáveis.
 
+Navegação autenticada: Planejamento é a entrada inicial (Áreas enquanto PLN-01 é a tela disponível); Minha conta fica em grupo separado. Sidebar permanece visível no desktop, menu compacto no mobile; a navegação troca a tela no cliente sem recarregar o documento. Indicar o item atual. Feedback de sucesso usa o Snackbar existente, com fechamento manual e automático em 6 segundos (pausa em foco/hover). Erros que exigem correção permanecem junto ao conteúdo.
+
 ## Telas prioritárias
 
 1. Visão geral: saudação, próximas ações, projetos ativos, progresso contextual.

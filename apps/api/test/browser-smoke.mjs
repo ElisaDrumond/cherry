@@ -405,7 +405,32 @@ try {
   await evaluate(
     "window.releaseCherryProfile(); window.fetch = window.originalCherryFetch",
   );
+  await waitFor("Boolean(document.querySelector('#planning-areas'))");
+  assert.equal(
+    await evaluate(
+      "document.querySelector('nav [aria-current=page]').textContent",
+    ),
+    "Áreas",
+  );
+  await evaluate(
+    "window.cherryNavigationMarker = document.querySelector('.cherry-sidebar')",
+  );
+  await click("Visão geral");
   await waitFor("document.body.textContent.includes('Sessão ativa:')");
+  assert.equal(
+    await evaluate(
+      "Boolean(document.querySelector('#planning-areas').closest('[hidden]'))",
+    ),
+    true,
+  );
+  await click("Métodos de entrada");
+  await waitFor("Boolean(document.querySelector('#auth-methods'))");
+  assert.equal(
+    await evaluate(
+      "window.cherryNavigationMarker === document.querySelector('.cherry-sidebar')",
+    ),
+    true,
+  );
   assert.equal(
     await evaluate("sessionStorage.getItem('cherry:email-cooldown')"),
     null,
@@ -419,6 +444,14 @@ try {
       "Array.from(document.querySelectorAll('button')).find(button => button.textContent === 'Remover e-mail').disabled",
     ),
     true,
+  );
+  await click("Áreas");
+  await waitFor(
+    "!document.querySelector('#planning-areas').closest('[hidden]')",
+  );
+  assert.equal(
+    await evaluate("Boolean(document.querySelector('#auth-methods'))"),
+    false,
   );
   for (const width of [320, 390]) {
     await command("Emulation.setDeviceMetricsOverride", {
@@ -439,11 +472,23 @@ try {
       `Wordmark below minimum at ${width}px viewport`,
     );
   }
-  assert.equal(
-    await evaluate(
-      "Boolean(document.querySelector('nav a[href=\\\"#auth-sessions\\\"]'))",
-    ),
-    true,
+  await evaluate(`
+    (() => {
+      const nav = document.querySelector(".cherry-mobile-nav");
+      nav.value = "devices";
+      nav.dispatchEvent(new Event("change", { bubbles: true }));
+    })()
+  `);
+  await waitFor("Boolean(document.querySelector('#auth-sessions'))");
+  await evaluate(`
+    (() => {
+      const nav = document.querySelector(".cherry-mobile-nav");
+      nav.value = "areas";
+      nav.dispatchEvent(new Event("change", { bubbles: true }));
+    })()
+  `);
+  await waitFor(
+    "!document.querySelector('#planning-areas').closest('[hidden]')",
   );
   await waitFor(
     "document.querySelector('#planning-areas')?.textContent.includes('Nenhuma área')",
@@ -456,6 +501,10 @@ try {
   await waitFor(
     "document.querySelector('.cherry-areas-list')?.textContent.includes('Área de teste')",
   );
+  await waitFor(
+    "document.querySelector('.cherry-snackbar[data-visible]')?.textContent.includes('Área criada.')",
+  );
+  await waitFor("!document.querySelector('.cherry-snackbar[data-visible]')");
   await evaluate(
     "document.querySelector('[aria-label=\"Editar Área de teste\"]').click()",
   );
@@ -513,6 +562,8 @@ try {
       return window.originalCherryFetch(...args);
     };
   `);
+  await click("Dispositivos conectados");
+  await waitFor("Boolean(document.querySelector('#auth-sessions'))");
   await click("Revogar esta sessão");
   await waitFor("Boolean(document.querySelector('button[data-busy]'))");
   assert.equal(
@@ -546,7 +597,7 @@ try {
     "Array.from(document.querySelectorAll('button')).some(button => button.textContent === 'Confirmar entrada' && !button.disabled)",
   );
   await click("Confirmar entrada");
-  await waitFor("document.body.textContent.includes('Sessão ativa:')");
+  await waitFor("Boolean(document.querySelector('#planning-areas'))");
   const prisma = app.get(AuthService).prisma;
   const principal = await prisma.authPrincipal.findUniqueOrThrow({
     where: { email: "browser-smoke@example.invalid" },
@@ -570,6 +621,8 @@ try {
     "Array.from(document.querySelectorAll('button')).some(button => button.textContent === 'Confirmar entrada' && !button.disabled)",
   );
   await click("Confirmar entrada");
+  await waitFor("Boolean(document.querySelector('#planning-areas'))");
+  await click("Visão geral");
   await waitFor("document.body.textContent.includes('Sessão ativa:')");
   await click("Sair");
   await waitFor("document.body.textContent.includes('Você saiu da Cherry.')");

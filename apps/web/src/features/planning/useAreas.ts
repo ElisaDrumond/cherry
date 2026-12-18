@@ -9,13 +9,15 @@ type LoadResult = {
   error: string;
 };
 
-export function useAreas(onSessionEnded: () => void) {
+export function useAreas(
+  onSessionEnded: () => void,
+  onNotice: (message: string) => void,
+) {
   const [filter, setFilter] = useState<AreaState>("active");
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<LoadResult | null>(null);
   const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState("");
   const [mutationError, setMutationError] = useState("");
   const actionLock = useRef(false);
   const mounted = useRef(false);
@@ -62,12 +64,12 @@ export function useAreas(onSessionEnded: () => void) {
     if (actionLock.current) return false;
     actionLock.current = true;
     setPending(true);
-    setNotice("");
+    onNotice("");
     setMutationError("");
     try {
       await action();
       if (!mounted.current) return false;
-      setNotice(success);
+      onNotice(success);
       reload();
       return true;
     } catch (error) {
@@ -101,7 +103,6 @@ export function useAreas(onSessionEnded: () => void) {
     loadError: current?.error ?? "",
     loading: current === null,
     pending,
-    notice,
     mutationError,
     hasPrevious: cursors.length > 1,
     changeFilter: (state: AreaState) => {

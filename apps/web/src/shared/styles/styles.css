@@ -436,6 +436,11 @@ body {
 }
 
 .cherry-layout--account .cherry-sidebar {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100dvh;
+  overflow-y: auto;
   padding: var(--space-8) var(--space-6);
 }
 
@@ -450,13 +455,29 @@ body {
   margin-inline: auto;
 }
 
-.cherry-nav {
-  display: grid;
-  gap: var(--space-2);
-  margin-block: var(--space-12);
+.cherry-mobile-nav {
+  display: none;
 }
 
-.cherry-nav a {
+.cherry-nav {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-block: var(--space-12) 0;
+}
+
+.cherry-nav-group {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.cherry-nav-group + .cherry-nav-group {
+  margin-top: auto;
+  padding-top: var(--space-6);
+}
+
+.cherry-nav button {
   display: flex;
   min-height: 44px;
   align-items: center;
@@ -464,11 +485,19 @@ body {
   border-radius: var(--radius-control);
   color: var(--surface-100);
   font-size: 14px;
-  text-decoration: none;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
 }
 
-.cherry-nav a:hover {
+.cherry-nav button:hover,
+.cherry-nav button[aria-current="page"] {
   background: var(--brand-700);
+}
+
+.cherry-nav button[aria-current="page"] {
+  font-weight: 700;
 }
 
 .cherry-nav .cherry-eyebrow {
@@ -579,15 +608,35 @@ body {
     padding: var(--space-8) var(--space-6);
   }
 
-  .cherry-nav {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1);
-    margin-block: var(--space-4) 0;
+  .cherry-layout--account {
+    grid-template-rows: auto 1fr;
   }
 
-  .cherry-nav .cherry-eyebrow {
-    width: 100%;
+  .cherry-layout--account .cherry-sidebar {
+    z-index: 2;
+    height: auto;
+    max-height: 45dvh;
+    padding: var(--space-3) var(--space-4);
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .cherry-nav {
+    display: none;
+  }
+
+  .cherry-mobile-nav {
+    display: block;
+    min-width: 0;
+    min-height: 44px;
+    flex: 1;
+    padding: var(--space-2);
+    border: 1px solid var(--brand-200);
+    border-radius: var(--radius-control);
+    background: var(--brand-900);
+    color: var(--surface-100);
+    font-size: 14px;
   }
 
   .cherry-panel {

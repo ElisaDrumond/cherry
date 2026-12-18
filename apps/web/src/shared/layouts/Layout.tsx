@@ -1,9 +1,25 @@
 import type { ReactNode } from "react";
 import logoInverse from "../../../../../docs/brand/logo-inverse.svg";
 
+export type WorkspaceView = "areas" | "overview" | "methods" | "devices";
+
+const navigation = [
+  { label: "Planejamento", items: [{ id: "areas", label: "Áreas" }] },
+  {
+    label: "Minha conta",
+    items: [
+      { id: "overview", label: "Visão geral" },
+      { id: "methods", label: "Métodos de entrada" },
+      { id: "devices", label: "Dispositivos conectados" },
+    ],
+  },
+] as const;
+
 type LayoutProps = {
   isAuthenticated: boolean;
   isChecking?: boolean;
+  view?: WorkspaceView;
+  onNavigate?: (view: WorkspaceView) => void;
   connection: "loading" | "connected" | "unavailable";
   connectionMessage: string;
   children: ReactNode;
@@ -12,6 +28,8 @@ type LayoutProps = {
 export function Layout({
   isAuthenticated,
   isChecking = false,
+  view,
+  onNavigate,
   connection,
   connectionMessage,
   children,
@@ -35,14 +53,48 @@ export function Layout({
       <aside className="cherry-sidebar">
         <img className="cherry-wordmark" src={logoInverse} alt="Cherry" />
         {isAuthenticated ? (
-          <nav className="cherry-nav" aria-label="Navegação principal">
-            <p className="cherry-eyebrow">Planejamento</p>
-            <a href="#planning-areas">Áreas</a>
-            <p className="cherry-eyebrow">Minha conta</p>
-            <a href="#auth-title">Visão geral</a>
-            <a href="#auth-methods">Métodos de entrada</a>
-            <a href="#auth-sessions">Dispositivos conectados</a>
-          </nav>
+          <>
+            <select
+              className="cherry-mobile-nav"
+              aria-label="Navegação principal"
+              value={view}
+              onChange={(event) => {
+                for (const group of navigation) {
+                  const item = group.items.find(
+                    (item) => item.id === event.target.value,
+                  );
+                  if (item) onNavigate?.(item.id);
+                }
+              }}
+            >
+              {navigation.map((group) => (
+                <optgroup key={group.label} label={group.label}>
+                  {group.items.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.label}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+            <nav className="cherry-nav" aria-label="Navegação principal">
+              {navigation.map((group) => (
+                <div className="cherry-nav-group" key={group.label}>
+                  <p className="cherry-eyebrow">{group.label}</p>
+                  {group.items.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-current={view === item.id ? "page" : undefined}
+                      onClick={() => onNavigate?.(item.id)}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </nav>
+          </>
         ) : (
           <div className="cherry-story">
             <p className="cherry-eyebrow">The Art of Planning</p>
@@ -56,9 +108,11 @@ export function Layout({
         {!isAuthenticated && (
           <div className="cherry-orbit" aria-hidden="true" />
         )}
-        <p className="cherry-sidebar-footer cherry-eyebrow">
-          Cherry · Foundation
-        </p>
+        {!isAuthenticated && (
+          <p className="cherry-sidebar-footer cherry-eyebrow">
+            Cherry · Foundation
+          </p>
+        )}
       </aside>
       <main id="main-content" tabIndex={-1} className="cherry-main">
         <div className="cherry-content">{children}</div>

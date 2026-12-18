@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Button } from "../../shared/ui/Button";
 import { AccountMethods } from "../account/AccountMethods";
 import { ConnectedDevices } from "../account/ConnectedDevices";
@@ -6,6 +7,7 @@ import { SignInForm } from "./SignInForm";
 import { CalendarPoc } from "../calendar/CalendarPoc";
 import { AreasPanel } from "../planning/AreasPanel";
 import { Layout } from "../../shared/layouts/Layout";
+import type { WorkspaceView } from "../../shared/layouts/Layout";
 import { Snackbar } from "../../shared/ui/Snackbar";
 import { useAuthentication } from "./useAuthentication";
 
@@ -18,11 +20,9 @@ export function Authentication({
   connection,
   connectionMessage,
 }: AuthenticationProps) {
+  const auth = useAuthentication();
   const {
     user,
-    endSession,
-    methods,
-    sessions,
     isGoogleEnabled,
     isChecking,
     sessionEnded,
@@ -45,14 +45,7 @@ export function Authentication({
     cancelConfirmation,
     requestEmail,
     signInGoogle,
-    logout,
-    removeMethod,
-    linkGoogle,
-    linkEmail,
-    startCalendar,
-    revokeSession,
-    refreshSessions,
-  } = useAuthentication();
+  } = auth;
 
   if (invalidLink) {
     return (
@@ -125,34 +118,35 @@ export function Authentication({
     );
   }
 
+  if (user && !token) {
+    return (
+      <Workspace
+        key={user.id}
+        auth={auth}
+        connection={connection}
+        connectionMessage={connectionMessage}
+      />
+    );
+  }
+
   return (
     <Layout
-      isAuthenticated={user !== null && !token}
+      isAuthenticated={false}
       connection={connection}
       connectionMessage={connectionMessage}
     >
       <section aria-labelledby="auth-title" className="cherry-stack">
         <div>
           <p className="cherry-eyebrow cherry-muted">
-            {token
-              ? "Acesso seguro"
-              : user
-                ? "Identidade e segurança"
-                : "Seu tempo, do seu jeito"}
+            {token ? "Acesso seguro" : "Seu tempo, do seu jeito"}
           </p>
           <h1 id="auth-title" className="cherry-heading">
-            {token
-              ? "Confirme sua entrada"
-              : user
-                ? "Sua conta"
-                : "Entre na Cherry"}
+            {token ? "Confirme sua entrada" : "Entre na Cherry"}
           </h1>
           <p className="cherry-muted">
             {token
               ? "Só mais um passo para continuar com segurança."
-              : user
-                ? "Gerencie seus métodos de entrada e sessões."
-                : "Entre com sua conta Google ou receba um link por e-mail."}
+              : "Entre com sua conta Google ou receba um link por e-mail."}
           </p>
         </div>
         <p
@@ -171,7 +165,7 @@ export function Authentication({
             onConfirm={confirmEmail}
             onCancel={cancelConfirmation}
           />
-        ) : !user ? (
+        ) : (
           <SignInForm
             email={email}
             isGoogleEnabled={isGoogleEnabled}
@@ -183,51 +177,120 @@ export function Authentication({
             onGoogle={signInGoogle}
             onRequestEmail={requestEmail}
           />
-        ) : (
-          <>
-            <div className="cherry-panel cherry-account-header">
-              <div>
-                <span className="cherry-status-label">Conta autenticada</span>
-                <p className="mt-3">
-                  Sessão ativa: <strong>{user.email}</strong>
-                </p>
-              </div>
-              <Button
-                variant="secondary"
-                blocked={isBusy}
-                busy={pendingAction === "logout"}
-                onClick={logout}
-              >
-                Sair
-              </Button>
-            </div>
-            <AccountMethods
-              methods={methods}
-              isGoogleEnabled={isGoogleEnabled}
-              isBusy={isBusy}
-              pendingAction={pendingAction}
-              secondsUntilResend={secondsUntilResend}
-              onRemove={removeMethod}
-              onLinkGoogle={linkGoogle}
-              onLinkEmail={linkEmail}
-            />
-            <CalendarPoc
-              key={user.id}
-              blocked={isBusy}
-              busy={pendingAction === "calendar-poc"}
-              onStart={startCalendar}
-            />
-            <ConnectedDevices
-              sessions={sessions}
-              isBusy={isBusy}
-              pendingAction={pendingAction}
-              onRevoke={revokeSession}
-              onRefresh={refreshSessions}
-            />
-            <AreasPanel key={user.id} onSessionEnded={endSession} />
-          </>
         )}
       </section>
+      <Snackbar message={notice} onDismiss={dismissNotice} />
+    </Layout>
+  );
+}
+
+function Workspace({
+  auth,
+  connection,
+  connectionMessage,
+}: AuthenticationProps & { auth: ReturnType<typeof useAuthentication> }) {
+  const [view, setView] = useState<WorkspaceView>("areas");
+  const {
+    user,
+    endSession,
+    methods,
+    sessions,
+    isGoogleEnabled,
+    isBusy,
+    pendingAction,
+    secondsUntilResend,
+    notice,
+    dismissNotice,
+    showNotice,
+    message,
+    hasError,
+    logout,
+    removeMethod,
+    linkGoogle,
+    linkEmail,
+    startCalendar,
+    revokeSession,
+    refreshSessions,
+  } = auth;
+
+  if (!user) return null;
+
+  return (
+    <Layout
+      isAuthenticated
+      view={view}
+      onNavigate={(next) => {
+        setView(next);
+        window.scrollTo(0, 0);
+      }}
+      connection={connection}
+      connectionMessage={connectionMessage}
+    >
+      {message && (
+        <p
+          role="status"
+          aria-live="polite"
+          className={`cherry-feedback${hasError ? " cherry-feedback--error" : ""}`}
+        >
+          {message}
+        </p>
+      )}
+      <div hidden={view !== "areas"}>
+        <AreasPanel onSessionEnded={endSession} onNotice={showNotice} />
+      </div>
+      {view === "overview" && (
+        <section className="cherry-stack" aria-labelledby="auth-title">
+          <div>
+            <p className="cherry-eyebrow cherry-muted">Minha conta</p>
+            <h1 id="auth-title" className="cherry-heading">
+              Sua conta
+            </h1>
+          </div>
+          <div className="cherry-panel cherry-account-header">
+            <div>
+              <span className="cherry-status-label">Conta autenticada</span>
+              <p className="mt-3">
+                Sessão ativa: <strong>{user.email}</strong>
+              </p>
+            </div>
+            <Button
+              variant="secondary"
+              blocked={isBusy}
+              busy={pendingAction === "logout"}
+              onClick={logout}
+            >
+              Sair
+            </Button>
+          </div>
+          <CalendarPoc
+            key={user.id}
+            blocked={isBusy}
+            busy={pendingAction === "calendar-poc"}
+            onStart={startCalendar}
+          />
+        </section>
+      )}
+      {view === "methods" && (
+        <AccountMethods
+          methods={methods}
+          isGoogleEnabled={isGoogleEnabled}
+          isBusy={isBusy}
+          pendingAction={pendingAction}
+          secondsUntilResend={secondsUntilResend}
+          onRemove={removeMethod}
+          onLinkGoogle={linkGoogle}
+          onLinkEmail={linkEmail}
+        />
+      )}
+      {view === "devices" && (
+        <ConnectedDevices
+          sessions={sessions}
+          isBusy={isBusy}
+          pendingAction={pendingAction}
+          onRevoke={revokeSession}
+          onRefresh={refreshSessions}
+        />
+      )}
       <Snackbar message={notice} onDismiss={dismissNotice} />
     </Layout>
   );

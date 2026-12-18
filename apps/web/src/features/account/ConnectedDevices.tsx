@@ -22,9 +22,9 @@ export function ConnectedDevices({
       className="cherry-panel"
       aria-labelledby="sessions-title"
     >
-      <h2 id="sessions-title" className="cherry-subheading">
+      <h1 id="sessions-title" className="cherry-heading">
         Dispositivos conectados
-      </h2>
+      </h1>
       <p className="cherry-muted">
         Revise onde sua conta está conectada. Revogar uma sessão exige uma nova
         entrada naquele acesso.

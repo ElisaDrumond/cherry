@@ -280,6 +280,7 @@ export function useAuthentication() {
     isBusy,
     notice,
     dismissNotice,
+    showNotice: setNotice,
     email,
     setEmail,
     hasEmailCooldown,
