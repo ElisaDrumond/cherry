@@ -413,7 +413,7 @@ try {
     "Áreas",
   );
   await evaluate(
-    "window.cherryNavigationMarker = document.querySelector('.cherry-sidebar')",
+    "void (window.cherryNavigationMarker = document.querySelector('.cherry-sidebar'))",
   );
   await click("Visão geral");
   await waitFor("document.body.textContent.includes('Sessão ativa:')");
