@@ -11,7 +11,7 @@ PLN-00 (#37): a mantenedora aprovou hierarquia e Inbox, período previsto aproxi
 
 1. Representar fronteiras civis de planejamento por dia/mês e precisão explícita, usando DATE existente como âncora canônica no mês e preservando precisão na resposta e na interface. Datas legadas não nulas são DAY. Null significa ausência, jamais data presumida. API e regras detalhadas nas seções PLN-00 de Domínio e API; não converter dia civil em instante nem armazenar string de apresentação como fonte temporal.
 2. Concorrência otimista nos recursos Planning: versão esperada em payload, comparação e incremento em uma escrita atômica filtrada pelo proprietário; 409 no conflito próprio. Session/guard e Origin existentes continuam autoritativos; não expor dados ORM nem aceitar ownerId do cliente. Paginação keyset (position,id) de áreas, limit 25/100, sem antecipar bibliotecas.
-3. Arquivamento reversível sem exclusão física de área; status explícitos de projeto/plano, incluindo PLANNED e PAUSED; não duplicar estado anterior, restaurar com escolha explícita do estado. Estado não muda por tempo/progresso. Cor de projeto derivada quando não definida. Prioridades opcionais validadas, sem herança. Estimado/restante derivados por ocorrência e intervalo, separados de agendado e realizado.
+3. Arquivamento reversível sem exclusão física de área (regra de exclusão revisada no aditivo PLN-01 abaixo); status explícitos de projeto/plano, incluindo PLANNED e PAUSED; não duplicar estado anterior, restaurar com escolha explícita do estado. Estado não muda por tempo/progresso. Cor de projeto derivada quando não definida. Prioridades opcionais validadas, sem herança. Estimado/restante derivados por ocorrência e intervalo, separados de agendado e realizado.
 4. Entregar evolução de schema nas issues reais: PLN-01 somente archivedAt de Area e índices justificados; PLN-02 cor, precisão e status de Project; PLN-03 precisão e campos de ActionPlan (reutilizar enum compartilhado já migrado); tarefas/recorrência e métricas nas respectivas issues. Preservar dados e migrations antigas, testar upgrade, banco vazio e drift. Não inserir microserviços, pacotes, abstrações ou mudanças de auth especulativas. Validar enum lógico de prioridade antes de conversão física e preservar dados legados.
 5. Blocos de foco multi-tarefa e suas relações com Session/EventMapping serão decididos em Execution; nenhum ajuste nessa relação agora. Atualizar decisões futuras de recorrência quando PLN-06/07 forem refinadas.
 
@@ -21,9 +21,13 @@ PLN-00 (#37): a mantenedora aprovou hierarquia e Inbox, período previsto aproxi
 - Armazenar apenas texto de apresentação: difícil validar/ordenar/filtrar e manter consistência.
 - Guardar limites livres sem precisão: flexível, mas perde intenção de mês versus dia; usar âncora + precisão evita cópias e mantém intervalo derivado.
 - If-Match/ETag em paralelo a version já existente: redundante; escolher um mecanismo nos endpoints de Planning.
-- Excluir área em cascata ou desassociar silenciosamente: perde contexto/histórico. Usar archive explícito.
+- Excluir área em cascata ou desassociar silenciosamente: perde contexto/histórico. Usar archive explícito para áreas vinculadas.
 - Reestruturar tudo antes da primeira feature: alto risco e complexidade desnecessária; migrações incrementais por consumidor.
 
 ## Consequências e evidência
 
 O modelo lógico/contratos estão documentados; sem alteração executável na PLN-00. Implementar cada migração com testes de versões/isolamento, preservar leitura mínima anterior e provar round-trip dia/mês sem dia fictício. Atualizar este ADR ou registrar decisão substituta se a implementação mostrar necessidade. Ver [Domínio](../04-domain-model.md), [API](../05-api-specification.md) e [PRD](../02-product-requirements.md). Aprovação explícita da mantenedora em 17/12/2026; merge condicionado aos checks. Decisão não comprova implementação.
+
+## Aditivo — revisão PLN-01 (18/12/2026)
+
+Na revisão manual, a mantenedora solicitou a opção de excluir áreas, mantendo a edição de nome e cor, arquivamento e restauração. A decisão 3 passa a permitir exclusão física explícita de áreas sem projetos vinculados, ativas ou arquivadas, com confirmação na UI e verificação de versão/proprietário no servidor. Uma área vinculada a qualquer projeto continua protegida pela FK restritiva, sem exclusão em cascata e sem desassociação silenciosa. Arquivamento continua sendo o caminho reversível. Nenhuma migration nova é necessária.

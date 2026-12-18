@@ -269,6 +269,7 @@ export function useAuthentication() {
 
   return {
     user,
+    endSession,
     methods,
     sessions,
     isGoogleEnabled,
@@ -279,6 +280,7 @@ export function useAuthentication() {
     isBusy,
     notice,
     dismissNotice,
+    showNotice: setNotice,
     email,
     setEmail,
     hasEmailCooldown,

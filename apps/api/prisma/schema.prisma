@@ -125,16 +125,17 @@ model MagicLinkIntent {
 }
 
 model Area {
-  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  ownerId   String    @db.Uuid
-  name      String
-  color     String?
-  position  Int       @default(0)
-  createdAt DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
-  version   Int       @default(1)
-  owner     User      @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  projects  Project[]
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId    String    @db.Uuid
+  name       String
+  color      String?
+  position   Int       @default(0)
+  archivedAt DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  version    Int       @default(1)
+  owner      User      @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  projects   Project[]
 
   @@unique([ownerId, id])
 }

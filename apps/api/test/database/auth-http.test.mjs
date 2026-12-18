@@ -98,6 +98,248 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
   const bob = await login("http-bob@example.invalid");
 
   await t.test(
+    "areas are private, versioned, paginated and reversible",
+    async () => {
+      const aliceOptions = { cookie: alice.cookie };
+      const bobOptions = { cookie: bob.cookie };
+      assert.equal((await call("/areas")).status, 401);
+      assert.deepEqual(await (await call("/areas", aliceOptions)).json(), {
+        items: [],
+        nextCursor: null,
+      });
+
+      async function create(name) {
+        const response = await call("/areas", {
+          ...aliceOptions,
+          method: "POST",
+          body: { name, color: "#a88daf" },
+        });
+        assert.equal(response.status, 201);
+        assert.equal(response.headers.get("cache-control"), "no-store");
+        const result = await response.json();
+        assert.equal(result.color, "#A88DAF");
+        assert.equal(result.version, 1);
+        assert.equal(result.archivedAt, null);
+        assert.equal("ownerId" in result, false);
+        return result;
+      }
+
+      const area = await create(" Estudos ");
+      const second = await create("Carreira");
+      assert.equal(area.name, "Estudos");
+      assert.equal(area.position, 0);
+      assert.equal(second.position, 1);
+      const page = await (await call("/areas?limit=1", aliceOptions)).json();
+      assert.deepEqual(
+        page.items.map((item) => item.id),
+        [area.id],
+      );
+      assert.ok(page.nextCursor);
+      const next = await (
+        await call(`/areas?limit=1&cursor=${page.nextCursor}`, aliceOptions)
+      ).json();
+      assert.deepEqual(
+        next.items.map((item) => item.id),
+        [second.id],
+      );
+      assert.equal(next.nextCursor, null);
+      assert.equal(
+        (
+          await call(
+            `/areas?state=archived&cursor=${page.nextCursor}`,
+            aliceOptions,
+          )
+        ).status,
+        400,
+      );
+      assert.deepEqual(await (await call("/areas", bobOptions)).json(), {
+        items: [],
+        nextCursor: null,
+      });
+
+      const move = (body, options = aliceOptions) =>
+        call("/areas/order", { ...options, method: "PATCH", body });
+      const orderInput = {
+        id: area.id,
+        version: 1,
+        targetId: second.id,
+        targetVersion: 1,
+        placement: "before",
+      };
+      assert.equal((await move(orderInput, bobOptions)).status, 404);
+      assert.equal(
+        (await move({ ...orderInput, targetId: area.id })).status,
+        400,
+      );
+      const endpoint = `/areas/${area.id}`;
+      const patch = (body, options = aliceOptions) =>
+        call(endpoint, { ...options, method: "PATCH", body });
+      const remove = (body, options = aliceOptions, id = area.id) =>
+        call(`/areas/${id}`, { ...options, method: "DELETE", body });
+      assert.equal((await call(endpoint, bobOptions)).status, 404);
+      assert.equal(
+        (await patch({ version: 1, name: "Other" }, bobOptions)).status,
+        404,
+      );
+      assert.equal(
+        (
+          await call("/areas", {
+            ...aliceOptions,
+            method: "POST",
+            body: { name: "Forged", ownerId: bob.user.id },
+          })
+        ).status,
+        400,
+      );
+      assert.equal(
+        (
+          await call("/areas", {
+            ...aliceOptions,
+            method: "POST",
+            origin: "https://untrusted.invalid",
+            body: { name: "CSRF" },
+          })
+        ).status,
+        403,
+      );
+      assert.equal((await patch({ version: 1, name: "" })).status, 400);
+      assert.equal((await patch({ version: 1, archivedAt: null })).status, 400);
+      const competing = await Promise.all([
+        patch({ version: 1, name: "Nova área" }),
+        patch({ version: 1, color: null }),
+      ]);
+      assert.deepEqual(
+        competing.map((response) => response.status).sort(),
+        [200, 409],
+      );
+      const current = await (await call(endpoint, aliceOptions)).json();
+      assert.equal(current.version, 2);
+
+      const project = await prisma.project.create({
+        data: {
+          ownerId: alice.user.id,
+          areaId: area.id,
+          title: "Preservar projeto",
+        },
+      });
+      const archivedResponse = await patch({ version: 2, archived: true });
+      assert.equal(archivedResponse.status, 200);
+      const archived = await archivedResponse.json();
+      assert.ok(archived.archivedAt);
+      assert.equal(archived.version, 3);
+      assert.equal((await move({ ...orderInput, version: 3 })).status, 404);
+      assert.equal((await remove({ version: 3 })).status, 409);
+      assert.deepEqual(
+        (await (await call("/areas", aliceOptions)).json()).items.map(
+          (item) => item.id,
+        ),
+        [second.id],
+      );
+      assert.deepEqual(
+        (
+          await (await call("/areas?state=archived", aliceOptions)).json()
+        ).items.map((item) => item.id),
+        [area.id],
+      );
+      assert.equal(
+        (await prisma.project.findUniqueOrThrow({ where: { id: project.id } }))
+          .areaId,
+        area.id,
+      );
+      assert.equal((await patch({ version: 2, archived: false })).status, 409);
+      const restoredResponse = await patch({ version: 3, archived: false });
+      assert.equal(restoredResponse.status, 200);
+      const restored = await restoredResponse.json();
+      assert.equal(restored.id, area.id);
+      assert.equal(restored.archivedAt, null);
+      assert.equal(restored.version, 4);
+      assert.deepEqual(
+        (await (await call("/areas", aliceOptions)).json()).items.map(
+          (item) => item.id,
+        ),
+        [second.id, area.id],
+      );
+      const reorder = { ...orderInput, version: restored.version };
+      assert.equal((await move({ ...reorder, targetVersion: 2 })).status, 409);
+      assert.equal((await move(reorder)).status, 200);
+      const reordered = await (await call("/areas", aliceOptions)).json();
+      assert.deepEqual(
+        reordered.items.map((item) => [item.id, item.position]),
+        [
+          [area.id, 0],
+          [second.id, 1],
+        ],
+      );
+      assert.equal(reordered.items[0].version, 5);
+      assert.equal((await move(reorder)).status, 409);
+      assert.equal((await patch({ version: 5, position: 9 })).status, 400);
+      assert.equal((await remove({ version: 5 }, {})).status, 401);
+      assert.equal((await remove({ version: 5 }, bobOptions)).status, 404);
+      assert.equal((await remove({})).status, 400);
+      assert.equal((await remove({ version: 4 })).status, 409);
+      assert.equal((await remove({ version: 5 })).status, 409);
+      assert.equal(
+        (
+          await remove(
+            { version: reordered.items[1].version },
+            { ...aliceOptions, origin: "https://untrusted.invalid" },
+            second.id,
+          )
+        ).status,
+        403,
+      );
+      assert.equal(
+        (await prisma.project.findUniqueOrThrow({ where: { id: project.id } }))
+          .areaId,
+        area.id,
+      );
+      const deleted = await remove(
+        { version: reordered.items[1].version },
+        aliceOptions,
+        second.id,
+      );
+      assert.equal(deleted.status, 200);
+      assert.deepEqual(await deleted.json(), { deleted: true });
+      assert.equal(
+        (await call(`/areas/${second.id}`, aliceOptions)).status,
+        404,
+      );
+      const concurrent = await create("Concorrente");
+      const [deleteAttempt, editAttempt] = await Promise.all([
+        remove({ version: concurrent.version }, aliceOptions, concurrent.id),
+        call(`/areas/${concurrent.id}`, {
+          ...aliceOptions,
+          method: "PATCH",
+          body: { version: concurrent.version, name: "Outro nome" },
+        }),
+      ]);
+      assert.ok(
+        (deleteAttempt.status === 200 && editAttempt.status === 404) ||
+          (deleteAttempt.status === 409 && editAttempt.status === 200),
+      );
+
+      const archivedEmpty = await create("Sem vínculos");
+      const archivedEmptyResponse = await call(`/areas/${archivedEmpty.id}`, {
+        ...aliceOptions,
+        method: "PATCH",
+        body: { version: archivedEmpty.version, archived: true },
+      });
+      assert.equal(archivedEmptyResponse.status, 200);
+      const archivedEmptyArea = await archivedEmptyResponse.json();
+      assert.equal(
+        (
+          await remove(
+            { version: archivedEmptyArea.version },
+            aliceOptions,
+            archivedEmptyArea.id,
+          )
+        ).status,
+        200,
+      );
+    },
+  );
+
+  await t.test(
     "Calendar POC requires a separate client and binds state to the initiating session",
     async () => {
       const names = [

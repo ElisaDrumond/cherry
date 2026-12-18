@@ -186,6 +186,16 @@ try {
     evaluate(
       `Array.from(document.querySelectorAll('button')).find(button => button.textContent === ${JSON.stringify(label)}).click()`,
     );
+  async function areaAction(name, action) {
+    const trigger = JSON.stringify(`[aria-label="Opções de ${name}"]`);
+    const item = JSON.stringify(`[aria-label="${action} ${name}"]`);
+    await waitFor(
+      `document.querySelector(${trigger}) && !document.querySelector(${trigger}).disabled`,
+    );
+    await evaluate(`document.querySelector(${trigger}).click()`);
+    await waitFor(`Boolean(document.querySelector(${item}))`);
+    await evaluate(`document.querySelector(${item}).click()`);
+  }
   async function requestLink() {
     // Advance only the browser's clock between independent login scenarios.
     // The API's real rate limit and token expiry remain unchanged.
@@ -405,7 +415,32 @@ try {
   await evaluate(
     "window.releaseCherryProfile(); window.fetch = window.originalCherryFetch",
   );
+  await waitFor("Boolean(document.querySelector('#planning-areas'))");
+  assert.equal(
+    await evaluate(
+      "document.querySelector('nav [aria-current=page]').textContent",
+    ),
+    "Áreas",
+  );
+  await evaluate(
+    "void (window.cherryNavigationMarker = document.querySelector('.cherry-sidebar'))",
+  );
+  await click("Visão geral");
   await waitFor("document.body.textContent.includes('Sessão ativa:')");
+  assert.equal(
+    await evaluate(
+      "Boolean(document.querySelector('#planning-areas').closest('[hidden]'))",
+    ),
+    true,
+  );
+  await click("Métodos de entrada");
+  await waitFor("Boolean(document.querySelector('#auth-methods'))");
+  assert.equal(
+    await evaluate(
+      "window.cherryNavigationMarker === document.querySelector('.cherry-sidebar')",
+    ),
+    true,
+  );
   assert.equal(
     await evaluate("sessionStorage.getItem('cherry:email-cooldown')"),
     null,
@@ -419,6 +454,14 @@ try {
       "Array.from(document.querySelectorAll('button')).find(button => button.textContent === 'Remover e-mail').disabled",
     ),
     true,
+  );
+  await click("Áreas");
+  await waitFor(
+    "!document.querySelector('#planning-areas').closest('[hidden]')",
+  );
+  assert.equal(
+    await evaluate("Boolean(document.querySelector('#auth-methods'))"),
+    false,
   );
   for (const width of [320, 390]) {
     await command("Emulation.setDeviceMetricsOverride", {
@@ -439,11 +482,319 @@ try {
       `Wordmark below minimum at ${width}px viewport`,
     );
   }
+  await evaluate(`
+    (() => {
+      const nav = document.querySelector(".cherry-mobile-nav");
+      nav.value = "devices";
+      nav.dispatchEvent(new Event("change", { bubbles: true }));
+    })()
+  `);
+  await waitFor("Boolean(document.querySelector('#auth-sessions'))");
+  await evaluate(`
+    (() => {
+      const nav = document.querySelector(".cherry-mobile-nav");
+      nav.value = "areas";
+      nav.dispatchEvent(new Event("change", { bubbles: true }));
+    })()
+  `);
+  await waitFor(
+    "!document.querySelector('#planning-areas').closest('[hidden]')",
+  );
+  await waitFor(
+    "document.querySelector('#planning-areas')?.textContent.includes('Nenhuma área')",
+  );
+  const filterTop = await evaluate(
+    "document.querySelector('#area-filter').getBoundingClientRect().top",
+  );
+  await click("Nova área");
+  await waitFor("Boolean(document.querySelector('dialog:modal'))");
+  await waitFor("document.activeElement?.id === 'area-name'");
   assert.equal(
     await evaluate(
-      "Boolean(document.querySelector('nav a[href=\\\"#auth-sessions\\\"]'))",
+      "document.querySelector('#area-filter').getBoundingClientRect().top",
+    ),
+    filterTop,
+  );
+  assert.equal(
+    await evaluate(
+      "(() => { document.querySelector('#area-filter').focus(); return document.activeElement?.id === 'area-name'; })()",
     ),
     true,
+  );
+  await command("Input.dispatchKeyEvent", {
+    type: "keyDown",
+    key: "Escape",
+    code: "Escape",
+    windowsVirtualKeyCode: 27,
+  });
+  await command("Input.dispatchKeyEvent", {
+    type: "keyUp",
+    key: "Escape",
+    code: "Escape",
+    windowsVirtualKeyCode: 27,
+  });
+  await waitFor(
+    "!document.querySelector('dialog:modal') && document.activeElement?.id === 'new-area-button'",
+  );
+  await click("Nova área");
+  await waitFor("Boolean(document.querySelector('dialog:modal #area-name'))");
+  await waitFor("document.activeElement?.id === 'area-name'");
+  await command("Input.insertText", { text: "Área de teste" });
+  await evaluate("document.querySelector('#area-color').click()");
+  await waitFor("!document.querySelector('#area-color-options').hidden");
+  await evaluate("document.querySelector('[aria-label=\"Sálvia\"]').click()");
+  assert.equal(
+    await evaluate("document.querySelector('[aria-label=\"Sálvia\"]').checked"),
+    true,
+  );
+  await evaluate("document.querySelector('.cherry-area-form').requestSubmit()");
+  await waitFor(
+    "document.querySelector('.cherry-areas-list')?.textContent.includes('Área de teste')",
+  );
+  assert.equal(
+    await evaluate(
+      "document.querySelector('.cherry-area-marker').style.backgroundColor",
+    ),
+    "rgb(129, 151, 131)",
+  );
+  await waitFor(
+    "document.querySelector('.cherry-snackbar[data-visible]')?.textContent.includes('Área criada.')",
+  );
+  await waitFor("!document.querySelector('.cherry-snackbar[data-visible]')");
+  assert.equal(
+    await evaluate("document.querySelectorAll('[role=menuitem]').length"),
+    0,
+  );
+  await evaluate("document.querySelector('.cherry-area-menu-trigger').focus()");
+  await evaluate(
+    "document.querySelector('.cherry-area-menu-trigger').dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true}))",
+  );
+  await waitFor(
+    "document.activeElement?.getAttribute('aria-label') === 'Editar Área de teste'",
+  );
+  await evaluate(
+    "document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true}))",
+  );
+  await waitFor(
+    "document.activeElement?.getAttribute('aria-label') === 'Arquivar Área de teste'",
+  );
+  await evaluate(
+    "document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))",
+  );
+  await waitFor(
+    "document.activeElement?.getAttribute('aria-label') === 'Opções de Área de teste' && !document.querySelector('[role=menu]')",
+  );
+  await areaAction("Área de teste", "Editar");
+  await waitFor("Boolean(document.querySelector('dialog:modal #area-name'))");
+  await waitFor("document.activeElement?.id === 'area-name'");
+  await evaluate(
+    "document.querySelector('#area-name').focus(); document.querySelector('#area-name').select()",
+  );
+  await command("Input.insertText", { text: "Área atualizada" });
+  assert.equal(
+    await evaluate("document.querySelector('[aria-label=\"Sálvia\"]').checked"),
+    true,
+  );
+  await evaluate("document.querySelector('#area-color').click()");
+  await waitFor("!document.querySelector('#area-color-options').hidden");
+  await evaluate(
+    "document.querySelector('input[name=area-color-choice][value=\"\"]').click()",
+  );
+  assert.equal(
+    await evaluate(
+      "document.querySelector('#area-color').textContent.includes('Sem cor')",
+    ),
+    true,
+  );
+  await evaluate("document.querySelector('.cherry-area-form').requestSubmit()");
+  await waitFor(
+    "document.querySelector('.cherry-areas-list')?.textContent.includes('Área atualizada')",
+  );
+  await areaAction("Área atualizada", "Arquivar");
+  await waitFor(
+    "document.querySelector('#planning-areas')?.textContent.includes('Nenhuma área')",
+  );
+  await evaluate(`
+    (() => {
+      const filter = document.querySelector("#area-filter");
+      filter.value = "archived";
+      filter.dispatchEvent(new Event("change", { bubbles: true }));
+    })()
+  `);
+  await waitFor(
+    "Boolean(document.querySelector('[aria-label=\"Opções de Área atualizada\"]'))",
+  );
+  await areaAction("Área atualizada", "Restaurar");
+  await waitFor(
+    "document.querySelector('#planning-areas')?.textContent.includes('Nenhuma área arquivada')",
+  );
+  await evaluate(`
+    (() => {
+      const filter = document.querySelector("#area-filter");
+      filter.value = "active";
+      filter.dispatchEvent(new Event("change", { bubbles: true }));
+    })()
+  `);
+  await waitFor(
+    "document.querySelector('.cherry-areas-list')?.textContent.includes('Área atualizada')",
+  );
+  assert.equal(
+    await evaluate("document.documentElement.scrollWidth <= innerWidth"),
+    true,
+  );
+  // Exercise a real pointer reorder and keyboard alternative in the desktop shell.
+  await command("Emulation.setDeviceMetricsOverride", {
+    width: 1200,
+    height: 900,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await waitFor("innerWidth === 1200");
+  await click("Nova área");
+  await waitFor("Boolean(document.querySelector('#area-name'))");
+  assert.equal(
+    await evaluate("Boolean(document.querySelector('#area-position'))"),
+    false,
+  );
+  await evaluate("document.querySelector('#area-name').focus()");
+  await command("Input.insertText", { text: "Segunda área" });
+  await evaluate("document.querySelector('.cherry-area-form').requestSubmit()");
+  await waitFor(
+    "document.querySelectorAll('.cherry-area-record').length === 2",
+  );
+  await waitFor(
+    "!document.querySelector('[aria-label=\"Reordenar Segunda área\"]').disabled",
+  );
+  await evaluate(
+    "document.querySelector('[aria-label=\"Reordenar Segunda área\"]').scrollIntoView({ block: 'center' })",
+  );
+  const points = await evaluate(`
+    (() => {
+      const handle = document.querySelector('[aria-label="Reordenar Segunda área"]');
+      const from = handle.getBoundingClientRect();
+      const to = document.querySelector('.cherry-area-record').getBoundingClientRect();
+      return { x: from.x + from.width / 2, y: from.y + from.height / 2,
+        tx: to.x + from.width / 2, ty: to.y + to.height / 4 };
+    })()
+  `);
+  if (
+    await evaluate("matchMedia('(hover: hover) and (pointer: fine)').matches")
+  ) {
+    await evaluate("document.activeElement?.blur()");
+    await command("Input.dispatchMouseEvent", {
+      type: "mouseMoved",
+      x: 0,
+      y: 0,
+    });
+    await waitFor(
+      "getComputedStyle(document.querySelector('.cherry-area-menu-trigger')).opacity === '0'",
+    );
+    await command("Input.dispatchMouseEvent", {
+      type: "mouseMoved",
+      x: points.tx,
+      y: points.ty,
+    });
+    await waitFor(
+      "getComputedStyle(document.querySelector('.cherry-area-menu-trigger')).opacity === '1'",
+    );
+  }
+  assert.equal(
+    await evaluate(
+      `document.elementFromPoint(${points.x}, ${points.y})?.closest('.cherry-area-handle')?.getAttribute('aria-label')`,
+    ),
+    "Reordenar Segunda área",
+  );
+  assert.equal(
+    await evaluate(
+      `document.elementFromPoint(${points.tx}, ${points.ty})?.closest('.cherry-area-record')?.querySelector('strong')?.textContent`,
+    ),
+    "Área atualizada",
+  );
+  await command("Input.dispatchMouseEvent", {
+    type: "mouseMoved",
+    x: points.x,
+    y: points.y,
+  });
+  await command("Input.dispatchMouseEvent", {
+    type: "mousePressed",
+    button: "left",
+    buttons: 1,
+    clickCount: 1,
+    x: points.x,
+    y: points.y,
+  });
+  await waitFor("Boolean(document.querySelector('[data-dragging]'))");
+  await command("Input.dispatchMouseEvent", {
+    type: "mouseMoved",
+    button: "left",
+    buttons: 1,
+    x: points.tx,
+    y: points.ty,
+  });
+  await waitFor("Boolean(document.querySelector('[data-drop=before]'))");
+  await command("Input.dispatchMouseEvent", {
+    type: "mouseReleased",
+    button: "left",
+    buttons: 0,
+    clickCount: 1,
+    x: points.tx,
+    y: points.ty,
+  });
+  await waitFor(
+    "document.querySelector('.cherry-area-record strong')?.textContent === 'Segunda área'",
+  );
+  await waitFor(
+    "document.querySelector('.cherry-snackbar[data-visible]')?.textContent.includes('Ordem atualizada.')",
+  );
+  await command("Page.reload");
+  await waitFor(
+    "!window.cherryNavigationMarker && document.querySelector('.cherry-area-record strong')?.textContent === 'Segunda área'",
+  );
+  await evaluate(`
+    (() => {
+      const handle = document.querySelector('[aria-label="Reordenar Segunda área"]');
+      handle.focus();
+      handle.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    })()
+  `);
+  await waitFor(
+    "document.querySelector('.cherry-area-record strong')?.textContent === 'Área atualizada'",
+  );
+  await waitFor(
+    "document.activeElement?.getAttribute('aria-label') === 'Reordenar Segunda área'",
+  );
+  const deleteFilterTop = await evaluate(
+    "document.querySelector('#area-filter').getBoundingClientRect().top",
+  );
+  await areaAction("Segunda área", "Excluir");
+  await waitFor(
+    "Boolean(document.querySelector('dialog:modal #area-delete-title'))",
+  );
+  await waitFor("document.activeElement?.textContent === 'Cancelar'");
+  assert.equal(
+    await evaluate(
+      "document.querySelector('#area-filter').getBoundingClientRect().top",
+    ),
+    deleteFilterTop,
+  );
+  await click("Cancelar");
+  await waitFor(
+    "!document.querySelector('dialog:modal') && document.activeElement?.getAttribute('aria-label') === 'Opções de Segunda área'",
+  );
+  assert.equal(
+    await evaluate("document.querySelectorAll('.cherry-area-record').length"),
+    2,
+  );
+  await areaAction("Segunda área", "Excluir");
+  await waitFor(
+    "Boolean(document.querySelector('dialog:modal #area-delete-title'))",
+  );
+  await click("Excluir definitivamente");
+  await waitFor(
+    "document.querySelectorAll('.cherry-area-record').length === 1",
+  );
+  await waitFor(
+    "document.querySelector('.cherry-snackbar[data-visible]')?.textContent.includes('Área excluída.')",
   );
   await evaluate(`
     window.originalCherryFetch = window.fetch;
@@ -454,6 +805,8 @@ try {
       return window.originalCherryFetch(...args);
     };
   `);
+  await click("Dispositivos conectados");
+  await waitFor("Boolean(document.querySelector('#auth-sessions'))");
   await click("Revogar esta sessão");
   await waitFor("Boolean(document.querySelector('button[data-busy]'))");
   assert.equal(
@@ -487,7 +840,7 @@ try {
     "Array.from(document.querySelectorAll('button')).some(button => button.textContent === 'Confirmar entrada' && !button.disabled)",
   );
   await click("Confirmar entrada");
-  await waitFor("document.body.textContent.includes('Sessão ativa:')");
+  await waitFor("Boolean(document.querySelector('#planning-areas'))");
   const prisma = app.get(AuthService).prisma;
   const principal = await prisma.authPrincipal.findUniqueOrThrow({
     where: { email: "browser-smoke@example.invalid" },
@@ -511,6 +864,8 @@ try {
     "Array.from(document.querySelectorAll('button')).some(button => button.textContent === 'Confirmar entrada' && !button.disabled)",
   );
   await click("Confirmar entrada");
+  await waitFor("Boolean(document.querySelector('#planning-areas'))");
+  await click("Visão geral");
   await waitFor("document.body.textContent.includes('Sessão ativa:')");
   await click("Sair");
   await waitFor("document.body.textContent.includes('Você saiu da Cherry.')");
@@ -520,7 +875,7 @@ try {
   );
   assert.deepEqual(errors, []);
   console.info(
-    "Chrome smoke passed: email request, prefetch-safe confirmation, private session, revocation, expiry, logout and mobile layout. Email boundary controlled; no real Google login.",
+    "Chrome smoke passed: email request, prefetch-safe confirmation, private session, revocation, expiry, logout, areas CRUD/archive and mobile layout. Email boundary controlled; no real Google login.",
   );
 } finally {
   socket?.close();

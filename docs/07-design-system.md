@@ -47,6 +47,8 @@ Grid de 4px; espaçamentos 4, 8, 12, 16, 24, 32, 48, 64. Radius 4–8px; bordas 
 
 Catálogo inicial: Button, IconButton, Input, Select, DatePicker, TimePicker, Dialog, Drawer, Tabs, StatusLabel, ProjectCard, ProgressBar, TaskRow, CalendarEvent, EmptyState, Toast, Skeleton, SyncIndicator. Todos devem prever estados default, hover, focus, disabled, loading e erro quando aplicáveis.
 
+Navegação autenticada: Planejamento é a entrada inicial (Áreas enquanto PLN-01 é a tela disponível); Minha conta fica em grupo separado. Sidebar permanece visível no desktop, menu compacto no mobile; a navegação troca a tela no cliente sem recarregar o documento. Indicar o item atual. Feedback de sucesso usa o Snackbar existente, com fechamento manual e automático em 6 segundos (pausa em foco/hover). Erros que exigem correção permanecem junto ao conteúdo.
+
 ## Telas prioritárias
 
 1. Visão geral: saudação, próximas ações, projetos ativos, progresso contextual.
@@ -136,3 +138,21 @@ Projetos é a entrada de planejamento no shell autenticado; oferecer agrupamento
 Cards/lista usam título, área, status e datas/periodicidade em linguagem civil ("Março de 2027", sem dia inventado), indicador de prioridade textual quando definida. Usar cor própria, da área ou neutra como marcador (não texto sem contraste). Detalhe exibe planos de ação, tarefas, períodos e avisos acionáveis de incompatibilidade. Progresso e estimativas aparecem só quando os dados/calculadores estiverem disponíveis em PLN-09; deixar claro o intervalo e ocorrências sem estimativa. Não inventar percentuais/totais em UI ativa.
 
 Formulários: mínimo de nome/título, cor opcional com escolha da paleta existente, campos opcionais sem valores fictícios, estados de vazio/carregamento/erro e sucesso, ações de restaurar/arquivar explícitas, foco/teclado, escopo dos avisos e confirmação de impactos. No mobile manter ações legíveis e sem depender de drag-and-drop. Reutilizar os componentes, fontes, tokens e linguagem de feedback existentes. A inclusão de ícone personalizado de área não foi aprovada como requisito inicial; adiar até evidência de uso.
+
+### Áreas — PLN-01
+
+A gestão de áreas ocupa seção acessível por "Áreas" na navegação autenticada existente, até PLN-02 implementar a tela de Projetos. Formulário de nome e cor opcional (paleta visual ou hexadecimal personalizado), filtros de ativas/arquivadas/todas, edição, arquivamento/restauração e exclusão explícita de áreas sem projetos vinculados. Posição é determinada pela ordenação visual, não pelo formulário. Não inclui atributos decorativos, tela vazia de projetos ou ícone personalizado. Estados de loading/erro, confirmação da operação por feedback, revisão de edição concorrente e proteção de sessão preservados. Validação no smoke Chrome e revisão manual pela mantenedora são gates do PR.
+
+### Ordenação de áreas (PLN-01)
+
+Nome e cor são os campos editáveis. Áreas ativas podem ser reorganizadas pela alça discreta, sem contorno permanente (mouse/toque), ou pelas setas para cima/baixo com foco na alça. Sinalizar o destino antes de soltar; persistir a ordem no servidor e confirmar com Snackbar. Áreas novas/restauradas entram no final; registros arquivados não são reordenáveis.
+
+### Refinamento visual (revisão PLN-01)
+
+O seletor de cor de área apresenta círculos nomeados com seleção indicada por marca de confirmação, preservando as cores já existentes, com opções adicionais, cor personalizada e Sem cor. Os controles nativos permitem navegação pelo teclado e não alteram a paleta de identidade da interface. O código hexadecimal ou nulo continua sendo persistido pelo contrato existente.
+
+Reunir Editar, Arquivar/Restaurar e Excluir em menu contextual de três pontos. No desktop, mostrar o acionador ao passar o cursor, ao focar a linha ou ao abrir o menu; no toque, manter sempre visível. Abrir por clique ou teclado, navegar com setas e fechar com Escape ou ao sair do menu. Preservar a identidade visual da Cherry. Exigir confirmação nominal para exclusão definitiva, explicar que áreas vinculadas a projetos só podem ser arquivadas e confirmar a operação por Snackbar. Controles secundários indisponíveis têm superfície neutra e borda suave; foco, contraste e alvos de 44px permanecem.
+
+Criação, edição e confirmação de exclusão de áreas abrem em modais nativos (dialog modal), sem deslocar a lista. Fundo inerte, conteúdo rolável em telas pequenas, foco inicial no nome ou em Cancelar para exclusão, retorno ao acionador (ou título quando inexistente) e Escape para cancelar. Não fechar por clique no fundo, para evitar perder alterações, nem permitir cancelamento durante uma mutação pendente. Erros de salvamento permanecem visíveis dentro do formulário; falhas de exclusão retornam à lista com erro. Manter confirmação nominal, contratos, proteção de concorrência e Snackbar de sucesso.
+
+Na próxima revisão da conta, incluir o ícone G oficial à esquerda do nome Google em Métodos de entrada, com asset local aprovado nas [diretrizes de marca do Google](https://developers.google.com/identity/branding-guidelines). Não desenhar uma versão própria nem carregar recursos de terceiros durante a navegação autenticada.
