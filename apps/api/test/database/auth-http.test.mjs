@@ -340,6 +340,226 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
   );
 
   await t.test(
+    "projects preserve civil dates, ownership, version, areas and scheduled history",
+    async () => {
+      const owner = { cookie: alice.cookie };
+      const foreign = { cookie: bob.cookie };
+      const areaResponse = await call("/areas", {
+        ...owner,
+        method: "POST",
+        body: { name: "Project area", color: "#819783" },
+      });
+      assert.equal(areaResponse.status, 201);
+      const area = await areaResponse.json();
+      const create = (body, options = owner) =>
+        call("/projects", { ...options, method: "POST", body });
+
+      assert.equal((await call("/projects")).status, 401);
+      assert.equal(
+        (await create({ title: "Forged", ownerId: bob.user.id })).status,
+        400,
+      );
+      assert.equal(
+        (await create({ title: "Foreign", areaId: area.id }, foreign)).status,
+        404,
+      );
+      assert.equal(
+        (await call(`/projects?area=${area.id}`, foreign)).status,
+        404,
+      );
+      assert.equal((await call("/projects/invalid", owner)).status, 404);
+      assert.equal(
+        (
+          await create({
+            title: "Invalid",
+            startDate: "2027-04",
+            dueDate: "2027-03",
+          })
+        ).status,
+        400,
+      );
+      assert.equal(
+        (
+          await create(
+            { title: "Wrong origin" },
+            { ...owner, origin: "https://untrusted.invalid" },
+          )
+        ).status,
+        403,
+      );
+      const created = await create({
+        title: " Study project ",
+        areaId: area.id,
+        objective: "Practice",
+        startDate: "2027-03-20",
+        dueDate: "2027-03",
+        priority: "HIGH",
+        status: "PLANNED",
+      });
+      assert.equal(created.status, 201, await created.clone().text());
+      const project = await created.json();
+      const endpoint = `/projects/${project.id}`;
+      const patch = (body, options = owner) =>
+        call(endpoint, { ...options, method: "PATCH", body });
+      assert.equal(project.title, "Study project");
+      assert.equal(project.startDate, "2027-03-20");
+      assert.equal(project.dueDate, "2027-03");
+      assert.equal(project.color, null);
+      assert.equal(project.effectiveColor, "#819783");
+      assert.equal(project.status, "PLANNED");
+      assert.equal("ownerId" in project, false);
+      assert.equal((await call(endpoint, foreign)).status, 404);
+      assert.equal(
+        (await patch({ version: 1, title: "Foreign" }, foreign)).status,
+        404,
+      );
+      assert.equal(
+        (await patch({ version: 1, dueDate: "2027-02" })).status,
+        400,
+      );
+      assert.equal((await patch({ version: 0, title: "Invalid" })).status, 400);
+      assert.equal(
+        (await call(`/projects?area=${area.id}&status=PLANNED`, owner)).status,
+        200,
+      );
+      const page = await (
+        await call(`/projects?area=${area.id}&status=PLANNED`, owner)
+      ).json();
+      assert.deepEqual(
+        page.items.map((item) => item.id),
+        [project.id],
+      );
+      const archivedArea = await call(`/areas/${area.id}`, {
+        ...owner,
+        method: "PATCH",
+        body: { version: area.version, archived: true },
+      });
+      assert.equal(archivedArea.status, 200);
+      assert.equal(
+        (await create({ title: "New", areaId: area.id })).status,
+        409,
+      );
+      const changed = await patch({
+        version: 1,
+        areaId: area.id,
+        status: "ACTIVE",
+      });
+      assert.equal(changed.status, 200);
+      assert.equal((await patch({ version: 1, title: "Stale" })).status, 409);
+
+      const plan = await prisma.actionPlan.create({
+        data: { ownerId: alice.user.id, projectId: project.id, title: "Plan" },
+      });
+      const task = await prisma.task.create({
+        data: { ownerId: alice.user.id, actionPlanId: plan.id, title: "Task" },
+      });
+      const occurrence = await prisma.taskOccurrence.create({
+        data: {
+          ownerId: alice.user.id,
+          taskId: task.id,
+          recurrenceKey: "single",
+        },
+      });
+      const start = new Date(Date.now() + 86400000);
+      const session = await prisma.session.create({
+        data: {
+          ownerId: alice.user.id,
+          occurrenceId: occurrence.id,
+          startAt: start,
+          endAt: new Date(start.getTime() + 1800000),
+          timezone: "America/Sao_Paulo",
+        },
+      });
+      const detail = await (await call(endpoint, owner)).json();
+      assert.equal(detail.futureSessions, 1);
+      assert.equal(
+        (await patch({ version: 2, status: "ARCHIVED" })).status,
+        409,
+      );
+      assert.equal(
+        (
+          await patch({
+            version: 2,
+            status: "ARCHIVED",
+            expectedFutureSessions: 0,
+          })
+        ).status,
+        409,
+      );
+      const archived = await patch({
+        version: 2,
+        status: "ARCHIVED",
+        expectedFutureSessions: 1,
+      });
+      assert.equal(archived.status, 200, await archived.clone().text());
+      assert.equal((await archived.json()).status, "ARCHIVED");
+      assert.equal(
+        (await prisma.session.findUnique({ where: { id: session.id } })).status,
+        "SCHEDULED",
+      );
+      const current = await (
+        await call(`/projects?area=${area.id}`, owner)
+      ).json();
+      assert.equal(current.items.length, 0);
+      const restored = await patch({
+        version: 3,
+        status: "PAUSED",
+        areaId: null,
+      });
+      assert.equal(restored.status, 200);
+      const result = await restored.json();
+      assert.equal(result.status, "PAUSED");
+      assert.equal(result.areaId, null);
+      const noArea = await (
+        await call("/projects?area=none&status=PAUSED", owner)
+      ).json();
+      assert.ok(noArea.items.some((item) => item.id === project.id));
+      assert.equal((await patch({ version: 4, areaId: area.id })).status, 409);
+      const first = await (
+        await call("/projects?status=all&limit=1", owner)
+      ).json();
+      assert.equal(first.items.length, 1);
+      assert.ok(first.nextCursor);
+      const next = await (
+        await call(
+          `/projects?status=all&limit=1&cursor=${first.nextCursor}`,
+          owner,
+        )
+      ).json();
+      assert.equal(next.items.length, 1);
+      assert.notEqual(first.items[0].id, next.items[0].id);
+      const raceArea = await (
+        await call("/areas", {
+          ...owner,
+          method: "POST",
+          body: { name: "Concurrent assignment" },
+        })
+      ).json();
+      const [areaArchive, assignment] = await Promise.all([
+        call(`/areas/${raceArea.id}`, {
+          ...owner,
+          method: "PATCH",
+          body: { version: raceArea.version, archived: true },
+        }),
+        create({ title: "Concurrent project", areaId: raceArea.id }),
+      ]);
+      assert.equal(areaArchive.status, 200);
+      assert.ok([201, 409].includes(assignment.status));
+      assert.equal(
+        (await create({ title: "After archive", areaId: raceArea.id })).status,
+        409,
+      );
+      if (assignment.status === 201) {
+        const linked = await assignment.json();
+        assert.equal(
+          (await (await call(`/projects/${linked.id}`, owner)).json()).areaId,
+          raceArea.id,
+        );
+      }
+    },
+  );
+
+  await t.test(
     "Calendar POC requires a separate client and binds state to the initiating session",
     async () => {
       const names = [
