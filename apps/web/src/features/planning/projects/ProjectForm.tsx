@@ -7,10 +7,12 @@ import type { Area } from "../areas-api";
 import { isPriority, PROJECT_STATUSES, STATUS_LABELS } from "./projects-api";
 import type { Project, ProjectFields, ProjectStatus } from "./projects-api";
 
+import { civilToday, isSelectableStart } from "./civil-calendar";
 import { ProjectPeriodFields } from "./ProjectPeriodFields";
 import { ProjectPriorityPicker } from "./ProjectPriority";
 
 export function ProjectForm({
+  timezone,
   project,
   areas,
   pending,
@@ -19,6 +21,7 @@ export function ProjectForm({
   onSave,
   onCancel,
 }: {
+  timezone: string;
   project?: Project;
   areas: Area[];
   pending: boolean;
@@ -55,6 +58,14 @@ export function ProjectForm({
     if (pending) return;
     const startDate = start;
     const dueDate = due;
+    if (
+      startDate &&
+      startDate !== project?.startDate &&
+      !isSelectableStart(startDate, civilToday(timezone))
+    ) {
+      setLocalError("O início previsto não pode ser anterior a hoje.");
+      return;
+    }
     if (
       startDate &&
       dueDate &&
@@ -161,6 +172,7 @@ export function ProjectForm({
         disabled={pending}
       />
       <ProjectPeriodFields
+        today={civilToday(timezone)}
         start={start}
         due={due}
         disabled={pending}

@@ -9,6 +9,7 @@ import {
   readProjectPatch,
   readProjectQuery,
   validatePeriod,
+  validateNewStartDate,
 } from "../dist/planning/projects/project-contract.js";
 
 const ID = "f0040000-0000-4000-8000-000000000005";
@@ -117,4 +118,27 @@ test("project pagination binds cursor to status and area", () => {
     { status: "PLANNED", area: "all", cursor },
   ])
     assert.throws(() => readProjectQuery(query));
+});
+
+test("new start dates reject past days and months but preserve unchanged historical boundaries", () => {
+  const timezone = "America/Sao_Paulo";
+  const now = new Date("2027-01-01T01:00:00Z");
+  const validate = (value, current = null) =>
+    validateNewStartDate(
+      readCivilBoundary(value),
+      current && readCivilBoundary(current),
+      timezone,
+      now,
+    );
+  for (const value of ["2026-11", "2026-12-30"])
+    assert.throws(() => validate(value), { status: 400 });
+  for (const value of ["2026-12", "2026-12-31", "2027-01-01", null])
+    assert.doesNotThrow(() => validate(value));
+  assert.doesNotThrow(() => validate("2020-02-01", "2020-02-01"));
+  assert.throws(() => validate("2020-02", "2020-02-01"), { status: 400 });
+  assert.throws(
+    () =>
+      validateNewStartDate(readCivilBoundary("2026-12-31"), null, "UTC", now),
+    { status: 400 },
+  );
 });

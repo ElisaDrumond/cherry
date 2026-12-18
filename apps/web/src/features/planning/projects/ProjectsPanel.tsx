@@ -98,10 +98,12 @@ function ProjectCard({
 }
 
 export function ProjectsPanel({
+  timezone,
   onSessionEnded,
   onNotice,
   onManageAreas,
 }: {
+  timezone: string;
   onSessionEnded: () => void;
   onNotice: (message: string) => void;
   onManageAreas: () => void;
@@ -445,6 +447,7 @@ export function ProjectsPanel({
           onCancel={closeModal}
         >
           <ProjectForm
+            timezone={timezone}
             project={modal.kind === "edit" ? modal.project : undefined}
             areas={state.areas}
             pending={state.pending}

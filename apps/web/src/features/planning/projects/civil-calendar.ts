@@ -1,12 +1,24 @@
 export type CalendarMonth = { year: number; month: number };
 
+export function civilToday(timezone: string, now = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+
+export function isSelectableStart(value: string, today: string) {
+  return value >= today.slice(0, value.length);
+}
+
 export function initialCalendarMonth(
   value: string | null,
-  now = new Date(),
+  today: string,
 ): CalendarMonth {
-  return value
-    ? { year: Number(value.slice(0, 4)), month: Number(value.slice(5, 7)) }
-    : { year: now.getFullYear(), month: now.getMonth() + 1 };
+  const date = value ?? today;
+  return { year: Number(date.slice(0, 4)), month: Number(date.slice(5, 7)) };
 }
 
 export function civilMonth({ year, month }: CalendarMonth) {

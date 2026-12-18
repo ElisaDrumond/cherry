@@ -343,6 +343,7 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
     "projects preserve civil dates, ownership, version, areas and scheduled history",
     async () => {
       const owner = { cookie: alice.cookie };
+      const futureYear = new Date().getUTCFullYear() + 1;
       const foreign = { cookie: bob.cookie };
       const areaResponse = await call("/areas", {
         ...owner,
@@ -355,6 +356,12 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
         call("/projects", { ...options, method: "POST", body });
 
       assert.equal((await call("/projects")).status, 401);
+      for (const past of ["2000-01-01", "2000-01"]) {
+        assert.equal(
+          (await create({ title: "Past project", startDate: past })).status,
+          400,
+        );
+      }
       assert.equal(
         (await create({ title: "Forged", ownerId: bob.user.id })).status,
         400,
@@ -372,8 +379,8 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
         (
           await create({
             title: "Invalid",
-            startDate: "2027-04",
-            dueDate: "2027-03",
+            startDate: `${futureYear}-04`,
+            dueDate: `${futureYear}-03`,
           })
         ).status,
         400,
@@ -391,8 +398,8 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
         title: " Study project ",
         areaId: area.id,
         objective: "Practice",
-        startDate: "2027-03-20",
-        dueDate: "2027-03",
+        startDate: `${futureYear}-03-20`,
+        dueDate: `${futureYear}-03`,
         priority: "HIGH",
         status: "PLANNED",
       });
@@ -402,8 +409,8 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
       const patch = (body, options = owner) =>
         call(endpoint, { ...options, method: "PATCH", body });
       assert.equal(project.title, "Study project");
-      assert.equal(project.startDate, "2027-03-20");
-      assert.equal(project.dueDate, "2027-03");
+      assert.equal(project.startDate, `${futureYear}-03-20`);
+      assert.equal(project.dueDate, `${futureYear}-03`);
       assert.equal(project.color, null);
       assert.equal(project.effectiveColor, "#819783");
       assert.equal(project.status, "PLANNED");
@@ -414,10 +421,14 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
         404,
       );
       assert.equal(
-        (await patch({ version: 1, dueDate: "2027-02" })).status,
+        (await patch({ version: 1, dueDate: `${futureYear}-02` })).status,
         400,
       );
       assert.equal((await patch({ version: 0, title: "Invalid" })).status, 400);
+      assert.equal(
+        (await patch({ version: 1, startDate: "2000-01-01" })).status,
+        400,
+      );
       assert.equal(
         (await call(`/projects?area=${area.id}&status=PLANNED`, owner)).status,
         200,
@@ -528,6 +539,24 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
       ).json();
       assert.equal(next.items.length, 1);
       assert.notEqual(first.items[0].id, next.items[0].id);
+      await prisma.project.update({
+        where: { id: project.id },
+        data: {
+          startDate: new Date("2000-01-01T00:00:00Z"),
+          startPrecision: "DAY",
+        },
+      });
+      const historical = await patch({
+        version: 4,
+        title: "Historical project",
+        startDate: "2000-01-01",
+      });
+      assert.equal(historical.status, 200);
+      assert.equal((await historical.json()).startDate, "2000-01-01");
+      assert.equal(
+        (await patch({ version: 5, startDate: "2000-01" })).status,
+        400,
+      );
       const raceArea = await (
         await call("/areas", {
           ...owner,

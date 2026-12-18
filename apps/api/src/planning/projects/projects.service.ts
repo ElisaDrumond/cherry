@@ -9,6 +9,7 @@ import {
   encodeProjectCursor,
   formatCivilBoundary,
   validatePeriod,
+  validateNewStartDate,
 } from "./project-contract";
 import type {
   CivilBoundary,
@@ -80,7 +81,11 @@ export class ProjectsService {
 
   // Match the area mutation lock: archive/delete and new assignment serialize.
   private async lockOwner(tx: Prisma.TransactionClient, ownerId: string) {
-    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${ownerId}::uuid FOR NO KEY UPDATE`;
+    const [owner] = await tx.$queryRaw<
+      { timezone: string }[]
+    >`SELECT timezone FROM "User" WHERE id = ${ownerId}::uuid FOR NO KEY UPDATE`;
+    if (!owner) throw new NotFoundException();
+    return owner.timezone;
   }
 
   private async requireArea(
@@ -154,7 +159,8 @@ export class ProjectsService {
 
   create(ownerId: string, input: ProjectFields) {
     return this.prisma.$transaction(async (tx) => {
-      await this.lockOwner(tx, ownerId);
+      const timezone = await this.lockOwner(tx, ownerId);
+      validateNewStartDate(input.startDate, null, timezone);
       if (input.areaId) await this.requireArea(tx, ownerId, input.areaId, true);
       const row = await tx.project.create({
         data: { ...writeFields(input), ownerId, title: input.title },
@@ -179,7 +185,7 @@ export class ProjectsService {
   patch(ownerId: string, id: string, input: ProjectPatch) {
     const { version, expectedFutureSessions, ...fields } = input;
     return this.prisma.$transaction(async (tx) => {
-      await this.lockOwner(tx, ownerId);
+      const timezone = await this.lockOwner(tx, ownerId);
       const current = await tx.project.findFirst({
         where: { ownerId, id },
         select: projectSelect,
@@ -188,6 +194,11 @@ export class ProjectsService {
       if (current.version !== version) throw new ConflictException();
       if (fields.areaId && fields.areaId !== current.areaId)
         await this.requireArea(tx, ownerId, fields.areaId, true);
+      validateNewStartDate(
+        fields.startDate,
+        boundary(current.startDate, current.startPrecision),
+        timezone,
+      );
       if (fields.startDate !== undefined || fields.dueDate !== undefined)
         validatePeriod(
           fields.startDate === undefined

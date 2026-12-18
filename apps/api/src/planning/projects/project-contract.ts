@@ -152,6 +152,33 @@ export function formatCivilBoundary(
   return date.toISOString().slice(0, precision === "MONTH" ? 7 : 10);
 }
 
+/** A monthly forecast is still available until the end of its civil month. */
+export function validateNewStartDate(
+  start: CivilBoundary | null | undefined,
+  current: CivilBoundary | null,
+  timezone: string,
+  now = new Date(),
+) {
+  if (!start) return;
+  const value = formatCivilBoundary(start.date, start.precision);
+  if (
+    value ===
+    formatCivilBoundary(current?.date ?? null, current?.precision ?? null)
+  )
+    return;
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+  if (value && value < today.slice(0, start.precision === "MONTH" ? 7 : 10)) {
+    throw new BadRequestException(
+      "O início previsto não pode ser anterior a hoje.",
+    );
+  }
+}
+
 export function validatePeriod(
   start: CivilBoundary | null | undefined,
   due: CivilBoundary | null | undefined,

@@ -238,6 +238,7 @@ function Workspace({
       )}
       {view === "projects" && (
         <ProjectsPanel
+          timezone={user.timezone}
           onSessionEnded={endSession}
           onNotice={showNotice}
           onManageAreas={() => {

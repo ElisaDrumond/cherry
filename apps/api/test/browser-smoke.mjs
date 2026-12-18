@@ -818,25 +818,55 @@ try {
     })()
   `);
   await waitFor("Boolean(document.querySelector('#project-calendar'))");
-  for (let attempt = 0; attempt < 20; attempt++) {
-    const year = Number(
-      await evaluate(
-        "document.querySelector('#project-calendar').dataset.calendarYear",
-      ),
-    );
-    if (year === 2027) break;
+  const today = await evaluate(
+    `fetch('/api/v1/me').then(r => r.json()).then(user => new Intl.DateTimeFormat('en-CA', {timeZone: user.timezone, year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date()))`,
+  );
+  assert.equal(
     await evaluate(
-      `document.querySelector('[aria-label="${year < 2027 ? "Próximo ano" : "Ano anterior"}"]').click()`,
-    );
-    await waitFor(
-      `Number(document.querySelector('#project-calendar').dataset.calendarYear) !== ${year}`,
-    );
-  }
+      "document.querySelector('[aria-label=\"Ano anterior\"]').disabled",
+    ),
+    true,
+  );
+  assert.equal(
+    await evaluate(
+      `Array.from(document.querySelectorAll('[data-calendar-value]')).every(button => button.disabled === (button.dataset.calendarValue < ${JSON.stringify(today.slice(0, 7))}))`,
+    ),
+    true,
+  );
+  await click("Dia exato");
+  await waitFor(
+    "Boolean(document.querySelector('.cherry-calendar-grid[data-mode=day]'))",
+  );
+  assert.equal(
+    await evaluate(
+      `Array.from(document.querySelectorAll('[data-calendar-value]')).every(button => button.disabled === (button.dataset.calendarValue < ${JSON.stringify(today)}))`,
+    ),
+    true,
+  );
+  assert.equal(
+    await evaluate(
+      "document.querySelector('[aria-label=\"Mês anterior\"]').disabled",
+    ),
+    true,
+  );
+  await click("Mês aproximado");
+  await waitFor(
+    "Boolean(document.querySelector('.cherry-calendar-grid[data-mode=month]'))",
+  );
   await evaluate(
-    "document.querySelector('[data-calendar-value=\"2027-03\"]').click()",
+    "document.querySelector('[aria-label=\"Próximo ano\"]').click()",
+  );
+  const forecastYear = Number(today.slice(0, 4)) + 1;
+  await waitFor(
+    `Number(document.querySelector('#project-calendar').dataset.calendarYear) === ${forecastYear}`,
+  );
+  const forecastMonth = `${forecastYear}-03`;
+  const forecastLabel = `março de ${forecastYear}`;
+  await evaluate(
+    `document.querySelector('[data-calendar-value="${forecastMonth}"]').click()`,
   );
   await waitFor(
-    "document.querySelector('#project-start').textContent.includes('março de 2027')",
+    `document.querySelector('#project-start').textContent.includes(${JSON.stringify(forecastLabel)})`,
   );
   await evaluate("document.querySelector('#project-due').click()");
   await waitFor("Boolean(document.querySelector('#project-calendar'))");
@@ -858,7 +888,7 @@ try {
     "document.querySelector('.cherry-project-card')?.textContent.includes('Projeto de teste')",
   );
   await waitFor(
-    "document.querySelector('.cherry-project-card')?.textContent.includes('março de 2027')",
+    `document.querySelector('.cherry-project-card')?.textContent.includes(${JSON.stringify(forecastLabel)})`,
   );
   assert.equal(
     await evaluate(
@@ -900,7 +930,7 @@ try {
   );
   assert.equal(
     await evaluate("document.querySelector('#project-start').textContent"),
-    "março de 2027",
+    forecastLabel,
   );
   assert.equal(
     await evaluate("document.documentElement.scrollWidth <= innerWidth"),

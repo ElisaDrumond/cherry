@@ -3,16 +3,18 @@ import { test } from "node:test";
 import {
   calendarDays,
   civilMonth,
+  civilToday,
+  isSelectableStart,
   initialCalendarMonth,
   shiftCalendarMonth,
 } from "../src/features/planning/projects/civil-calendar.ts";
 
 test("civil calendar uses the stored month or local current month", () => {
-  assert.deepEqual(initialCalendarMonth("2027-03-21"), {
+  assert.deepEqual(initialCalendarMonth("2027-03-21", "2026-12-18"), {
     year: 2027,
     month: 3,
   });
-  assert.deepEqual(initialCalendarMonth(null, new Date(2026, 11, 18)), {
+  assert.deepEqual(initialCalendarMonth(null, "2026-12-18"), {
     year: 2026,
     month: 12,
   });
@@ -58,4 +60,16 @@ test("calendar days are aligned and respect leap years including century rules",
     );
   }
   assert.equal(calendarDays({ year: 9999, month: 12 }).at(-1), 31);
+});
+
+test("start dates respect the account timezone and month precision", () => {
+  const instant = new Date("2027-01-01T01:00:00Z");
+  const today = civilToday("America/Sao_Paulo", instant);
+  assert.equal(today, "2026-12-31");
+  assert.equal(civilToday("UTC", instant), "2027-01-01");
+  assert.equal(isSelectableStart("2026-11", today), false);
+  assert.equal(isSelectableStart("2026-12", today), true);
+  assert.equal(isSelectableStart("2026-12-30", today), false);
+  assert.equal(isSelectableStart("2026-12-31", today), true);
+  assert.equal(isSelectableStart("2027-01-01", today), true);
 });

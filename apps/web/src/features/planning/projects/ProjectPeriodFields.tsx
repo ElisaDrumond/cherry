@@ -3,6 +3,7 @@ import {
   calendarDays,
   civilMonth,
   initialCalendarMonth,
+  isSelectableStart,
   shiftCalendarMonth,
 } from "./civil-calendar";
 import { formatProjectDate } from "./projects-api";
@@ -31,15 +32,26 @@ const WEEKDAYS = ["D", "S", "T", "Q", "Q", "S", "S"];
 function Calendar({
   value,
   label,
+  today,
+  restrictPast,
   onSelect,
   disabled,
 }: {
   value: string | null;
   label: string;
+  today: string;
+  restrictPast: boolean;
   onSelect: (value: string | null) => void;
   disabled: boolean;
 }) {
-  const [view, setView] = useState(() => initialCalendarMonth(value));
+  const [view, setView] = useState(() =>
+    initialCalendarMonth(
+      value && (!restrictPast || isSelectableStart(value, today))
+        ? value
+        : null,
+      today,
+    ),
+  );
   const [mode, setMode] = useState<"month" | "day">(
     value?.length === 10 ? "day" : "month",
   );
@@ -50,8 +62,13 @@ function Calendar({
   const previous = shiftCalendarMonth(view, mode === "month" ? -12 : -1);
   const next = shiftCalendarMonth(view, mode === "month" ? 12 : 1);
   const monthValue = civilMonth(view);
-  const lowerLimit =
-    mode === "month" ? view.year === 1 : monthValue === "0001-01";
+  const lowerLimit = restrictPast
+    ? mode === "month"
+      ? String(view.year).padStart(4, "0") <= today.slice(0, 4)
+      : monthValue <= today.slice(0, 7)
+    : mode === "month"
+      ? view.year === 1
+      : monthValue === "0001-01";
   const upperLimit =
     mode === "month" ? view.year === 9999 : monthValue === "9999-12";
 
@@ -91,7 +108,13 @@ function Calendar({
           type="button"
           aria-label={mode === "month" ? "Ano anterior" : "Mês anterior"}
           disabled={lowerLimit}
-          onClick={() => setView(previous)}
+          onClick={() =>
+            setView(
+              restrictPast && civilMonth(previous) < today.slice(0, 7)
+                ? initialCalendarMonth(null, today)
+                : previous,
+            )
+          }
         >
           ‹
         </button>
@@ -118,6 +141,7 @@ function Calendar({
                 aria-label={formatProjectDate(option)}
                 aria-pressed={value === option}
                 data-calendar-value={option}
+                disabled={restrictPast && !isSelectableStart(option, today)}
                 onClick={() => onSelect(option)}
               >
                 {name}
@@ -146,6 +170,7 @@ function Calendar({
                   aria-label={formatProjectDate(option)}
                   aria-pressed={value === option}
                   data-calendar-value={option}
+                  disabled={restrictPast && !isSelectableStart(option, today)}
                   onClick={() => onSelect(option)}
                 >
                   {day}
@@ -167,11 +192,13 @@ function Calendar({
 }
 
 export function ProjectPeriodFields({
+  today,
   start,
   due,
   onChange,
   disabled,
 }: {
+  today: string;
   start: string | null;
   due: string | null;
   disabled: boolean;
@@ -260,6 +287,8 @@ export function ProjectPeriodFields({
           <Calendar
             key={active}
             value={active === "start" ? start : due}
+            today={today}
+            restrictPast={active === "start"}
             label={active === "start" ? "Início previsto" : "Término previsto"}
             disabled={disabled}
             onSelect={(value) => {
