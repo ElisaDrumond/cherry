@@ -1,6 +1,6 @@
 # 04 — Domain Model
 
-Estado: modelo lógico de referência; schema físico inicial implementado na FND-04, com limites e diferenças registrados abaixo. Nomenclatura de código em inglês.
+Estado: modelo lógico refinado na PLN-00 (contratos propostos para revisão); schema físico inicial implementado na FND-04 e evoluído na Foundation, com limites e diferenças registrados abaixo. Nenhuma migration de Planning nesta revisão. Nomenclatura de código em inglês.
 
 ## Modelo lógico
 
@@ -31,9 +31,9 @@ Todas as entidades pertencentes à conta têm ownerId ou relação obrigatória 
 | User | id, email, timezone, locale |
 | AuthIdentity | id, userId, provider, issuer, subject, verifiedEmail?, linkedAt |
 | AuthSession | id, userId, expiresAt, revokedAt? (representação lógica, pode ser gerenciada pelo provedor) |
-| Area | id, ownerId, name, color, position |
-| Project | id, ownerId, areaId?, title, objective, description?, startDate?, dueDate?, priority, status |
-| ActionPlan | id, ownerId, projectId, title, description?, dueDate?, position, status |
+| Area | id, ownerId, name, color?, position, archivedAt? |
+| Project | id, ownerId, areaId?, title, objective?, description?, color?, início/término previstos (opcionais, com precisão), priority?, status |
+| ActionPlan | id, ownerId, projectId, title, description?, início/término previstos (opcionais, com precisão), position, status |
 | Task | id, ownerId, actionPlanId?, title, notes?, estimateMinutes?, dueDate?, priority, archivedAt? |
 | ChecklistItem | id, taskId, label, position |
 | RecurrenceRule | id, taskId, frequency, interval, weekdays?, monthDay?, startDate, endDate?, timezone, ruleVersion |
@@ -49,12 +49,21 @@ Cardinalidade Session→EventMapping permite histórico de conexões; apenas um 
 
 ## Estados
 
-- Projeto/plano: `ACTIVE`, `COMPLETED`, `ARCHIVED`. Conclusão explícita; progresso sozinho não altera estado.
+- Projeto/plano: `PLANNED`, `ACTIVE`, `PAUSED`, `COMPLETED`, `ARCHIVED` (PLANNED e PAUSED ainda não existem no schema físico). Transição explícita pelo usuário, inclusive início, pausa, reabertura e restauração; datas ou progresso sozinho não alteram estado. Arquivados não são excluídos. Restaurar seleciona um estado não arquivado explicitamente; não guardar estado anterior duplicado sem necessidade. Transições não mudam filhos automaticamente; impactos sobre sessões futuras exigem revisão e confirmação. Novas criações podem selecionar PLANNED ou ACTIVE (ACTIVE por padrão, preservando baseline); restante por transição explícita.
+- Área: ativa quando `archivedAt` é nulo, arquivada quando preenchido; restauração limpa o campo. Projetos previamente vinculados mantêm a relação e sua cor herdada; não aceitar novas atribuições para área arquivada. Projeto ativo pode continuar sem área.
 - Ocorrência: `TODO`, `IN_PROGRESS`, `DONE`, `CANCELLED`. Atrasada é condição derivada, não estado armazenado.
 - Sessão: `SCHEDULED`, `CANCELLED`. Passagem do tempo não conclui nem comprova trabalho.
 - Sync: `LOCAL_ONLY`, `PENDING`, `SYNCED`, `FAILED`, `CONFLICT`. Estado independente do estado da sessão.
 
 Reabrir `DONE` remove `completedAt` atual, preservando histórico de transição. Cancelar tarefa/ocorrência exige revisão de sessões futuras; não apagar sessões históricas.
+
+## Períodos previstos e estimativas — PLN-00
+
+Início/término de projetos e planos são fronteiras opcionais de planejamento civil (`DAY` ou `MONTH` na primeira entrega), não instantes ou reservas. Usar as datas existentes como âncoras de calendário, acrescidas de precisão explícita por fronteira: dia exato mantém data, mês usa âncora canônica no primeiro dia somente internamente, com precisão MONTH. Interpretar mensal como intervalo de primeiro a último dia; não retornar nem exibir a âncora como data escolhida. Data e precisão são ambas nulas ou ambas preenchidas; datas legadas não nulas migram como DAY. Duas fronteiras podem representar um período (inclusive vários meses), e dias exatos podem delimitar uma quinzena. A precisão de mês não se aplica automaticamente a prazo de tarefa ou data de ocorrência, que continuam dias civis. Sem dependência do fuso para converter uma data civil em instante.
+
+Aceitar intervalo quando há pelo menos um início possível não posterior ao término possível. Rejeitar início definitivamente posterior ao fim, inclusive mês anterior invertido; comparações pai/filho com limites certamente incompatíveis emitem avisos, sem mudar dados de outros níveis. Se uma fronteira mensal se sobrepõe a outra, mostrar incerteza, não afirmar desvio exato. Prazo ausente não gera aviso inventado. A UI exibe a precisão registrada. Ver [ADR-014](adr/014-planning-contracts.md).
+
+Cor própria opcional do projeto, sem cópia da cor de área; efetiva = própria, senão da área vinculada (inclusive arquivada), senão marcador neutro de UI. Prioridade opcional de projeto e tarefa (`LOW`, `MEDIUM`, `HIGH`, ou null); não herdar prioridade de pai. Estimativa opcional em minutos inteiros positivos (inclusive 1–29), sem mínimo de sessão aplicado à tarefa.
 
 ## Recorrências
 
@@ -76,7 +85,9 @@ Gerar ocorrências em horizonte móvel de 90 dias (proposta), com índice único
 
 Por intervalo de relatório: `done / eligible`, em que elegíveis são ocorrências previstas ou com prazo no intervalo, sem canceladas; ocorrências únicas sem data são listadas separadamente. Deduplicar ocorrência mesmo se houver várias sessões. Sem elegíveis: mostrar “sem atividades”, não 100%. Na visão de projeto, destacar intervalo usado (ex.: mês atual) e manter conclusão estratégica explícita, pois séries sem fim não têm percentual global definitivo.
 
-Tempo planejado = duração das sessões não canceladas no intervalo, recortadas aos limites. Tempo realizado exige registro explícito futuro; não inferir pela passagem do tempo.
+Estimativas de trabalho (Planning): somar `Task.estimateMinutes` uma vez por ocorrência elegível não cancelada, sem duplicar por checklist ou sessão. Total estimado inclui DONE; restante inclui TODO e IN_PROGRESS. Contabilizar e expor número de ocorrências sem estimativa no total e no restante; soma parcial conhecida não representa duração total se houver desconhecidas. Para relatório por datas, usar o mesmo intervalo de elegibilidade de progresso, distinguindo ocorrências únicas sem data em subtotal próprio; para visão geral sem recorrência, a soma inclui as ocorrências únicas sem data, explícitas. Se houver recorrência, exigir intervalo explícito; não estimar ocorrências fora do horizonte materializado sem regra/resultado comprovados. Ocorrências arquivadas/históricas não são apagadas; filtros e intervalo ficam visíveis. A estimativa é a atual da tarefa, não um registro histórico de tempo realizado. Não persistir agregados duplicados; definir DTO final na PLN-09.
+
+Tempo agendado (Execution) = duração das sessões não canceladas no intervalo, recortadas aos limites; não confundir com estimado. Tempo realizado exige registro explícito futuro; não inferir pela passagem do tempo. Blocos de foco com várias tarefas são direção aprovada para Execution: hoje cada Session referencia uma única ocorrência; avaliar associação/capacidade/mapeamento de evento único e restrição de não sobreposição naquela fase. Não alterar a relação durante Planning.
 
 ## Invariantes de identidade
 
@@ -118,8 +129,8 @@ A fonte canônica dos modelos é `apps/api/prisma/schema.prisma`; o histórico e
 - UUIDs são gerados pelo PostgreSQL (`gen_random_uuid()`). Datas civis usam `DATE`, instantes `TIMESTAMPTZ(3)` e horários locais de disponibilidade `TIME(0)`, sempre com timezone armazenado separadamente. A futura camada de aplicação deve validar identificadores IANA e interpretar horários civis explicitamente. O banco não resolve políticas de DST, séries ou janelas que cruzam a meia-noite.
 - `createdAt` e `updatedAt` têm valor inicial no banco. `@updatedAt` é mantido pelo Prisma; SQL externo deve atualizar esse campo explicitamente. `version` positiva é armazenada nos recursos editáveis, mas sua comparação e incremento atômicos pertencem aos futuros casos de uso; não há controle otimista automático nesta entrega.
 - FKs `Restrict` em exclusão e atualização preservam associações e histórico; nenhum filho é apagado em cascata. Arquivamento/cancelamento usam os campos e estados documentados. Exclusão de conta e retenção exigirão operação explícita, ordenada e transacional após aprovação da política; não confundir `Restrict` com exclusão de conta já implementada.
-- E-mail é contato, sem chave única para identidade externa ou vínculo automático. A identidade externa é única por `(issuer, subject)`. Prioridade permanece texto opcional, pois a enumeração completa ainda não foi aprovada; provedor de identidade também permanece texto, sem antecipar uma lista de provedores.
-- Os estados aprovados de planejamento, ocorrência, sessão e sincronização são enums; frequência é `DAILY`, `WEEKLY` ou `MONTHLY`. Não há estado derivado de atraso ou encerramento por passagem do tempo.
+- E-mail é contato, sem chave única para identidade externa ou vínculo automático. A identidade externa é única por `(issuer, subject)`. Na Foundation, prioridade permanece texto opcional; enumeração lógica LOW/MEDIUM/HIGH foi aprovada na PLN-00, ainda sem migration. Provedor de identidade permanece texto, sem antecipar uma lista de provedores.
+- Os estados da Foundation de planejamento, ocorrência, sessão e sincronização são enums; frequência é `DAILY`, `WEEKLY` ou `MONTHLY`. A aprovação posterior de PLANNED/PAUSED não altera este snapshot do schema. Não há estado derivado de atraso ou encerramento por passagem do tempo.
 
 ### Garantias no banco
 
@@ -148,3 +159,7 @@ Migration adicional `20261217000300_authentication`; as duas anteriores permanec
 AuthIdentity continua a fonte de métodos e preserva unicidade `(issuer, subject)`; índice `(provider, subject)` adapta o lookup da biblioteca aos dois provedores suportados. Google usa issuer canônico `https://accounts.google.com` e subject validado; e-mail usa `urn:cherry:email` e UUID interno após prova do endereço. Trigger impede alteração de proprietário, issuer, subject ou provider. Campos de compatibilidade do adapter para tokens/senha são opcionais; CHECK SQL obriga segredos Google e senha a permanecerem NULL.
 
 AuthStore implementa o armazenamento autoritativo de sessões delegado à biblioteca: chave HMAC, valor cifrado, expiração e contador atômico de abuso. ownerId/sessionId/sessionCreatedAt são metadados para gerenciar sessões próprias; não contêm o token de sessão. Não há tabela AuthSession duplicada. Não confundir a sessão de login com Session de planejamento. O consumo de verificação usa DELETE RETURNING; remoção de métodos serializa no User via FOR UPDATE e impede remover o último. Vinculação requer prova e sessão recente. Ver [ADR-012](adr/012-authentication-provider.md).
+
+### Evolução prevista (PLN-00; sem migration)
+
+O schema atual de Area não tem archivedAt; introduzir somente na PLN-01, nulo para todos os registros existentes, validar upgrade e FKs preservadas. Project não tem color e ActionPlan não tem início; ambos precisam de precisão por fronteira e de PLANNED/PAUSED no enum compartilhado. Evoluir cada recurso em sua issue, sem antecipar entidades ou migrar duas vezes o mesmo estado. Manter default ACTIVE e dados legados; validar restrições e compatibilidade de clientes. Prioridade hoje é String? em Project/Task; validar enum lógico em cada fronteira antes de eventual conversão física; não coerçar valores legados desconhecidos sem diagnóstico e decisão. Não modificar migrations aplicadas.

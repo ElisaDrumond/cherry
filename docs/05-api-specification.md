@@ -1,10 +1,10 @@
 # 05 — API Specification
 
-Estado: autenticação e leitura mínima implementadas na FND-05 conforme seção específica abaixo; os demais contratos REST são preliminares. Gerar OpenAPI a partir dos DTOs e validar no CI durante a evolução dos contratos.
+Estado: autenticação e leitura mínima implementadas na FND-05 conforme seção específica abaixo; contratos de Planning refinados na PLN-00 (proposta técnica para revisão, não implementados); demais contratos REST são preliminares. Gerar OpenAPI a partir dos DTOs e validar no CI durante a evolução dos contratos.
 
 Exceção implementada na FND-03: `GET /api/v1/health` retorna HTTP 200 com `{"status":"ok"}`, sem autenticação ou detalhes internos. Verifica apenas a resposta da API, sem consultar banco ou integrações. Os contratos de negócio abaixo permanecem preliminares.
 
-Base: `/api/v1`. JSON UTF-8. Autenticação de sessão da Cherry; autorização Calendar não substitui identidade. Identificadores UUID. Datas RFC 3339 com offset quando instante; `YYYY-MM-DD` para datas civis. Listas paginadas por cursor estável (`limit` padrão 25, máximo 100, propostos).
+Base: `/api/v1`. JSON UTF-8. Autenticação de sessão da Cherry; autorização Calendar não substitui identidade. Identificadores UUID. Datas RFC 3339 com offset quando instante; `YYYY-MM-DD` para dias civis; mês previsto de projeto/plano `YYYY-MM`, sem expansão em resposta para dia inventado. Listas de Planning paginadas por cursor estável (`limit` padrão 25, máximo 100).
 
 ## Endpoints
 
@@ -36,12 +36,12 @@ E-mail sintaticamente inválido/token malformado/UUID inválido retorna 400 (pro
 | GET | /me | Perfil e preferências |
 | PATCH | /me | Atualizar preferências |
 | GET/POST | /areas | Listar/criar área |
-| PATCH/DELETE | /areas/{id} | Editar/arquivar área sem excluir projetos |
+| GET/PATCH | /areas/{id} | Detalhe/editar/arquivar/restaurar via PATCH; sem excluir projetos |
 | GET/POST | /projects | Listar/criar projeto |
-| GET/PATCH/DELETE | /projects/{id} | Detalhe/editar/arquivar |
+| GET/PATCH | /projects/{id} | Detalhe/editar/transicionar status explicitamente, incluindo arquivar/restaurar |
 | GET/POST | /projects/{id}/plans | Listar/criar planos |
-| PATCH/DELETE | /plans/{id} | Editar/arquivar plano |
-| GET/POST | /tasks | Listar/criar tarefas; `planId=null` representa Inbox |
+| PATCH | /plans/{id} | Editar/transicionar status; sem exclusão física |
+| GET/POST | /tasks | Listar/criar tarefas; `actionPlanId=null` representa Inbox |
 | GET/PATCH/DELETE | /tasks/{id} | Detalhe/editar/arquivar tarefa |
 | PUT | /tasks/{id}/recurrence | Definir regra com escopo de mudança |
 | GET | /occurrences | Filtrar por intervalo, projeto, status |
@@ -64,6 +64,33 @@ E-mail sintaticamente inválido/token malformado/UUID inválido retorna 400 (pro
 | DELETE | /me | Solicitar exclusão de conta, com reautenticação |
 
 Os contratos semânticos de identidade estão abaixo; rotas concretas, callbacks, estratégia de sessão/refresh e execução de exportação serão validados junto ao provedor. Recursos de checklist podem integrar DTO de tarefa e estado de ocorrência no MVP.
+
+## Contratos de Planning — PLN-00 (propostos para revisão)
+
+Reutilizar AuthGuard global (sessão, Origin e Cache-Control). Owner obtido exclusivamente de AuthenticatedRequest.userId; nenhum ownerId de cliente aceito nas mutações. Todas as consultas e relacionamentos filtram proprietário antes de responder; FK composta não substitui autorização. Usar DTOs explícitos validados em runtime, não retornar Prisma cru; campos desconhecidos são rejeitados. Acesso sem sessão 401, Origin inválida 403, recurso inexistente/alheio 404 sem distinção. JSON, UUID e payload inválidos 400 (preservar GET /projects/:id inválido com 404 como contrato histórico). Erros sanitizados no filtro global: não retornar dados privados. Versionamento otimista: PATCH exige version positiva esperada no corpo; atualizar atomicamente com id+ownerId+version e incrementar. Recurso inexistente/alheio 404; estado obsoleto próprio 409 (UI oferece atualizar e rever edição, sem sobrescrever). Sem If-Match paralelo nesta fase. Ver [ADR-014](adr/014-planning-contracts.md).
+
+### Áreas — PLN-01
+
+| Método | Rota /api/v1 | Entrada e resultado |
+|---|---|---|
+| GET | /areas | query state=active (padrão) / archived / all, limit e cursor; 200 com {items, nextCursor} |
+| POST | /areas | {name, color?, position?}; 201 com AreaDto; área inicialmente ativa |
+| GET | /areas/:id | 200 com AreaDto própria, inclusive arquivada |
+| PATCH | /areas/:id | {version, name?, color?, position?, archived?}; 200 com AreaDto atualizada |
+
+AreaDto: id, name, color (string #RRGGBB ou null), position (inteiro de 0 a 2147483647), archivedAt (instante RFC 3339 ou null), createdAt, updatedAt, version. Não retornar ownerId como autoridade de UI. Nome trim não vazio (limite técnico inicial 120 caracteres, a validar na revisão); não impor unicidade de nome sem requisito. Cor opcional/null; paleta existente na interface; validar formato HEX e normalizar maiúsculas. position padrão 0, desempate por id. PATCH exige pelo menos um campo alterável além da versão; omitir mantém valor, null só em color. archived=true preenche archivedAt pelo servidor se não arquivada; false restaura limpando; cliente não fornece timestamp. Não usar DELETE nem excluir fisicamente nesta entrega. Projetos vinculados permanecem intactos; na PLN-02, impedir novas atribuições à área arquivada (409 para área própria arquivada) preservando associação existente. Serializar as duas operações concorrentes (arquivar e atribuir) no mesmo recurso de área em transação na PLN-02, evitando check-then-write vulnerável a corrida. Sem cascade, nem alterar versão dos projetos ao mudar a cor da área.
+
+Paginação: query limit inteiro 1–100, padrão 25; ordem (position, id) ascendente com cursor opaco representando chave e filtro selecionado; validar payload/tipo/filtro, sem confiar nele para autorizar. Devolver nextCursor null no fim. Sem promessa de snapshot entre páginas editadas; após mutação recarregar a lista. Não retornar total/count adicional sem consumidor. POST não deve ser repetido automaticamente após timeout; verificar lista antes de reenviar (idempotency keys com persistência somente quando política e caso sensível forem definidos).
+
+### Projetos e planos — PLN-02/03
+
+Preservar GET /projects/:id já existente (id, title, status, mesmo filtro de owner); expandir contrato na PLN-02 sem rota concorrente no controller de autenticação. Projeto cria com title obrigatório; areaId, objective, description, color, priority, startDate e dueDate opcionais/null. Plano cria em projeto próprio, com title, description?, position?, startDate?, dueDate?. Início e término de ambos aceitam null, dia YYYY-MM-DD ou mês YYYY-MM sem dia inventado; converter para representação de domínio com precisão explícita. Entrada de mês inválido, dia impossível ou início definitivamente posterior ao fim: 400. Divergência entre datas de pai/filho gera aviso não bloqueante; DTO de avisos finalizado na issue que tiver consumidor. Ao editar datas não deslocar outros registros. Título trim não vazio; validar limites na issue, sem inventar valores padrão em opcionais.
+
+Status de criação PLANNED ou ACTIVE (ACTIVE default); PATCH status permite transição explícita entre cinco estados do domínio; restauração seleciona estado não arquivado. Projetos/planos arquivados não entram no filtro padrão; listagens filtram área própria/status, com opção sem área e acesso a arquivados. Cor de projeto efetiva é derivada e não persistida separadamente. priority null/LOW/MEDIUM/HIGH independente de tarefa. Quando existir impacto em sessões futuras, apresentar impacto e confirmar antes de cancelamento/replanejamento; a implementação da transição não pode apagar ou cancelar sessões automaticamente, e o contrato de confirmação/impacto deverá ser fechado na issue responsável. Não avançar Execution.
+
+### Tarefas, ocorrências e agregados — PLN-04 a PLN-09
+
+Contrato de tarefa preserva actionPlanId opcional (Inbox), estimateMinutes inteiro positivo ou null, priority opcional independente, prazo civil. Checklist por ocorrência e ocorrência única single criada atomicamente com tarefa; DTOs e alterações de série definidos nas issues correspondentes. Estado, conclusão, reabertura/cancelamento e histórico são distintos de agenda. PLN-09 retorna agregado de estimativas conhecidas, contagem sem estimativa e restante por projeto/plano com intervalo explícito quando houver recorrência; métricas sem dados não inventam zero completo. Estimativas não são o tempo agendado/realizado. Não antecipar API de bloco de foco.
 
 ## Exemplo — criar tarefa
 
@@ -118,7 +145,7 @@ Resposta ilustrativa `201 Created`:
 
 400 payload inválido; 401 não autenticado; 403 ação sem permissão; 404 recurso ausente/não pertencente ao usuário; 409 conflito de agenda ou edição concorrente; 422 regra de negócio inválida; 429 rate limit; 503 dependência temporariamente indisponível. Não expor stacktrace.
 
-PATCH utiliza `version` esperada (ou If-Match, padronizar em ADR); divergência retorna 409 ou 412 conforme contrato final. Repetição de chave idempotente com mesmo corpo retorna resultado anterior; corpo divergente retorna 409. Operações destrutivas com impacto em sessões devem exigir confirmação e listar impacto antes de aplicar.
+PATCH de Planning utiliza `version` esperada no payload e conflito retorna 409 conforme a seção PLN-00; demais módulos ainda devem refinar seus contratos. Repetição de chave idempotente com mesmo corpo retorna resultado anterior; corpo divergente retorna 409. Operações destrutivas com impacto em sessões devem exigir confirmação e listar impacto antes de aplicar.
 
 ## Contratos de identidade (propostos)
 

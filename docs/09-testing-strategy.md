@@ -96,3 +96,17 @@ Remove-Item Env:CHERRY_BROWSER_TESTS
 Opcionalmente defina `CHERRY_BROWSER_EXECUTABLE` com o executável Chromium/Chrome. Windows usa o Chrome de Program Files por padrão; Linux usa `google-chrome` no PATH. O modo é exclusivo do runner isolado; não modifica a autenticação da aplicação.
 
 Em PR: lint, typecheck, unitários, integração, build. Em merge/staging: E2E, verificação de migrations, smoke tests. Antes de release: jornadas críticas, acessibilidade manual, revisão de dependências, ensaio de restauração e testes externos Google aplicáveis. Falhas em cenários P0 bloqueiam release. Cobertura quantitativa inicial a definir; priorizar invariantes e caminhos de falha em vez de porcentagem isolada.
+
+## Planejamento de cobertura — PLN-00
+
+Testes a implementar conforme issues, não evidência de execução nesta definição documental:
+
+| Issue | Cenários específicos além da matriz existente |
+|---|---|
+| PLN-01 | Criar/listar/editar/arquivar/restaurar Area; opção sem cor, lista vazia/paginada, entrada inválida, ownerId forjado, 401/403/404, duas edições concorrentes com uma versão vencedora, upgrade sem alterar projetos vinculados, teclado/mobile e regressão de login/conta |
+| PLN-02/03 | Projeto sem área, cor própria/herdada/neutra; arquivada impede nova atribuição e preserva relação existente; datas dia/mês válidas/inválidas, ano bissexto, round-trip sem dia fictício, intervalos impossíveis e avisos de incompatibilidade sem mutação de filhos, PLANNED não inicia por relógio, restauração/reabertura/status explícitos, acesso cruzado e compatibilidade GET existente |
+| PLN-04/05 | Tarefa sem prazo/estimativa/prioridade; minutos abaixo de 30 aceitos e zero rejeitado; ocorrência single atômica, estados/checklist independentes, conflito de versão, não efetuar cancelamento silencioso |
+| PLN-06/07 | T-04/T-05/T-06/T-07, após aprovação das políticas de recorrência |
+| PLN-08/09 | Mover Inbox sem perder dados, filtros e UI acessível; somas conhecidas, contagem sem estimativa, restante, elegibilidade temporal, recorrência com intervalo, DONE/canceladas, sem duplicação por checklist/sessão, sem inferência de tempo realizado |
+
+Os testes de banco existentes são baseline de integridade, não prova de novos endpoints. CI/CodeQL permanecem intactos; atualizações de documentação não equivalem a testes de novas funcionalidades. Validar com runner atual antes de adicionar dependências ou ferramentas.
