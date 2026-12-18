@@ -1,6 +1,6 @@
 # 04 — Domain Model
 
-Estado: modelo lógico refinado na PLN-00 (contratos propostos para revisão); schema físico inicial implementado na FND-04 e evoluído na Foundation, com limites e diferenças registrados abaixo. Nenhuma migration de Planning nesta revisão. Nomenclatura de código em inglês.
+Estado: modelo lógico refinado na PLN-00 (contratos aprovados como baseline, não implementados); schema físico inicial implementado na FND-04 e evoluído na Foundation, com limites e diferenças registrados abaixo. Nenhuma migration de Planning nesta revisão. Nomenclatura de código em inglês.
 
 ## Modelo lógico
 

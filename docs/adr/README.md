@@ -39,7 +39,7 @@ Status: Accepted — baseline e escopo aprovados pela mantenedora em 16/12/2026.
 
 ## Refinamento Planning — PLN-00
 
-[ADR-014](014-planning-contracts.md): precisão civil de mês/dia, concorrência versionada e migrações incrementais de Planning. Regras de produto aprovadas; solução técnica proposta para revisão da mantenedora no PR da PLN-00.
+[ADR-014](014-planning-contracts.md): precisão civil de mês/dia, concorrência versionada e migrações incrementais de Planning. Regras de produto e direção técnica aprovadas pela mantenedora na PLN-00; implementação ainda não validada.
 
 ## Decisões abertas
 

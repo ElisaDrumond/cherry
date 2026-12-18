@@ -42,7 +42,7 @@ A documentação está em português; nomes de arquivos, identificadores de cód
 3. Atualizar os documentos afetados no mesmo pull request que modifica contratos ou regras.
 4. Não tratar exemplos e propostas como comportamento já implementado.
 
-Foundation concluída em 17/12/2026; assets vetoriais, contraste, tamanhos e integração aprovados. Licenças das fontes documentadas; registro de marca e hospedagem de produção permanecem pendentes. A estrutura frontend está descrita na arquitetura (#35). Planning v0.2 foi refinada na PLN-00 (#37), com baseline funcional em [PRD](docs/02-product-requirements.md), contratos de [API](docs/05-api-specification.md) e [ADR-014](docs/adr/014-planning-contracts.md) para revisão; funcionalidades e migrations serão entregues nas issues do épico #12.
+Foundation concluída em 17/12/2026; assets vetoriais, contraste, tamanhos e integração aprovados. Licenças das fontes documentadas; registro de marca e hospedagem de produção permanecem pendentes. A estrutura frontend está descrita na arquitetura (#35). Planning v0.2 foi refinada na PLN-00 (#37), com baseline funcional em [PRD](docs/02-product-requirements.md), contratos de [API](docs/05-api-specification.md) e [ADR-014](docs/adr/014-planning-contracts.md) aprovados como baseline; funcionalidades e migrations serão entregues nas issues do épico #12.
 
 ## Desenvolvimento local
 

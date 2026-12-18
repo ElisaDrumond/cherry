@@ -1,13 +1,13 @@
 # ADR-014 — Contratos e precisão temporal de Planning
 
-Status: Proposed (regras de produto aceitas; escolhas técnicas aguardam revisão do PR)
+Status: Accepted — regras de produto e direção técnica aprovadas pela mantenedora na PLN-00
 Data: 2026-12-17
 
 ## Contexto
 
 PLN-00 (#37): a mantenedora aprovou hierarquia e Inbox, período previsto aproximado ou exato, cinco estados explícitos de projeto/plano, estimativas por tarefa e agregação, cor própria/herdada, arquivamento preservando histórico e navegação cards/lista. A API atual só tem leitura mínima de projeto; AuthGuard global protege rotas. Area não tem arquivamento, Project não tem cor, ActionPlan não tem início, enum atual não tem PLANNED/PAUSED. Há campos DATE, version, FKs compostas e migrations com integridade já testadas. Nenhum desses campos novos está implementado.
 
-## Decisão proposta
+## Decisão
 
 1. Representar fronteiras civis de planejamento por dia/mês e precisão explícita, usando DATE existente como âncora canônica no mês e preservando precisão na resposta e na interface. Datas legadas não nulas são DAY. Null significa ausência, jamais data presumida. API e regras detalhadas nas seções PLN-00 de Domínio e API; não converter dia civil em instante nem armazenar string de apresentação como fonte temporal.
 2. Concorrência otimista nos recursos Planning: versão esperada em payload, comparação e incremento em uma escrita atômica filtrada pelo proprietário; 409 no conflito próprio. Session/guard e Origin existentes continuam autoritativos; não expor dados ORM nem aceitar ownerId do cliente. Paginação keyset (position,id) de áreas, limit 25/100, sem antecipar bibliotecas.
@@ -26,4 +26,4 @@ PLN-00 (#37): a mantenedora aprovou hierarquia e Inbox, período previsto aproxi
 
 ## Consequências e evidência
 
-O modelo lógico/contratos estão documentados; sem alteração executável na PLN-00. Revisar decisão com mantenedora, implementar cada migração com testes de versões/isolamento, preservar leitura mínima anterior e provar round-trip dia/mês sem dia fictício. Atualizar este ADR ou registrar decisão substituta se a implementação mostrar necessidade. Ver [Domínio](../04-domain-model.md), [API](../05-api-specification.md) e [PRD](../02-product-requirements.md). Pendente aprovação do PR documental; decisão não comprova implementação.
+O modelo lógico/contratos estão documentados; sem alteração executável na PLN-00. Implementar cada migração com testes de versões/isolamento, preservar leitura mínima anterior e provar round-trip dia/mês sem dia fictício. Atualizar este ADR ou registrar decisão substituta se a implementação mostrar necessidade. Ver [Domínio](../04-domain-model.md), [API](../05-api-specification.md) e [PRD](../02-product-requirements.md). Aprovação explícita da mantenedora em 17/12/2026; merge condicionado aos checks. Decisão não comprova implementação.
