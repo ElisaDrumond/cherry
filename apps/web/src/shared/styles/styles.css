@@ -703,3 +703,75 @@ body {
     transform: none;
   }
 }
+
+/* Planning areas: use the existing shell and controls. */
+.cherry-areas {
+  scroll-margin-top: var(--space-4);
+}
+
+.cherry-area-form {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-panel);
+}
+
+.cherry-area-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: var(--space-3);
+}
+
+.cherry-area-field,
+.cherry-area-filter {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-2);
+}
+
+.cherry-area-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.cherry-area-name {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.cherry-area-marker {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 50%;
+  background: var(--surface-200);
+}
+
+.cherry-areas-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cherry-area-record > .cherry-area-actions {
+  flex: 0 1 auto;
+}
+
+@media (max-width: 540px) {
+  .cherry-area-actions,
+  .cherry-area-record > .cherry-area-actions {
+    width: 100%;
+  }
+
+  .cherry-area-actions .cherry-button {
+    flex: 1 1 auto;
+  }
+}

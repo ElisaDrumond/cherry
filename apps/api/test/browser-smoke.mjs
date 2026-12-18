@@ -445,6 +445,43 @@ try {
     ),
     true,
   );
+  await waitFor("document.querySelector('#planning-areas')?.textContent.includes('Nenhuma área')");
+  await click("Nova área");
+  await waitFor("Boolean(document.querySelector('#area-name'))");
+  await evaluate("document.querySelector('#area-name').focus()");
+  await command("Input.insertText", { text: "Área de teste" });
+  await evaluate("document.querySelector('.cherry-area-form').requestSubmit()");
+  await waitFor("document.querySelector('.cherry-areas-list')?.textContent.includes('Área de teste')");
+  await evaluate("document.querySelector('[aria-label=\"Editar Área de teste\"]').click()");
+  await waitFor("Boolean(document.querySelector('#area-name'))");
+  await evaluate("document.querySelector('#area-name').focus(); document.querySelector('#area-name').select()");
+  await command("Input.insertText", { text: "Área atualizada" });
+  await evaluate("document.querySelector('.cherry-area-form').requestSubmit()");
+  await waitFor("document.querySelector('.cherry-areas-list')?.textContent.includes('Área atualizada')");
+  await evaluate("document.querySelector('[aria-label=\"Arquivar Área atualizada\"]').click()");
+  await waitFor("document.querySelector('#planning-areas')?.textContent.includes('Nenhuma área')");
+  await evaluate(`
+    (() => {
+      const filter = document.querySelector("#area-filter");
+      filter.value = "archived";
+      filter.dispatchEvent(new Event("change", { bubbles: true }));
+    })()
+  `);
+  await waitFor("Boolean(document.querySelector('[aria-label=\"Restaurar Área atualizada\"]'))");
+  await evaluate("document.querySelector('[aria-label=\"Restaurar Área atualizada\"]').click()");
+  await waitFor("document.querySelector('#planning-areas')?.textContent.includes('Nenhuma área arquivada')");
+  await evaluate(`
+    (() => {
+      const filter = document.querySelector("#area-filter");
+      filter.value = "active";
+      filter.dispatchEvent(new Event("change", { bubbles: true }));
+    })()
+  `);
+  await waitFor("document.querySelector('.cherry-areas-list')?.textContent.includes('Área atualizada')");
+  assert.equal(
+    await evaluate("document.documentElement.scrollWidth <= innerWidth"),
+    true,
+  );
   await evaluate(`
     window.originalCherryFetch = window.fetch;
     window.fetch = async (...args) => {
@@ -520,7 +557,7 @@ try {
   );
   assert.deepEqual(errors, []);
   console.info(
-    "Chrome smoke passed: email request, prefetch-safe confirmation, private session, revocation, expiry, logout and mobile layout. Email boundary controlled; no real Google login.",
+    "Chrome smoke passed: email request, prefetch-safe confirmation, private session, revocation, expiry, logout, areas CRUD/archive and mobile layout. Email boundary controlled; no real Google login.",
   );
 } finally {
   socket?.close();

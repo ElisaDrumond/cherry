@@ -269,6 +269,7 @@ export function useAuthentication() {
 
   return {
     user,
+    endSession,
     methods,
     sessions,
     isGoogleEnabled,

@@ -1,0 +1,128 @@
+import { useEffect, useRef, useState } from "react";
+import { AuthError } from "../../shared/api/http";
+import { createArea, listAreas, updateArea } from "./areas-api";
+import type { Area, AreaFields, AreaPage, AreaState } from "./areas-api";
+
+type LoadResult = {
+  key: string;
+  page: AreaPage | null;
+  error: string;
+};
+
+export function useAreas(onSessionEnded: () => void) {
+  const [filter, setFilter] = useState<AreaState>("active");
+  const [cursors, setCursors] = useState<(string | null)[]>([null]);
+  const [revision, setRevision] = useState(0);
+  const [result, setResult] = useState<LoadResult | null>(null);
+  const [pending, setPending] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [mutationError, setMutationError] = useState("");
+  const actionLock = useRef(false);
+  const mounted = useRef(false);
+  const cursor = cursors.at(-1) ?? null;
+  const key = JSON.stringify([filter, cursor, revision]);
+  const current = result?.key === key ? result : null;
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    listAreas(filter, cursor)
+      .then((page) => {
+        if (active) setResult({ key, page, error: "" });
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        if (error instanceof AuthError && error.status === 401) {
+          onSessionEnded();
+          return;
+        }
+        setResult({
+          key,
+          page: null,
+          error: "Não foi possível carregar as áreas. Tente novamente.",
+        });
+      });
+    return () => {
+      active = false;
+    };
+  }, [cursor, filter, key, onSessionEnded]);
+
+  function reload() {
+    setCursors([null]);
+    setRevision((value) => value + 1);
+  }
+
+  async function mutate(action: () => Promise<Area>, success: string) {
+    if (actionLock.current) return false;
+    actionLock.current = true;
+    setPending(true);
+    setNotice("");
+    setMutationError("");
+    try {
+      await action();
+      if (!mounted.current) return false;
+      setNotice(success);
+      reload();
+      return true;
+    } catch (error) {
+      if (!mounted.current) return false;
+      if (error instanceof AuthError && error.status === 401) {
+        onSessionEnded();
+      } else if (
+        error instanceof AuthError &&
+        (error.status === 404 || error.status === 409)
+      ) {
+        setMutationError(
+          "Esta área mudou ou não está mais disponível. Revise a lista atualizada e tente novamente.",
+        );
+        reload();
+      } else {
+        setMutationError(
+          "Não foi possível confirmar a alteração. Atualize a lista antes de tentar novamente.",
+        );
+        reload();
+      }
+      return false;
+    } finally {
+      actionLock.current = false;
+      if (mounted.current) setPending(false);
+    }
+  }
+
+  return {
+    filter,
+    page: current?.page ?? null,
+    loadError: current?.error ?? "",
+    loading: current === null,
+    pending,
+    notice,
+    mutationError,
+    hasPrevious: cursors.length > 1,
+    changeFilter: (state: AreaState) => {
+      setFilter(state);
+      reload();
+    },
+    next: () => {
+      const next = current?.page?.nextCursor;
+      if (next) setCursors((history) => [...history, next]);
+    },
+    previous: () => setCursors((history) => history.slice(0, -1)),
+    reload,
+    save: (fields: AreaFields, area?: Area) =>
+      mutate(
+        () => (area ? updateArea(area, fields) : createArea(fields)),
+        area ? "Área atualizada." : "Área criada.",
+      ),
+    archive: (area: Area) =>
+      mutate(
+        () => updateArea(area, { archived: !area.archivedAt }),
+        area.archivedAt ? "Área restaurada." : "Área arquivada.",
+      ),
+  };
+}

@@ -35,7 +35,9 @@ export function Layout({
       <aside className="cherry-sidebar">
         <img className="cherry-wordmark" src={logoInverse} alt="Cherry" />
         {isAuthenticated ? (
-          <nav className="cherry-nav" aria-label="Minha conta">
+          <nav className="cherry-nav" aria-label="Navegação principal">
+            <p className="cherry-eyebrow">Planejamento</p>
+            <a href="#planning-areas">Áreas</a>
             <p className="cherry-eyebrow">Minha conta</p>
             <a href="#auth-title">Visão geral</a>
             <a href="#auth-methods">Métodos de entrada</a>

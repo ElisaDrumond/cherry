@@ -4,6 +4,7 @@ import { ConnectedDevices } from "../account/ConnectedDevices";
 import { ConfirmEmailPanel } from "./ConfirmEmailPanel";
 import { SignInForm } from "./SignInForm";
 import { CalendarPoc } from "../calendar/CalendarPoc";
+import { AreasPanel } from "../planning/AreasPanel";
 import { Layout } from "../../shared/layouts/Layout";
 import { Snackbar } from "../../shared/ui/Snackbar";
 import { useAuthentication } from "./useAuthentication";
@@ -19,6 +20,7 @@ export function Authentication({
 }: AuthenticationProps) {
   const {
     user,
+    endSession,
     methods,
     sessions,
     isGoogleEnabled,
@@ -222,6 +224,7 @@ export function Authentication({
               onRevoke={revokeSession}
               onRefresh={refreshSessions}
             />
+            <AreasPanel key={user.id} onSessionEnded={endSession} />
           </>
         )}
       </section>
