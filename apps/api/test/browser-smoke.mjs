@@ -846,6 +846,13 @@ try {
   );
   await evaluate("document.querySelector('.cherry-calendar-clear').click()");
   await waitFor("!document.querySelector('#project-calendar')");
+  await evaluate("document.querySelector('#project-priority').click()");
+  await waitFor(
+    "document.querySelectorAll('#project-priority-options button .cherry-priority-dot').length === 4",
+  );
+  await evaluate(
+    "document.querySelector('#project-priority-options button[data-priority=MEDIUM]').click()",
+  );
   await click("Salvar projeto");
   await waitFor(
     "document.querySelector('.cherry-project-card')?.textContent.includes('Projeto de teste')",
@@ -864,6 +871,9 @@ try {
       "document.querySelector('.cherry-project-status').textContent",
     ),
     "Planejado",
+  );
+  await waitFor(
+    "document.querySelector('.cherry-project-priority[data-priority=MEDIUM]')?.textContent === 'Média'",
   );
   await click("Lista");
   await waitFor(

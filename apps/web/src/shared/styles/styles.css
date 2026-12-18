@@ -1219,7 +1219,8 @@ body {
   text-decoration: underline;
 }
 
-.cherry-project-status {
+.cherry-project-status,
+.cherry-project-priority {
   width: fit-content;
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-control);
@@ -1415,5 +1416,76 @@ body {
 }
 .cherry-calendar-clear {
   border-top: 1px solid var(--surface-200);
+  color: var(--brand-700);
+}
+
+.cherry-project-priority {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+.cherry-priority-dot {
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  flex: 0 0 10px;
+  border: 1px solid var(--control-border);
+  border-radius: 50%;
+}
+.cherry-priority-dot[data-priority="LOW"] {
+  background: var(--success-text);
+  border-color: var(--success-text);
+}
+.cherry-priority-dot[data-priority="MEDIUM"] {
+  background: var(--warning-text);
+  border-color: var(--warning-text);
+}
+.cherry-priority-dot[data-priority="HIGH"] {
+  background: var(--brand-700);
+  border-color: var(--brand-700);
+}
+.cherry-project-priority[data-priority="LOW"] {
+  background: var(--success-bg);
+  color: var(--success-text);
+}
+.cherry-project-priority[data-priority="MEDIUM"] {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+}
+.cherry-project-priority[data-priority="HIGH"] {
+  background: var(--error-bg);
+  color: var(--error-text);
+}
+.cherry-priority-options {
+  min-width: 0;
+  padding: var(--space-1);
+  border: 1px solid var(--brand-200);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  box-shadow: 0 4px 16px rgb(69 19 34 / 8%);
+}
+.cherry-priority-options:not([hidden]) {
+  display: grid;
+  gap: 2px;
+}
+.cherry-priority-options button {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  text-align: left;
+  gap: var(--space-3);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.cherry-priority-options button[aria-pressed="true"],
+.cherry-priority-options button:hover:not(:disabled) {
+  background: var(--surface-100);
+  color: var(--brand-900);
+}
+.cherry-priority-selected {
+  margin-left: auto;
   color: var(--brand-700);
 }

@@ -3,15 +3,11 @@ import type { FormEvent } from "react";
 import { Button } from "../../../shared/ui/Button";
 import { ColorPicker } from "../../../shared/ui/ColorPicker";
 import type { Area } from "../areas-api";
-import {
-  isPriority,
-  PRIORITY_LABELS,
-  PROJECT_STATUSES,
-  STATUS_LABELS,
-} from "./projects-api";
+import { isPriority, PROJECT_STATUSES, STATUS_LABELS } from "./projects-api";
 import type { Project, ProjectFields, ProjectStatus } from "./projects-api";
 
 import { ProjectPeriodFields } from "./ProjectPeriodFields";
+import { ProjectPriorityPicker } from "./ProjectPriority";
 
 export function ProjectForm({
   project,
@@ -165,26 +161,11 @@ export function ProjectForm({
           field === "start" ? setStart(value) : setDue(value)
         }
       />
-      <div className="cherry-area-field">
-        <label htmlFor="project-priority">Prioridade (opcional)</label>
-        <select
-          id="project-priority"
-          className="cherry-input"
-          value={priority}
-          onChange={(event) => setPriority(event.target.value)}
-          disabled={pending}
-        >
-          <option value="">Sem prioridade</option>
-          {priority && !isPriority(priority) && (
-            <option value={priority}>Valor anterior ({priority})</option>
-          )}
-          {Object.entries(PRIORITY_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </div>
+      <ProjectPriorityPicker
+        value={priority}
+        onChange={setPriority}
+        disabled={pending}
+      />
       <ColorPicker
         prefix="project"
         legend="Escolher cor do projeto"

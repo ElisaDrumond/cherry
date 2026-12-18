@@ -2,10 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../shared/ui/Button";
 import { Modal } from "../../../shared/ui/Modal";
 import { ProjectForm } from "./ProjectForm";
+import { ProjectPriorityTag } from "./ProjectPriority";
 import {
   formatProjectDate,
-  isPriority,
-  PRIORITY_LABELS,
   PROJECT_STATUSES,
   STATUS_LABELS,
 } from "./projects-api";
@@ -46,9 +45,7 @@ function ProjectMetadata({ project }: { project: Project }) {
         <div>
           <dt>Prioridade</dt>
           <dd>
-            {isPriority(project.priority)
-              ? PRIORITY_LABELS[project.priority]
-              : project.priority}
+            <ProjectPriorityTag value={project.priority} />
           </dd>
         </div>
       )}
