@@ -16,6 +16,8 @@ export function AreasPanel({
 }) {
   const state = useAreas(onSessionEnded, onNotice);
   const [editing, setEditing] = useState<Area | "new" | null>(null);
+  const [deleting, setDeleting] = useState<Area | null>(null);
+  const cancelDelete = useRef<HTMLButtonElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const drag = useRef<{ id: string; pointer: number } | null>(null);
   const focusAfterMove = useRef<string | null>(null);
@@ -24,7 +26,8 @@ export function AreasPanel({
   const disabled = state.pending || state.loading;
   const items = state.page?.items ?? [];
   const canMove = state.filter === "active" && items.length > 1;
-  const moveDisabled = disabled || editing !== null;
+  const isFormOpen = editing !== null || deleting !== null;
+  const moveDisabled = disabled || isFormOpen;
 
   useEffect(() => {
     if (state.loading || state.pending || !focusAfterMove.current) return;
@@ -35,14 +38,25 @@ export function AreasPanel({
     if (handle && !handle.closest("[hidden]")) handle.focus();
   }, [state.loading, state.pending]);
 
+  useEffect(() => {
+    if (deleting) cancelDelete.current?.focus();
+  }, [deleting]);
+
   function closeForm() {
     setEditing(null);
+    setDeleting(null);
     title.current?.focus();
   }
 
   async function save(fields: AreaFields) {
     const area = editing === "new" ? undefined : (editing ?? undefined);
     if (await state.save(fields, area)) closeForm();
+  }
+
+  async function remove() {
+    if (!deleting) return;
+    await state.remove(deleting);
+    closeForm();
   }
 
   function resetDrag() {
@@ -122,7 +136,7 @@ export function AreasPanel({
           </p>
         </div>
         <Button
-          disabled={state.pending || editing !== null}
+          disabled={state.pending || isFormOpen}
           onClick={() => setEditing("new")}
         >
           Nova área
@@ -137,6 +151,35 @@ export function AreasPanel({
           onSave={(fields) => void save(fields)}
           onCancel={closeForm}
         />
+      )}
+
+      {deleting && (
+        <section
+          className="cherry-area-form"
+          aria-labelledby="area-delete-title"
+        >
+          <h2 id="area-delete-title" className="cherry-subheading">
+            Excluir {deleting.name}?
+          </h2>
+          <p>
+            Esta ação é definitiva. Áreas com projetos vinculados só podem ser
+            arquivadas.
+          </p>
+          <div className="cherry-area-actions">
+            <Button busy={state.pending} onClick={() => void remove()}>
+              Excluir definitivamente
+            </Button>
+            <button
+              ref={cancelDelete}
+              className="cherry-button cherry-button--secondary"
+              type="button"
+              disabled={state.pending}
+              onClick={closeForm}
+            >
+              Cancelar
+            </button>
+          </div>
+        </section>
       )}
 
       {state.mutationError && (
@@ -154,6 +197,7 @@ export function AreasPanel({
           disabled={state.pending}
           onChange={(event) => {
             setEditing(null);
+            setDeleting(null);
             state.changeFilter(event.target.value as AreaState);
           }}
         >
@@ -242,7 +286,7 @@ export function AreasPanel({
                   variant="secondary"
                   className="cherry-area-action"
                   aria-label={`Editar ${area.name}`}
-                  disabled={disabled || editing !== null}
+                  disabled={moveDisabled}
                   onClick={() => setEditing(area)}
                 >
                   Editar
@@ -251,10 +295,19 @@ export function AreasPanel({
                   variant="secondary"
                   className="cherry-area-action"
                   aria-label={`${area.archivedAt ? "Restaurar" : "Arquivar"} ${area.name}`}
-                  disabled={disabled || editing !== null}
+                  disabled={moveDisabled}
                   onClick={() => void state.archive(area)}
                 >
                   {area.archivedAt ? "Restaurar" : "Arquivar"}
+                </Button>
+                <Button
+                  className="cherry-area-action cherry-area-delete"
+                  variant="secondary"
+                  aria-label={`Excluir ${area.name}`}
+                  disabled={moveDisabled}
+                  onClick={() => setDeleting(area)}
+                >
+                  Excluir
                 </Button>
               </div>
             </li>
@@ -264,14 +317,14 @@ export function AreasPanel({
           <div className="cherry-area-actions">
             <Button
               variant="secondary"
-              disabled={disabled || !state.hasPrevious}
+              disabled={moveDisabled || !state.hasPrevious}
               onClick={state.previous}
             >
               Anterior
             </Button>
             <Button
               variant="secondary"
-              disabled={disabled || !state.page?.nextCursor}
+              disabled={moveDisabled || !state.page?.nextCursor}
               onClick={state.next}
             >
               Próxima

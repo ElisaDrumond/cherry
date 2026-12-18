@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -12,6 +13,7 @@ import type { AuthenticatedRequest } from "../../auth/auth.guard";
 import {
   areaId,
   readAreaCreate,
+  readAreaDelete,
   readAreaPatch,
   readAreaMove,
   readAreaQuery,
@@ -40,6 +42,15 @@ export class AreasController {
   @Patch("order")
   move(@Req() request: AuthenticatedRequest, @Body() body: unknown) {
     return this.areas.move(request.userId, readAreaMove(body));
+  }
+
+  @Delete(":id")
+  remove(
+    @Req() request: AuthenticatedRequest,
+    @Param("id") id: string,
+    @Body() body: unknown,
+  ) {
+    return this.areas.remove(request.userId, areaId(id), readAreaDelete(body));
   }
 
   @Patch(":id")

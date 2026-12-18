@@ -141,7 +141,7 @@ Formulários: mínimo de nome/título, cor opcional com escolha da paleta existe
 
 ### Áreas — PLN-01
 
-A gestão de áreas ocupa seção acessível por "Áreas" na navegação autenticada existente, até PLN-02 implementar a tela de Projetos. Formulário de nome, cor opcional da paleta e posição, lista paginada, filtros de ativas/arquivadas/todas, edição e arquivamento/restauração. Não inclui atributos decorativos, tela vazia de projetos ou ícone personalizado. Estados de loading/erro, confirmação da operação por feedback, revisão de edição concorrente e proteção de sessão preservados. Validação no smoke Chrome e revisão manual pela mantenedora são gates do PR.
+A gestão de áreas ocupa seção acessível por "Áreas" na navegação autenticada existente, até PLN-02 implementar a tela de Projetos. Formulário de nome e cor opcional da paleta, filtros de ativas/arquivadas/todas, edição, arquivamento/restauração e exclusão explícita de áreas sem projetos vinculados. Posição é determinada pela ordenação visual, não pelo formulário. Não inclui atributos decorativos, tela vazia de projetos ou ícone personalizado. Estados de loading/erro, confirmação da operação por feedback, revisão de edição concorrente e proteção de sessão preservados. Validação no smoke Chrome e revisão manual pela mantenedora são gates do PR.
 
 ### Ordenação de áreas (PLN-01)
 
@@ -149,6 +149,6 @@ Nome e cor são os campos editáveis. Áreas ativas podem ser reorganizadas pela
 
 ### Refinamento visual (revisão PLN-01)
 
-Controles secundários indisponíveis têm superfície neutra e borda suave; foco, contraste e alvos de 44px permanecem. Editar e Arquivar/Restaurar são ações discretas na lista.
+Manter Editar, Arquivar/Restaurar e Excluir como ações discretas na lista. Exigir confirmação nominal para exclusão definitiva, explicar que áreas vinculadas a projetos só podem ser arquivadas e confirmar a operação por Snackbar. Controles secundários indisponíveis têm superfície neutra e borda suave; foco, contraste e alvos de 44px permanecem.
 
 Na próxima revisão da conta, incluir o ícone G oficial à esquerda do nome Google em Métodos de entrada, com asset local aprovado nas [diretrizes de marca do Google](https://developers.google.com/identity/branding-guidelines). Não desenhar uma versão própria nem carregar recursos de terceiros durante a navegação autenticada.

@@ -653,6 +653,27 @@ try {
   await waitFor(
     "document.activeElement?.getAttribute('aria-label') === 'Reordenar Segunda área'",
   );
+  await evaluate(
+    "document.querySelector('[aria-label=\"Excluir Segunda área\"]').click()",
+  );
+  await waitFor("Boolean(document.querySelector('#area-delete-title'))");
+  await click("Cancelar");
+  await waitFor("!document.querySelector('#area-delete-title')");
+  assert.equal(
+    await evaluate("document.querySelectorAll('.cherry-area-record').length"),
+    2,
+  );
+  await evaluate(
+    "document.querySelector('[aria-label=\"Excluir Segunda área\"]').click()",
+  );
+  await waitFor("Boolean(document.querySelector('#area-delete-title'))");
+  await click("Excluir definitivamente");
+  await waitFor(
+    "document.querySelectorAll('.cherry-area-record').length === 1",
+  );
+  await waitFor(
+    "document.querySelector('.cherry-snackbar[data-visible]')?.textContent.includes('Área excluída.')",
+  );
   await evaluate(`
     window.originalCherryFetch = window.fetch;
     window.fetch = async (...args) => {

@@ -875,6 +875,16 @@ body {
   background: var(--surface-200);
 }
 
+.cherry-area-delete:not(:disabled) {
+  border-color: transparent;
+  color: var(--brand-700);
+}
+
+.cherry-area-delete:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--error-bg);
+}
+
 .cherry-area-record > .cherry-area-actions {
   flex: 0 1 auto;
 }

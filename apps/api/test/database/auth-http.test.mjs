@@ -174,6 +174,8 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
       const endpoint = `/areas/${area.id}`;
       const patch = (body, options = aliceOptions) =>
         call(endpoint, { ...options, method: "PATCH", body });
+      const remove = (body, options = aliceOptions, id = area.id) =>
+        call(`/areas/${id}`, { ...options, method: "DELETE", body });
       assert.equal((await call(endpoint, bobOptions)).status, 404);
       assert.equal(
         (await patch({ version: 1, name: "Other" }, bobOptions)).status,
@@ -226,6 +228,7 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
       assert.ok(archived.archivedAt);
       assert.equal(archived.version, 3);
       assert.equal((await move({ ...orderInput, version: 3 })).status, 404);
+      assert.equal((await remove({ version: 3 })).status, 409);
       assert.deepEqual(
         (await (await call("/areas", aliceOptions)).json()).items.map(
           (item) => item.id,
@@ -270,9 +273,68 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
       assert.equal(reordered.items[0].version, 5);
       assert.equal((await move(reorder)).status, 409);
       assert.equal((await patch({ version: 5, position: 9 })).status, 400);
+      assert.equal((await remove({ version: 5 }, {})).status, 401);
+      assert.equal((await remove({ version: 5 }, bobOptions)).status, 404);
+      assert.equal((await remove({})).status, 400);
+      assert.equal((await remove({ version: 4 })).status, 409);
+      assert.equal((await remove({ version: 5 })).status, 409);
       assert.equal(
-        (await call(endpoint, { ...aliceOptions, method: "DELETE" })).status,
+        (
+          await remove(
+            { version: reordered.items[1].version },
+            { ...aliceOptions, origin: "https://untrusted.invalid" },
+            second.id,
+          )
+        ).status,
+        403,
+      );
+      assert.equal(
+        (await prisma.project.findUniqueOrThrow({ where: { id: project.id } }))
+          .areaId,
+        area.id,
+      );
+      const deleted = await remove(
+        { version: reordered.items[1].version },
+        aliceOptions,
+        second.id,
+      );
+      assert.equal(deleted.status, 200);
+      assert.deepEqual(await deleted.json(), { deleted: true });
+      assert.equal(
+        (await call(`/areas/${second.id}`, aliceOptions)).status,
         404,
+      );
+      const concurrent = await create("Concorrente");
+      const [deleteAttempt, editAttempt] = await Promise.all([
+        remove({ version: concurrent.version }, aliceOptions, concurrent.id),
+        call(`/areas/${concurrent.id}`, {
+          ...aliceOptions,
+          method: "PATCH",
+          body: { version: concurrent.version, name: "Outro nome" },
+        }),
+      ]);
+      assert.ok(
+        (deleteAttempt.status === 200 && editAttempt.status === 404) ||
+          (deleteAttempt.status === 409 && editAttempt.status === 200),
+      );
+
+      const archivedEmpty = await create("Sem vínculos");
+      const archivedEmptyResponse = await call(`/areas/${archivedEmpty.id}`, {
+        ...aliceOptions,
+        method: "PATCH",
+        body: { version: archivedEmpty.version, archived: true },
+      });
+      assert.equal(archivedEmptyResponse.status, 200);
+      const archivedEmptyArea = await archivedEmptyResponse.json();
+      assert.equal(
+        (
+          await remove(
+            { version: archivedEmptyArea.version },
+            aliceOptions,
+            archivedEmptyArea.id,
+          )
+        ).status,
+        200,
       );
     },
   );

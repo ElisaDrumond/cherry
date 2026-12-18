@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   encodeAreaCursor,
   readAreaCreate,
+  readAreaDelete,
   readAreaMove,
   readAreaPatch,
   readAreaQuery,
@@ -87,4 +88,16 @@ test("area moves require distinct IDs, placement and both versions", () => {
     { ...move, ownerId: move.id },
   ])
     assert.throws(() => readAreaMove(invalid));
+});
+
+test("area deletion requires an explicit positive version", () => {
+  assert.equal(readAreaDelete({ version: 2 }), 2);
+  for (const invalid of [
+    null,
+    {},
+    { version: 0 },
+    { version: "1" },
+    { version: 1, ownerId: "forged" },
+  ])
+    assert.throws(() => readAreaDelete(invalid));
 });

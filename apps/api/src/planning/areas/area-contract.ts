@@ -98,6 +98,11 @@ export function readAreaPatch(body: unknown): AreaPatch {
   return patch;
 }
 
+export function readAreaDelete(body: unknown): number {
+  const data = record(body, ["version"]);
+  return integer(data.version, 1);
+}
+
 export function readAreaMove(body: unknown): AreaMove {
   const data = record(body, [
     "id",

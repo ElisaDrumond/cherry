@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import type { Prisma } from "../../generated/prisma/client";
+import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../database/prisma.service";
 import { encodeAreaCursor } from "./area-contract";
 import type {
@@ -59,7 +59,7 @@ export class AreasService {
     };
   }
 
-  // Serialize ordering changes for a single owner, including create and restore.
+  // Serialize area writes for a single owner, including create and restore.
   private async lockOwner(tx: Prisma.TransactionClient, ownerId: string) {
     await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${ownerId}::uuid FOR NO KEY UPDATE`;
   }
@@ -140,6 +140,34 @@ export class AreasService {
     });
     if (!area) throw new NotFoundException();
     return area;
+  }
+
+  async remove(ownerId: string, id: string, version: number) {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        await this.lockOwner(tx, ownerId);
+        const current = await tx.area.findFirst({
+          where: { ownerId, id },
+          select: { version: true },
+        });
+        if (!current) throw new NotFoundException();
+        if (current.version !== version) throw new ConflictException();
+
+        const deleted = await tx.area.deleteMany({
+          where: { ownerId, id, version, projects: { none: {} } },
+        });
+        if (deleted.count !== 1) throw new ConflictException();
+        return { deleted: true };
+      });
+    } catch (error) {
+      // The restrictive FK also protects against a concurrent project assignment.
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2003"
+      )
+        throw new ConflictException();
+      throw error;
+    }
   }
 
   patch(ownerId: string, id: string, input: AreaPatch) {

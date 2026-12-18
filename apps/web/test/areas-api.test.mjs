@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   createArea,
+  deleteArea,
   listAreas,
   listActiveAreas,
   moveArea,
@@ -92,4 +93,23 @@ test("active areas are loaded across pages and moving sends both versions", asyn
     moveArea(second, area, "before"),
     (error) => error instanceof AuthError && error.status === 409,
   );
+});
+
+test("deleting an area sends its version and requires confirmation", async (t) => {
+  const fetch = t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(url, `/api/v1/areas/${area.id}`);
+    assert.equal(options.method, "DELETE");
+    assert.deepEqual(JSON.parse(options.body), { version: area.version });
+    return Response.json({ deleted: true });
+  });
+  await deleteArea(area);
+  fetch.mock.mockImplementation(
+    async () => new Response(null, { status: 409 }),
+  );
+  await assert.rejects(
+    deleteArea(area),
+    (error) => error instanceof AuthError && error.status === 409,
+  );
+  fetch.mock.mockImplementation(async () => Response.json({ deleted: false }));
+  await assert.rejects(deleteArea(area));
 });

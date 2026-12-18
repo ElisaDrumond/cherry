@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AuthError } from "../../shared/api/http";
 import {
   createArea,
+  deleteArea,
   listActiveAreas,
   listAreas,
   moveArea,
@@ -66,7 +67,11 @@ export function useAreas(
     setRevision((value) => value + 1);
   }
 
-  async function mutate(action: () => Promise<unknown>, success: string) {
+  async function mutate(
+    action: () => Promise<unknown>,
+    success: string,
+    conflictMessage?: string,
+  ) {
     if (actionLock.current) return false;
     actionLock.current = true;
     setPending(true);
@@ -87,7 +92,8 @@ export function useAreas(
         (error.status === 404 || error.status === 409)
       ) {
         setMutationError(
-          "Esta área mudou ou não está mais disponível. Revise a lista atualizada e tente novamente.",
+          (error.status === 409 ? conflictMessage : undefined) ??
+            "Esta área mudou ou não está mais disponível. Revise a lista atualizada e tente novamente.",
         );
         reload();
       } else {
@@ -125,6 +131,12 @@ export function useAreas(
       mutate(
         () => (area ? updateArea(area, fields) : createArea(fields)),
         area ? "Área atualizada." : "Área criada.",
+      ),
+    remove: (area: Area) =>
+      mutate(
+        () => deleteArea(area),
+        "Área excluída.",
+        "Não foi possível excluir. A área pode ter mudado ou ter projetos vinculados. Se houver projetos, arquive a área.",
       ),
     move: (area: Area, target: Area, placement: "before" | "after") =>
       mutate(() => moveArea(area, target, placement), "Ordem atualizada."),

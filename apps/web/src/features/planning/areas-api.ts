@@ -91,6 +91,16 @@ export async function updateArea(
   );
 }
 
+export async function deleteArea(area: Area): Promise<void> {
+  const result = await request(
+    `/areas/${encodeURIComponent(area.id)}`,
+    "DELETE",
+    { version: area.version },
+  );
+  if (!isRecord(result) || result.deleted !== true)
+    throw new Error("Não foi possível confirmar a exclusão.");
+}
+
 export async function listActiveAreas(): Promise<AreaPage> {
   const items: Area[] = [];
   const seen = new Set<string>();
