@@ -163,3 +163,8 @@ AuthStore implementa o armazenamento autoritativo de sessões delegado à biblio
 ### Evolução prevista (PLN-00; sem migration)
 
 PLN-01 introduz archivedAt nullable de Area, nulo para todos os registros existentes; migration 20261217000600_area_archive preserva FKs e histórico. A validação automatizada verifica upgrade e banco vazio; evidência de execução no PR. Project não tem color e ActionPlan não tem início; ambos precisam de precisão por fronteira e de PLANNED/PAUSED no enum compartilhado. Evoluir cada recurso em sua issue, sem antecipar entidades ou migrar duas vezes o mesmo estado. Manter default ACTIVE e dados legados; validar restrições e compatibilidade de clientes. Prioridade hoje é String? em Project/Task; validar enum lógico em cada fronteira antes de eventual conversão física; não coerçar valores legados desconhecidos sem diagnóstico e decisão. Não modificar migrations aplicadas.
+
+
+### Evolução de schema — PLN-02
+
+A migration `20261218000100_project_planning` acrescenta PLANNED/PAUSED ao enum compartilhado, cor própria opcional e `startPrecision`/`duePrecision` (DAY/MONTH). Datas legadas não nulas recebem DAY, sem mudar a data ou a versão; datas ausentes permanecem nulas. Constraints exigem pareamento data/precisão e âncora no primeiro dia para MONTH; cor válida ou nula. Prioridade continua String? para não converter dados legados. A aplicação valida limites de período nas mutações, sem reescrever datas antigas nem planos de ação. Upgrade preserva colunas históricas; rollback exige estratégia de forward-fix porque reduzir o enum ou remover precisão descartaria dados novos. Não editar migrations aplicadas.

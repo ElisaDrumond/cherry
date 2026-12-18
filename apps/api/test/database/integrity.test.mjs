@@ -74,6 +74,27 @@ test("PostgreSQL enforces ownership, history and temporal invariants", async (t)
   );
 
   await t.test(
+    "project dates require paired precision and canonical month anchors",
+    async () => {
+      for (const sql of [
+        `UPDATE "Project" SET "startDate" = '2027-03-01' WHERE id=$1`,
+        `UPDATE "Project" SET "startPrecision" = 'DAY' WHERE id=$1`,
+        `UPDATE "Project" SET "startDate" = '2027-03-15', "startPrecision" = 'MONTH' WHERE id=$1`,
+        `UPDATE "Project" SET color = 'red' WHERE id=$1`,
+      ])
+        await rejects(sql, [ids.project], "23514");
+      await query(
+        `UPDATE "Project" SET "startDate" = '2027-03-01', "startPrecision" = 'MONTH', status = 'PLANNED' WHERE id=$1`,
+        [ids.project],
+      );
+      await query(
+        `UPDATE "Project" SET "startDate" = NULL, "startPrecision" = NULL, status = 'ACTIVE' WHERE id=$1`,
+        [ids.project],
+      );
+    },
+  );
+
+  await t.test(
     "composite foreign keys reject missing or foreign-owned parents",
     async () => {
       for (const [sql, values] of [

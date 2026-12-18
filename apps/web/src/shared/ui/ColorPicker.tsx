@@ -23,20 +23,28 @@ const PALETTE = [
   ["#A7A29B", "Pedra"],
 ];
 
-type AreaColorPickerProps = {
+type ColorPickerProps = {
+  prefix: string;
+  legend: string;
+  emptyLabel?: string;
+  emptyColor?: string | null;
   color: string;
   disabled: boolean;
   onChange: (color: string) => void;
 };
 
-export function AreaColorPicker({
+export function ColorPicker({
+  prefix,
+  legend,
+  emptyLabel = "Sem cor",
+  emptyColor,
   color,
   disabled,
   onChange,
-}: AreaColorPickerProps) {
+}: ColorPickerProps) {
   const [open, setOpen] = useState(false);
   const selected = PALETTE.find(([value]) => value === color);
-  const label = selected?.[1] ?? (color || "Sem cor");
+  const label = selected?.[1] ?? (color || emptyLabel);
 
   return (
     <div
@@ -50,21 +58,21 @@ export function AreaColorPicker({
         }
       }}
     >
-      <label htmlFor="area-color">Cor (opcional)</label>
+      <label htmlFor={`${prefix}-color`}>Cor (opcional)</label>
       <button
-        id="area-color"
+        id={`${prefix}-color`}
         type="button"
         className="cherry-input cherry-color-trigger"
         disabled={disabled}
         aria-label={`Cor (opcional): ${label}`}
         aria-expanded={open}
-        aria-controls="area-color-options"
+        aria-controls={`${prefix}-color-options`}
         onClick={() => setOpen(!open)}
       >
         <span
           aria-hidden="true"
           className="cherry-color-dot"
-          style={{ backgroundColor: color || undefined }}
+          style={{ backgroundColor: color || emptyColor || undefined }}
         />
         <span>{label}</span>
         <span className="cherry-color-chevron" aria-hidden="true">
@@ -72,18 +80,18 @@ export function AreaColorPicker({
         </span>
       </button>
       <fieldset
-        id="area-color-options"
+        id={`${prefix}-color-options`}
         className="cherry-color-options"
         hidden={!open}
         disabled={disabled}
       >
-        <legend className="sr-only">Escolher cor da área</legend>
+        <legend className="sr-only">{legend}</legend>
         <div className="cherry-color-grid">
           {PALETTE.map(([value, name]) => (
             <label className="cherry-color-choice" key={value} title={name}>
               <input
                 type="radio"
-                name="area-color-choice"
+                name={`${prefix}-color-choice`}
                 value={value}
                 checked={color === value}
                 onChange={() => onChange(value)}
@@ -103,12 +111,12 @@ export function AreaColorPicker({
           <label className="cherry-color-none">
             <input
               type="radio"
-              name="area-color-choice"
+              name={`${prefix}-color-choice`}
               value=""
               checked={!color}
               onChange={() => onChange("")}
             />
-            Sem cor
+            {emptyLabel}
           </label>
           <label className="cherry-color-custom">
             <input

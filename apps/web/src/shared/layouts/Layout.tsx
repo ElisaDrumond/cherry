@@ -1,10 +1,17 @@
 import type { ReactNode } from "react";
 import logoInverse from "../../../../../docs/brand/logo-inverse.svg";
 
-export type WorkspaceView = "areas" | "overview" | "methods" | "devices";
+export type WorkspaceView =
+  "projects" | "areas" | "overview" | "methods" | "devices";
 
 const navigation = [
-  { label: "Planejamento", items: [{ id: "areas", label: "Áreas" }] },
+  {
+    label: "Planejamento",
+    items: [
+      { id: "projects", label: "Projetos" },
+      { id: "areas", label: "Áreas" },
+    ],
+  },
   {
     label: "Minha conta",
     items: [

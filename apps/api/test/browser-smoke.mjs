@@ -415,12 +415,12 @@ try {
   await evaluate(
     "window.releaseCherryProfile(); window.fetch = window.originalCherryFetch",
   );
-  await waitFor("Boolean(document.querySelector('#planning-areas'))");
+  await waitFor("Boolean(document.querySelector('#planning-projects'))");
   assert.equal(
     await evaluate(
       "document.querySelector('nav [aria-current=page]').textContent",
     ),
-    "Áreas",
+    "Projetos",
   );
   await evaluate(
     "void (window.cherryNavigationMarker = document.querySelector('.cherry-sidebar'))",
@@ -747,6 +747,8 @@ try {
     "document.querySelector('.cherry-snackbar[data-visible]')?.textContent.includes('Ordem atualizada.')",
   );
   await command("Page.reload");
+  await waitFor("Boolean(document.querySelector('#planning-projects'))");
+  await click("Áreas");
   await waitFor(
     "!window.cherryNavigationMarker && document.querySelector('.cherry-area-record strong')?.textContent === 'Segunda área'",
   );
@@ -795,6 +797,220 @@ try {
   );
   await waitFor(
     "document.querySelector('.cherry-snackbar[data-visible]')?.textContent.includes('Área excluída.')",
+  );
+  // Projects are now the initial workspace; exercise the full planning UI.
+  await click("Projetos");
+  await waitFor(
+    "document.querySelector('#new-project-button') && !document.querySelector('#new-project-button').disabled",
+  );
+  await click("Novo projeto");
+  await waitFor(
+    "Boolean(document.querySelector('dialog:modal #project-name'))",
+  );
+  await waitFor("document.activeElement?.id === 'project-name'");
+  await command("Input.insertText", { text: "Projeto de teste" });
+  await evaluate(`
+    (() => {
+      const control = document.getElementById("project-status");
+      control.value = "PLANNED";
+      control.dispatchEvent(new Event("change", { bubbles: true }));
+      document.querySelector("#project-start").click();
+    })()
+  `);
+  await waitFor("Boolean(document.querySelector('#project-calendar'))");
+  const today = await evaluate(
+    `fetch('/api/v1/me').then(r => r.json()).then(user => new Intl.DateTimeFormat('en-CA', {timeZone: user.timezone, year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date()))`,
+  );
+  assert.equal(
+    await evaluate(
+      "document.querySelector('[aria-label=\"Ano anterior\"]').disabled",
+    ),
+    true,
+  );
+  assert.equal(
+    await evaluate(
+      `Array.from(document.querySelectorAll('[data-calendar-value]')).every(button => button.disabled === (button.dataset.calendarValue < ${JSON.stringify(today.slice(0, 7))}))`,
+    ),
+    true,
+  );
+  await click("Dia exato");
+  await waitFor(
+    "Boolean(document.querySelector('.cherry-calendar-grid[data-mode=day]'))",
+  );
+  assert.equal(
+    await evaluate(
+      `Array.from(document.querySelectorAll('[data-calendar-value]')).every(button => button.disabled === (button.dataset.calendarValue < ${JSON.stringify(today)}))`,
+    ),
+    true,
+  );
+  assert.equal(
+    await evaluate(
+      "document.querySelector('[aria-label=\"Mês anterior\"]').disabled",
+    ),
+    true,
+  );
+  await click("Mês aproximado");
+  await waitFor(
+    "Boolean(document.querySelector('.cherry-calendar-grid[data-mode=month]'))",
+  );
+  await evaluate(
+    "document.querySelector('[aria-label=\"Próximo ano\"]').click()",
+  );
+  const forecastYear = Number(today.slice(0, 4)) + 1;
+  await waitFor(
+    `Number(document.querySelector('#project-calendar').dataset.calendarYear) === ${forecastYear}`,
+  );
+  const forecastMonth = `${forecastYear}-03`;
+  const forecastLabel = `março de ${forecastYear}`;
+  await evaluate(
+    `document.querySelector('[data-calendar-value="${forecastMonth}"]').click()`,
+  );
+  await waitFor(
+    `document.querySelector('#project-start').textContent.includes(${JSON.stringify(forecastLabel)})`,
+  );
+  await evaluate("document.querySelector('#project-due').click()");
+  await waitFor("Boolean(document.querySelector('#project-calendar'))");
+  await click("Dia exato");
+  await waitFor(
+    "Boolean(document.querySelector('.cherry-calendar-grid[data-mode=day]'))",
+  );
+  await evaluate("document.querySelector('.cherry-calendar-clear').click()");
+  await waitFor("!document.querySelector('#project-calendar')");
+  await evaluate("document.querySelector('#project-priority').click()");
+  await waitFor(
+    "document.querySelectorAll('#project-priority-options button .cherry-priority-dot').length === 4",
+  );
+  await evaluate(
+    "document.querySelector('#project-priority-options button[data-priority=MEDIUM]').click()",
+  );
+  await click("Salvar projeto");
+  await waitFor(
+    "document.querySelector('.cherry-project-card')?.textContent.includes('Projeto de teste')",
+  );
+  await waitFor(
+    `document.querySelector('.cherry-project-card')?.textContent.includes(${JSON.stringify(forecastLabel)})`,
+  );
+  assert.equal(
+    await evaluate(
+      "document.querySelector('.cherry-project-card').textContent.includes('Sem área')",
+    ),
+    true,
+  );
+  assert.equal(
+    await evaluate(
+      "document.querySelector('.cherry-project-status').textContent",
+    ),
+    "Planejado",
+  );
+  await waitFor(
+    "document.querySelector('.cherry-project-priority[data-priority=MEDIUM]')?.textContent === 'Média'",
+  );
+  await click("Lista");
+  await waitFor(
+    "document.querySelector('.cherry-project-grid').dataset.view === 'list'",
+  );
+  await command("Emulation.setDeviceMetricsOverride", {
+    width: 320,
+    height: 844,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+  await waitFor("innerWidth === 320");
+  assert.equal(
+    await evaluate("document.documentElement.scrollWidth <= innerWidth"),
+    true,
+  );
+  await evaluate(
+    "document.querySelector('[aria-label=\"Ver projeto Projeto de teste\"]').click()",
+  );
+  await waitFor("Boolean(document.querySelector('#edit-project-button'))");
+  await evaluate("document.querySelector('#edit-project-button').click()");
+  await waitFor(
+    "Boolean(document.querySelector('dialog:modal #project-name'))",
+  );
+  assert.equal(
+    await evaluate("document.querySelector('#project-start').textContent"),
+    forecastLabel,
+  );
+  assert.equal(
+    await evaluate("document.documentElement.scrollWidth <= innerWidth"),
+    true,
+  );
+  await evaluate(`
+    (() => {
+      const area = document.getElementById("project-area");
+      area.value = Array.from(area.options).find(option => option.textContent === "Área atualizada").value;
+      area.dispatchEvent(new Event("change", { bubbles: true }));
+    })()
+  `);
+  await click("Salvar projeto");
+  await waitFor(
+    "document.querySelector('.cherry-project-detail')?.textContent.includes('Área atualizada')",
+  );
+  await waitFor(
+    "document.querySelector('#archive-project-button') && !document.querySelector('#archive-project-button').disabled",
+  );
+  await evaluate("document.querySelector('#archive-project-button').click()");
+  await waitFor(
+    "Boolean(document.querySelector('dialog:modal #project-transition-title'))",
+  );
+  await click("Arquivar projeto");
+  await waitFor("Boolean(document.querySelector('#restore-project-button'))");
+  await waitFor("!document.querySelector('#restore-project-button').disabled");
+  await evaluate("document.querySelector('#restore-project-button').click()");
+  await waitFor("Boolean(document.querySelector('#restore-project-status'))");
+  await evaluate(`
+    (() => {
+      const select = document.getElementById("restore-project-status");
+      select.value = "PAUSED";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    })()
+  `);
+  await click("Restaurar projeto");
+  await waitFor(
+    "document.querySelector('.cherry-project-status')?.textContent === 'Pausado'",
+  );
+  await click("Voltar a projetos");
+  await waitFor(
+    "document.querySelector('.cherry-project-card')?.textContent.includes('Projeto de teste')",
+  );
+  await command("Emulation.setDeviceMetricsOverride", {
+    width: 1200,
+    height: 900,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await waitFor("innerWidth === 1200");
+  await click("Áreas");
+  await waitFor("Boolean(document.querySelector('.cherry-area-record'))");
+  const beforeLinkedDelete = await evaluate(
+    "document.querySelector('#area-filter').getBoundingClientRect().top",
+  );
+  await areaAction("Área atualizada", "Excluir");
+  await waitFor(
+    "Boolean(document.querySelector('dialog:modal #area-delete-title'))",
+  );
+  await click("Excluir definitivamente");
+  await waitFor(
+    "document.querySelector('.cherry-snackbar[data-visible][data-tone=error]')?.textContent.includes('Não foi possível excluir')",
+  );
+  assert.equal(
+    await evaluate(
+      "document.querySelector('#area-filter').getBoundingClientRect().top",
+    ),
+    beforeLinkedDelete,
+  );
+  assert.equal(
+    await evaluate(
+      "Boolean(document.querySelector('#planning-areas .cherry-feedback--error'))",
+    ),
+    false,
+  );
+  await waitFor(
+    "!document.querySelector('.cherry-snackbar[data-visible][data-tone=error]')",
+  );
+  await waitFor(
+    "document.querySelector('.cherry-area-record strong')?.textContent === 'Área atualizada'",
   );
   await evaluate(`
     window.originalCherryFetch = window.fetch;
@@ -875,7 +1091,7 @@ try {
   );
   assert.deepEqual(errors, []);
   console.info(
-    "Chrome smoke passed: email request, prefetch-safe confirmation, private session, revocation, expiry, logout, areas CRUD/archive and mobile layout. Email boundary controlled; no real Google login.",
+    "Chrome smoke passed: email request, prefetch-safe confirmation, private session, revocation, expiry, logout, areas and projects CRUD/archive, civil month and mobile layout. Email boundary controlled; no real Google login.",
   );
 } finally {
   socket?.close();

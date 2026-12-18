@@ -1,0 +1,78 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  formatProjectDate,
+  getProject,
+  listProjects,
+  updateProject,
+} from "../src/features/planning/projects/projects-api.ts";
+import { AuthError } from "../src/shared/api/http.ts";
+
+const project = {
+  id: "f0040000-0000-4000-8000-000000000005",
+  title: "Study",
+  areaId: null,
+  area: null,
+  objective: "Learn",
+  description: null,
+  color: null,
+  effectiveColor: null,
+  priority: "HIGH",
+  startDate: "2027-03",
+  dueDate: "2027-05-21",
+  status: "PLANNED",
+  createdAt: "2026-12-18T00:00:00.000Z",
+  updatedAt: "2026-12-18T00:00:00.000Z",
+  version: 1,
+};
+
+test("project client preserves dates, uses explicit filters and versioned mutations", async (t) => {
+  const fetch = t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(url, "/api/v1/projects?status=PLANNED&area=none");
+    assert.equal(options.credentials, "same-origin");
+    return Response.json({ items: [project], nextCursor: null });
+  });
+  assert.deepEqual(await listProjects("PLANNED", "none", null), {
+    items: [project],
+    nextCursor: null,
+  });
+  fetch.mock.mockImplementation(async () =>
+    Response.json({ ...project, futureSessions: 2 }),
+  );
+  assert.equal((await getProject(project.id)).futureSessions, 2);
+  fetch.mock.mockImplementation(async (url, options) => {
+    assert.equal(url, `/api/v1/projects/${project.id}`);
+    assert.deepEqual(JSON.parse(options.body), {
+      status: "ARCHIVED",
+      expectedFutureSessions: 2,
+      version: 1,
+    });
+    return Response.json({ ...project, status: "ARCHIVED", version: 2 });
+  });
+  assert.equal(
+    (
+      await updateProject(project, {
+        status: "ARCHIVED",
+        expectedFutureSessions: 2,
+      })
+    ).version,
+    2,
+  );
+  fetch.mock.mockImplementation(
+    async () => new Response(null, { status: 409 }),
+  );
+  await assert.rejects(
+    updateProject(project, { title: "Stale" }),
+    (error) => error instanceof AuthError && error.status === 409,
+  );
+  fetch.mock.mockImplementation(async () =>
+    Response.json({ ...project, futureSessions: -1 }),
+  );
+  await assert.rejects(getProject(project.id));
+});
+
+test("civil month formatting never exposes its storage anchor", () => {
+  assert.equal(formatProjectDate("2027-03"), "março de 2027");
+  assert.equal(formatProjectDate("2027-05-21"), "21 de maio de 2027");
+  assert.equal(formatProjectDate(null), "Não definido");
+});

@@ -3,9 +3,14 @@ import { useEffect, useState } from "react";
 type SnackbarProps = {
   message: string;
   onDismiss: () => void;
+  tone?: "default" | "error";
 };
 
-export function Snackbar({ message, onDismiss }: SnackbarProps) {
+export function Snackbar({
+  message,
+  onDismiss,
+  tone = "default",
+}: SnackbarProps) {
   const [isHovered, setIsHovered] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
 
@@ -19,12 +24,17 @@ export function Snackbar({ message, onDismiss }: SnackbarProps) {
     <div
       className="cherry-snackbar"
       data-visible={message ? "" : undefined}
+      data-tone={tone}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       onFocus={() => setIsFocused(true)}
       onBlur={() => setIsFocused(false)}
     >
-      <p role="status" aria-live="polite" aria-atomic="true">
+      <p
+        role={tone === "error" ? "alert" : "status"}
+        aria-live={tone === "error" ? "assertive" : "polite"}
+        aria-atomic="true"
+      >
         {message}
       </p>
       {message && (

@@ -8,7 +8,6 @@ import {
   Post,
   Req,
   Res,
-  NotFoundException,
 } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { fromNodeHeaders } from "better-auth/node";
@@ -188,22 +187,5 @@ export class IdentityController {
         onboardingCompletedAt: true,
       },
     });
-  }
-  @Get("projects/:id") async project(
-    @Param("id") id: string,
-    @Req() req: AuthenticatedRequest,
-  ) {
-    if (
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-        id,
-      )
-    )
-      throw new NotFoundException();
-    const project = await this.auth.prisma.project.findFirst({
-      where: { id, ownerId: req.userId },
-      select: { id: true, title: true, status: true },
-    });
-    if (!project) throw new NotFoundException();
-    return project;
   }
 }

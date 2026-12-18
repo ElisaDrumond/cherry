@@ -15,6 +15,7 @@ export async function profile() {
   return {
     id: value.id,
     email: value.email,
+    timezone: typeof value.timezone === "string" ? value.timezone : "UTC",
     createdAt: typeof value.createdAt === "string" ? value.createdAt : null,
     firstLoginAt:
       typeof value.firstLoginAt === "string" ? value.firstLoginAt : null,
