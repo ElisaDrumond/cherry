@@ -6,7 +6,12 @@ import {
 import type { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../database/prisma.service";
 import { encodeAreaCursor } from "./area-contract";
-import type { AreaFields, AreaMove, AreaPatch, AreaQuery } from "./area-contract";
+import type {
+  AreaFields,
+  AreaMove,
+  AreaPatch,
+  AreaQuery,
+} from "./area-contract";
 
 const areaSelect = {
   id: true,

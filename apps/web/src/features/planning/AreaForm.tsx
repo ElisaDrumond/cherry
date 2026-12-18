@@ -66,10 +66,9 @@ export function AreaForm({ area, pending, onSave, onCancel }: AreaFormProps) {
           onChange={(event) => setColor(event.target.value)}
         >
           <option value="">Sem cor</option>
-          {area?.color &&
-            !palette.some(([value]) => value === area.color) && (
-              <option value={area.color}>Cor atual ({area.color})</option>
-            )}
+          {area?.color && !palette.some(([value]) => value === area.color) && (
+            <option value={area.color}>Cor atual ({area.color})</option>
+          )}
           {palette.map(([value, label]) => (
             <option key={value} value={value}>
               {label}

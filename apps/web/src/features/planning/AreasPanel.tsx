@@ -183,7 +183,10 @@ export function AreasPanel({
           </p>
         )}
         {canMove && (
-          <p id="area-order-help" className="cherry-muted cherry-area-order-help">
+          <p
+            id="area-order-help"
+            className="cherry-muted cherry-area-order-help"
+          >
             Arraste pela alça para organizar. No teclado, use as setas para cima
             e para baixo.
           </p>
