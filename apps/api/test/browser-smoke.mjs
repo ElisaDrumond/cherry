@@ -503,9 +503,42 @@ try {
   await waitFor(
     "document.querySelector('#planning-areas')?.textContent.includes('Nenhuma área')",
   );
+  const filterTop = await evaluate(
+    "document.querySelector('#area-filter').getBoundingClientRect().top",
+  );
   await click("Nova área");
-  await waitFor("Boolean(document.querySelector('#area-name'))");
-  await evaluate("document.querySelector('#area-name').focus()");
+  await waitFor("Boolean(document.querySelector('dialog:modal'))");
+  await waitFor("document.activeElement?.id === 'area-name'");
+  assert.equal(
+    await evaluate(
+      "document.querySelector('#area-filter').getBoundingClientRect().top",
+    ),
+    filterTop,
+  );
+  assert.equal(
+    await evaluate(
+      "(() => { document.querySelector('#area-filter').focus(); return document.activeElement?.id === 'area-name'; })()",
+    ),
+    true,
+  );
+  await command("Input.dispatchKeyEvent", {
+    type: "keyDown",
+    key: "Escape",
+    code: "Escape",
+    windowsVirtualKeyCode: 27,
+  });
+  await command("Input.dispatchKeyEvent", {
+    type: "keyUp",
+    key: "Escape",
+    code: "Escape",
+    windowsVirtualKeyCode: 27,
+  });
+  await waitFor(
+    "!document.querySelector('dialog:modal') && document.activeElement?.id === 'new-area-button'",
+  );
+  await click("Nova área");
+  await waitFor("Boolean(document.querySelector('dialog:modal #area-name'))");
+  await waitFor("document.activeElement?.id === 'area-name'");
   await command("Input.insertText", { text: "Área de teste" });
   await evaluate("document.querySelector('#area-color').click()");
   await waitFor("!document.querySelector('#area-color-options').hidden");
@@ -552,7 +585,8 @@ try {
     "document.activeElement?.getAttribute('aria-label') === 'Opções de Área de teste' && !document.querySelector('[role=menu]')",
   );
   await areaAction("Área de teste", "Editar");
-  await waitFor("Boolean(document.querySelector('#area-name'))");
+  await waitFor("Boolean(document.querySelector('dialog:modal #area-name'))");
+  await waitFor("document.activeElement?.id === 'area-name'");
   await evaluate(
     "document.querySelector('#area-name').focus(); document.querySelector('#area-name').select()",
   );
@@ -729,16 +763,32 @@ try {
   await waitFor(
     "document.activeElement?.getAttribute('aria-label') === 'Reordenar Segunda área'",
   );
+  const deleteFilterTop = await evaluate(
+    "document.querySelector('#area-filter').getBoundingClientRect().top",
+  );
   await areaAction("Segunda área", "Excluir");
-  await waitFor("Boolean(document.querySelector('#area-delete-title'))");
+  await waitFor(
+    "Boolean(document.querySelector('dialog:modal #area-delete-title'))",
+  );
+  await waitFor("document.activeElement?.textContent === 'Cancelar'");
+  assert.equal(
+    await evaluate(
+      "document.querySelector('#area-filter').getBoundingClientRect().top",
+    ),
+    deleteFilterTop,
+  );
   await click("Cancelar");
-  await waitFor("!document.querySelector('#area-delete-title')");
+  await waitFor(
+    "!document.querySelector('dialog:modal') && document.activeElement?.getAttribute('aria-label') === 'Opções de Segunda área'",
+  );
   assert.equal(
     await evaluate("document.querySelectorAll('.cherry-area-record').length"),
     2,
   );
   await areaAction("Segunda área", "Excluir");
-  await waitFor("Boolean(document.querySelector('#area-delete-title'))");
+  await waitFor(
+    "Boolean(document.querySelector('dialog:modal #area-delete-title'))",
+  );
   await click("Excluir definitivamente");
   await waitFor(
     "document.querySelectorAll('.cherry-area-record').length === 1",

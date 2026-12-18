@@ -116,6 +116,7 @@ export function useAreas(
     loading: current === null,
     pending,
     mutationError,
+    clearMutationError: () => setMutationError(""),
     hasPrevious: cursors.length > 1,
     changeFilter: (state: AreaState) => {
       setFilter(state);

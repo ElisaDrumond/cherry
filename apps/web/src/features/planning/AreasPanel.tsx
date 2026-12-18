@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import { Button } from "../../shared/ui/Button";
+import { Modal } from "../../shared/ui/Modal";
 import { AreaActionsMenu } from "./AreaActionsMenu";
 import { AreaForm } from "./AreaForm";
 import type { Area, AreaFields, AreaState } from "./areas-api";
@@ -18,7 +19,7 @@ export function AreasPanel({
   const state = useAreas(onSessionEnded, onNotice);
   const [editing, setEditing] = useState<Area | "new" | null>(null);
   const [deleting, setDeleting] = useState<Area | null>(null);
-  const cancelDelete = useRef<HTMLButtonElement>(null);
+  const focusAfterForm = useRef<string | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const drag = useRef<{ id: string; pointer: number } | null>(null);
   const focusAfterMove = useRef<string | null>(null);
@@ -40,13 +41,32 @@ export function AreasPanel({
   }, [state.loading, state.pending]);
 
   useEffect(() => {
-    if (deleting) cancelDelete.current?.focus();
-  }, [deleting]);
+    if (isFormOpen || disabled || !focusAfterForm.current) return;
+    const target = document.getElementById(focusAfterForm.current);
+    focusAfterForm.current = null;
+    if (target instanceof HTMLButtonElement && !target.disabled) {
+      target.focus();
+    } else {
+      title.current?.focus();
+    }
+  }, [isFormOpen, disabled]);
+
+  function openForm(area: Area | "new") {
+    state.clearMutationError();
+    focusAfterForm.current =
+      area === "new" ? "new-area-button" : `area-menu-trigger-${area.id}`;
+    setEditing(area);
+  }
+
+  function confirmDelete(area: Area) {
+    state.clearMutationError();
+    focusAfterForm.current = `area-menu-trigger-${area.id}`;
+    setDeleting(area);
+  }
 
   function closeForm() {
     setEditing(null);
     setDeleting(null);
-    title.current?.focus();
   }
 
   async function save(fields: AreaFields) {
@@ -137,53 +157,61 @@ export function AreasPanel({
           </p>
         </div>
         <Button
+          id="new-area-button"
           disabled={state.pending || isFormOpen}
-          onClick={() => setEditing("new")}
+          onClick={() => openForm("new")}
         >
           Nova área
         </Button>
       </div>
 
       {editing !== null && (
-        <AreaForm
-          key={editing === "new" ? "new" : `${editing.id}:${editing.version}`}
-          area={editing === "new" ? undefined : editing}
+        <Modal
+          title={editing === "new" ? "Nova área" : "Editar área"}
+          titleId="area-form-title"
           pending={state.pending}
-          onSave={(fields) => void save(fields)}
           onCancel={closeForm}
-        />
+        >
+          <AreaForm
+            key={editing === "new" ? "new" : `${editing.id}:${editing.version}`}
+            area={editing === "new" ? undefined : editing}
+            pending={state.pending}
+            error={state.mutationError}
+            onSave={(fields) => void save(fields)}
+            onCancel={closeForm}
+          />
+        </Modal>
       )}
 
       {deleting && (
-        <section
-          className="cherry-area-form"
-          aria-labelledby="area-delete-title"
+        <Modal
+          title={`Excluir ${deleting.name}?`}
+          titleId="area-delete-title"
+          descriptionId="area-delete-description"
+          pending={state.pending}
+          onCancel={closeForm}
         >
-          <h2 id="area-delete-title" className="cherry-subheading">
-            Excluir {deleting.name}?
-          </h2>
-          <p>
+          <p id="area-delete-description">
             Esta ação é definitiva. Áreas com projetos vinculados só podem ser
             arquivadas.
           </p>
-          <div className="cherry-area-actions">
-            <Button busy={state.pending} onClick={() => void remove()}>
-              Excluir definitivamente
-            </Button>
-            <button
-              ref={cancelDelete}
-              className="cherry-button cherry-button--secondary"
-              type="button"
+          <div className="cherry-modal-actions">
+            <Button
+              data-dialog-initial-focus
+              variant="secondary"
               disabled={state.pending}
               onClick={closeForm}
             >
               Cancelar
-            </button>
+            </Button>
+            <Button busy={state.pending} onClick={() => void remove()}>
+              Excluir definitivamente
+            </Button>
           </div>
-        </section>
+        </Modal>
       )}
 
-      {state.mutationError && (
+      {!isFormOpen && state.mutationError && (
         <p role="alert" className="cherry-feedback cherry-feedback--error">
           {state.mutationError}
         </p>
@@ -285,9 +313,9 @@ export function AreasPanel({
               <AreaActionsMenu
                 area={area}
                 disabled={moveDisabled}
-                onEdit={() => setEditing(area)}
+                onEdit={() => openForm(area)}
                 onArchive={() => void state.archive(area)}
-                onDelete={() => setDeleting(area)}
+                onDelete={() => confirmDelete(area)}
               />
             </li>
           ))}

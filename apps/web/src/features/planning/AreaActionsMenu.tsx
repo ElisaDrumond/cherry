@@ -90,6 +90,7 @@ export function AreaActionsMenu({
     >
       <button
         ref={trigger}
+        id={`area-menu-trigger-${area.id}`}
         type="button"
         className="cherry-area-menu-trigger"
         aria-label={`Opções de ${area.name}`}

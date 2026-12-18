@@ -764,12 +764,55 @@ body {
   scroll-margin-top: var(--space-4);
 }
 
+/* Native modal: top layer, inert background and scrollable content. */
+.cherry-modal {
+  position: fixed;
+  inset: 0;
+  width: min(520px, calc(100% - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: clamp(16px, 4vw, 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--brand-200);
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--text-primary);
+  box-shadow: 0 16px 48px rgb(69 19 34 / 18%);
+}
+
+.cherry-modal[open] {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.cherry-modal::backdrop {
+  background: rgb(36 32 33 / 42%);
+}
+
+.cherry-modal .cherry-subheading {
+  overflow-wrap: anywhere;
+}
+
+.cherry-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
 .cherry-area-form {
   display: grid;
+  min-width: 0;
   gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--control-border);
-  border-radius: var(--radius-panel);
+}
+
+@media (max-width: 420px) {
+  .cherry-modal-actions .cherry-button {
+    flex: 1 1 auto;
+  }
 }
 
 .cherry-area-field,

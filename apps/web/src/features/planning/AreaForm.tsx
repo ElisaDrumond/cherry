@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { FormEvent } from "react";
 import { Button } from "../../shared/ui/Button";
 import { AreaColorPicker } from "./AreaColorPicker";
@@ -7,18 +7,20 @@ import type { Area, AreaFields } from "./areas-api";
 type AreaFormProps = {
   area?: Area;
   pending: boolean;
+  error: string;
   onSave: (fields: AreaFields) => void;
   onCancel: () => void;
 };
 
-export function AreaForm({ area, pending, onSave, onCancel }: AreaFormProps) {
+export function AreaForm({
+  area,
+  pending,
+  error,
+  onSave,
+  onCancel,
+}: AreaFormProps) {
   const [name, setName] = useState(area?.name ?? "");
   const [color, setColor] = useState(area?.color ?? "");
-  const nameInput = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    nameInput.current?.focus();
-  }, []);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -31,12 +33,14 @@ export function AreaForm({ area, pending, onSave, onCancel }: AreaFormProps) {
 
   return (
     <form className="cherry-area-form" onSubmit={submit}>
-      <h3 className="cherry-subheading">
-        {area ? "Editar área" : "Nova área"}
-      </h3>
+      {error && (
+        <p role="alert" className="cherry-feedback cherry-feedback--error">
+          {error}
+        </p>
+      )}
       <label htmlFor="area-name">Nome</label>
       <input
-        ref={nameInput}
+        data-dialog-initial-focus
         id="area-name"
         className="cherry-input"
         value={name}
@@ -47,12 +51,12 @@ export function AreaForm({ area, pending, onSave, onCancel }: AreaFormProps) {
         disabled={pending}
       />
       <AreaColorPicker color={color} disabled={pending} onChange={setColor} />
-      <div className="cherry-area-actions">
-        <Button type="submit" busy={pending} disabled={!name.trim()}>
-          Salvar área
-        </Button>
+      <div className="cherry-modal-actions">
         <Button variant="secondary" disabled={pending} onClick={onCancel}>
           Cancelar
+        </Button>
+        <Button type="submit" busy={pending} disabled={!name.trim()}>
+          Salvar área
         </Button>
       </div>
     </form>
