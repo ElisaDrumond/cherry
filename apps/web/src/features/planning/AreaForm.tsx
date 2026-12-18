@@ -43,7 +43,9 @@ export function AreaForm({ area, pending, onSave, onCancel }: AreaFormProps) {
 
   return (
     <form className="cherry-area-form" onSubmit={submit}>
-      <h3 className="cherry-subheading">{area ? "Editar área" : "Nova área"}</h3>
+      <h3 className="cherry-subheading">
+        {area ? "Editar área" : "Nova área"}
+      </h3>
       <label htmlFor="area-name">Nome</label>
       <input
         ref={nameInput}

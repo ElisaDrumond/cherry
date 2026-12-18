@@ -35,7 +35,8 @@ function readArea(value: unknown): Area {
     typeof value.id !== "string" ||
     typeof value.name !== "string" ||
     (value.color !== null &&
-      (typeof value.color !== "string" || !/^#[\da-f]{6}$/i.test(value.color))) ||
+      (typeof value.color !== "string" ||
+        !/^#[\da-f]{6}$/i.test(value.color))) ||
     typeof value.position !== "number" ||
     !Number.isInteger(value.position) ||
     value.position < 0 ||

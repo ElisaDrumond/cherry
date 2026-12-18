@@ -16,7 +16,7 @@ export function AreasPanel({ onSessionEnded }: { onSessionEnded: () => void }) {
   }
 
   async function save(fields: AreaFields) {
-    const area = editing === "new" ? undefined : editing ?? undefined;
+    const area = editing === "new" ? undefined : (editing ?? undefined);
     if (await state.save(fields, area)) closeForm();
   }
 

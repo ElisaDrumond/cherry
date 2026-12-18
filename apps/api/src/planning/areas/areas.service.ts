@@ -86,7 +86,9 @@ export class AreasService {
           ...(archived === undefined
             ? {}
             : {
-                archivedAt: archived ? (current.archivedAt ?? new Date()) : null,
+                archivedAt: archived
+                  ? (current.archivedAt ?? new Date())
+                  : null,
               }),
           version: { increment: 1 },
         },

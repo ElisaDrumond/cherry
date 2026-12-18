@@ -81,13 +81,20 @@ export function readAreaCreate(body: unknown): AreaFields {
 }
 
 export function readAreaPatch(body: unknown): AreaPatch {
-  const data = record(body, ["name", "color", "position", "version", "archived"]);
+  const data = record(body, [
+    "name",
+    "color",
+    "position",
+    "version",
+    "archived",
+  ]);
   if (!Object.keys(data).some((key) => key !== "version"))
     throw new BadRequestException();
   const patch: AreaPatch = { version: integer(data.version, 1) };
   if (Object.hasOwn(data, "name")) patch.name = name(data.name);
   if (Object.hasOwn(data, "color")) patch.color = color(data.color);
-  if (Object.hasOwn(data, "position")) patch.position = integer(data.position, 0);
+  if (Object.hasOwn(data, "position"))
+    patch.position = integer(data.position, 0);
   if (Object.hasOwn(data, "archived")) {
     if (typeof data.archived !== "boolean") throw new BadRequestException();
     patch.archived = data.archived;

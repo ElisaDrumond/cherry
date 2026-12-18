@@ -24,11 +24,14 @@ test("area input trims names, normalizes color, and rejects invalid fields", () 
     { name: "A", archivedAt: null },
   ])
     assert.throws(() => readAreaCreate(body));
-  assert.deepEqual(readAreaPatch({ version: 1, color: null, archived: false }), {
-    version: 1,
-    color: null,
-    archived: false,
-  });
+  assert.deepEqual(
+    readAreaPatch({ version: 1, color: null, archived: false }),
+    {
+      version: 1,
+      color: null,
+      archived: false,
+    },
+  );
   for (const patch of [
     {},
     { version: 1 },

@@ -36,13 +36,19 @@ test("area client validates private responses and sends explicit version", async
     return Response.json({ ...area, version: 2 });
   });
   assert.equal((await updateArea(area, { archived: true })).version, 2);
-  fetch.mock.mockImplementation(async () => new Response(null, { status: 409 }));
+  fetch.mock.mockImplementation(
+    async () => new Response(null, { status: 409 }),
+  );
   await assert.rejects(
     updateArea(area, { name: "Outro" }),
     (error) => error instanceof AuthError && error.status === 409,
   );
   fetch.mock.mockImplementation(async () => Response.json({ items: [null] }));
   await assert.rejects(listAreas("active", null));
-  fetch.mock.mockImplementation(async () => Response.json({ ...area, version: 0 }));
-  await assert.rejects(createArea({ name: "Estudos", color: null, position: 0 }));
+  fetch.mock.mockImplementation(async () =>
+    Response.json({ ...area, version: 0 }),
+  );
+  await assert.rejects(
+    createArea({ name: "Estudos", color: null, position: 0 }),
+  );
 });
