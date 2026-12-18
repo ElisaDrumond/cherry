@@ -904,3 +904,124 @@ body {
     padding-inline: var(--space-2);
   }
 }
+
+.cherry-color-trigger {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: left;
+  cursor: pointer;
+}
+
+.cherry-color-chevron {
+  margin-left: auto;
+  color: var(--text-secondary);
+}
+
+.cherry-color-dot {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  place-items: center;
+  border: 1px solid var(--control-border);
+  border-radius: 50%;
+  background: var(--surface-200);
+}
+
+.cherry-color-dot > span {
+  display: grid;
+  width: 16px;
+  height: 16px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--brand-900);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.cherry-color-options {
+  display: grid;
+  width: min(100%, 440px);
+  min-width: 0;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--brand-200);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+}
+
+.cherry-color-options[hidden] {
+  display: none;
+}
+
+.cherry-color-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+}
+
+.cherry-color-choice {
+  position: relative;
+  display: grid;
+  min-height: 44px;
+  place-items: center;
+  border-radius: var(--radius-panel);
+  cursor: pointer;
+}
+
+.cherry-color-choice > input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.cherry-color-choice:hover {
+  background: var(--surface-100);
+}
+
+.cherry-color-choice:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.cherry-color-choice:has(:checked) .cherry-color-dot {
+  outline: 2px solid var(--brand-900);
+  outline-offset: 2px;
+}
+
+.cherry-color-extra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--surface-200);
+}
+
+.cherry-color-none,
+.cherry-color-custom {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.cherry-color-none input {
+  accent-color: var(--brand-700);
+}
+
+.cherry-color-custom input {
+  width: 36px;
+  height: 32px;
+  padding: 2px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}

@@ -1,18 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Button } from "../../shared/ui/Button";
+import { AreaColorPicker } from "./AreaColorPicker";
 import type { Area, AreaFields } from "./areas-api";
-
-const palette = [
-  ["#861F38", "Morello"],
-  ["#C98E9B", "Rosa"],
-  ["#CB9165", "Terracota"],
-  ["#D4BB76", "Dourado"],
-  ["#819783", "Sálvia"],
-  ["#709B9E", "Azul"],
-  ["#8E93AD", "Lavanda"],
-  ["#A88DAF", "Lilás"],
-];
 
 type AreaFormProps = {
   area?: Area;
@@ -56,26 +46,7 @@ export function AreaForm({ area, pending, onSave, onCancel }: AreaFormProps) {
         required
         disabled={pending}
       />
-      <div className="cherry-area-field">
-        <label htmlFor="area-color">Cor (opcional)</label>
-        <select
-          id="area-color"
-          className="cherry-input"
-          value={color}
-          disabled={pending}
-          onChange={(event) => setColor(event.target.value)}
-        >
-          <option value="">Sem cor</option>
-          {area?.color && !palette.some(([value]) => value === area.color) && (
-            <option value={area.color}>Cor atual ({area.color})</option>
-          )}
-          {palette.map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </div>
+      <AreaColorPicker color={color} disabled={pending} onChange={setColor} />
       <div className="cherry-area-actions">
         <Button type="submit" busy={pending} disabled={!name.trim()}>
           Salvar área

@@ -497,9 +497,22 @@ try {
   await waitFor("Boolean(document.querySelector('#area-name'))");
   await evaluate("document.querySelector('#area-name').focus()");
   await command("Input.insertText", { text: "Área de teste" });
+  await evaluate("document.querySelector('#area-color').click()");
+  await waitFor("!document.querySelector('#area-color-options').hidden");
+  await evaluate("document.querySelector('[aria-label=\"Sálvia\"]').click()");
+  assert.equal(
+    await evaluate("document.querySelector('[aria-label=\"Sálvia\"]').checked"),
+    true,
+  );
   await evaluate("document.querySelector('.cherry-area-form').requestSubmit()");
   await waitFor(
     "document.querySelector('.cherry-areas-list')?.textContent.includes('Área de teste')",
+  );
+  assert.equal(
+    await evaluate(
+      "document.querySelector('.cherry-area-marker').style.backgroundColor",
+    ),
+    "rgb(129, 151, 131)",
   );
   await waitFor(
     "document.querySelector('.cherry-snackbar[data-visible]')?.textContent.includes('Área criada.')",
@@ -513,6 +526,21 @@ try {
     "document.querySelector('#area-name').focus(); document.querySelector('#area-name').select()",
   );
   await command("Input.insertText", { text: "Área atualizada" });
+  assert.equal(
+    await evaluate("document.querySelector('[aria-label=\"Sálvia\"]').checked"),
+    true,
+  );
+  await evaluate("document.querySelector('#area-color').click()");
+  await waitFor("!document.querySelector('#area-color-options').hidden");
+  await evaluate(
+    "document.querySelector('input[name=area-color-choice][value=\"\"]').click()",
+  );
+  assert.equal(
+    await evaluate(
+      "document.querySelector('#area-color').textContent.includes('Sem cor')",
+    ),
+    true,
+  );
   await evaluate("document.querySelector('.cherry-area-form').requestSubmit()");
   await waitFor(
     "document.querySelector('.cherry-areas-list')?.textContent.includes('Área atualizada')",
