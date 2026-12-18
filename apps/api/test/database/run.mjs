@@ -179,7 +179,9 @@ try {
               ? '(SELECT id,"userId",provider,issuer,subject,"verifiedEmail","linkedAt","createdAt","updatedAt" FROM "AuthIdentity")'
               : table === "User"
                 ? '(SELECT id,email,timezone,locale,"createdAt","updatedAt",version FROM "User")'
-                : `"${table}"`;
+                : table === "Area"
+                  ? '(SELECT id,"ownerId",name,color,position,"createdAt","updatedAt",version FROM "Area")'
+                  : `"${table}"`;
           return `(SELECT md5(coalesce(string_agg(row_to_json(t)::text,'' ORDER BY t.id),'')) FROM ${source} t)`;
         })
         .join(" || ")}`,
@@ -202,6 +204,20 @@ try {
   );
   if (historicalUsers !== "2")
     throw new Error("Upgrade fabricated historical login or onboarding dates.");
+  const historicalAreas = docker(
+    "exec",
+    container,
+    "psql",
+    "-U",
+    "cherry_test",
+    "-d",
+    "cherry_upgrade",
+    "-At",
+    "-c",
+    'SELECT count(*) FROM "Area" WHERE "archivedAt" IS NULL',
+  );
+  if (historicalAreas !== "1")
+    throw new Error("Upgrade archived or removed an existing area.");
   run(["node_modules/prisma/build/index.js", "migrate", "status"], upgradeEnv);
   console.info(
     "FND-04 upgrade preserved existing user, identity and planning rows.",
