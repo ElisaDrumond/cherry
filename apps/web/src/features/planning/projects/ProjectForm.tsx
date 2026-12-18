@@ -11,64 +11,7 @@ import {
 } from "./projects-api";
 import type { Project, ProjectFields, ProjectStatus } from "./projects-api";
 
-type Boundary = { mode: "none" | "month" | "day"; value: string };
-
-function initialBoundary(value: string | null | undefined): Boundary {
-  if (!value) return { mode: "none", value: "" };
-  return { mode: value.length === 7 ? "month" : "day", value };
-}
-
-function BoundaryField({
-  id,
-  label,
-  value,
-  disabled,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  value: Boundary;
-  disabled: boolean;
-  onChange: (next: Boundary) => void;
-}) {
-  return (
-    <div className="cherry-area-field">
-      <label htmlFor={`${id}-precision`}>{label}</label>
-      <select
-        className="cherry-input"
-        id={`${id}-precision`}
-        value={value.mode}
-        disabled={disabled}
-        onChange={(event) =>
-          onChange({
-            mode: event.target.value as Boundary["mode"],
-            value: "",
-          })
-        }
-      >
-        <option value="none">Sem previsão</option>
-        <option value="month">Mês aproximado</option>
-        <option value="day">Dia exato</option>
-      </select>
-      {value.mode !== "none" && (
-        <input
-          className="cherry-input"
-          id={id}
-          aria-label={label}
-          type={value.mode === "month" ? "month" : "date"}
-          value={value.value}
-          onChange={(event) =>
-            onChange({ ...value, value: event.target.value })
-          }
-          max={value.mode === "month" ? "9999-12" : "9999-12-31"}
-          min={value.mode === "month" ? "0001-01" : "0001-01-01"}
-          disabled={disabled}
-          required
-        />
-      )}
-    </div>
-  );
-}
+import { ProjectPeriodFields } from "./ProjectPeriodFields";
 
 export function ProjectForm({
   project,
@@ -94,8 +37,8 @@ export function ProjectForm({
     project?.status ?? "ACTIVE",
   );
   const [color, setColor] = useState(project?.color ?? "");
-  const [start, setStart] = useState(initialBoundary(project?.startDate));
-  const [due, setDue] = useState(initialBoundary(project?.dueDate));
+  const [start, setStart] = useState(project?.startDate ?? null);
+  const [due, setDue] = useState(project?.dueDate ?? null);
   const [localError, setLocalError] = useState("");
   const selectedArea = areas.find((area) => area.id === areaId);
   const statusOptions = project
@@ -107,13 +50,13 @@ export function ProjectForm({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
-    const startDate = start.mode === "none" ? null : start.value;
-    const dueDate = due.mode === "none" ? null : due.value;
+    const startDate = start;
+    const dueDate = due;
     if (
       startDate &&
       dueDate &&
-      (start.mode === "month" ? `${startDate}-01` : startDate) >
-        (due.mode === "month" ? `${dueDate}-31` : dueDate)
+      (startDate.length === 7 ? `${startDate}-01` : startDate) >
+        (dueDate.length === 7 ? `${dueDate}-31` : dueDate)
     ) {
       setLocalError("O início previsto não pode ser posterior ao término.");
       return;
@@ -214,22 +157,14 @@ export function ProjectForm({
         onChange={(event) => setDescription(event.target.value)}
         disabled={pending}
       />
-      <div className="cherry-project-form-grid">
-        <BoundaryField
-          id="project-start"
-          label="Início previsto"
-          value={start}
-          onChange={setStart}
-          disabled={pending}
-        />
-        <BoundaryField
-          id="project-due"
-          label="Término previsto"
-          value={due}
-          onChange={setDue}
-          disabled={pending}
-        />
-      </div>
+      <ProjectPeriodFields
+        start={start}
+        due={due}
+        disabled={pending}
+        onChange={(field, value) =>
+          field === "start" ? setStart(value) : setDue(value)
+        }
+      />
       <div className="cherry-area-field">
         <label htmlFor="project-priority">Prioridade (opcional)</label>
         <select

@@ -811,27 +811,41 @@ try {
   await command("Input.insertText", { text: "Projeto de teste" });
   await evaluate(`
     (() => {
-      for (const [id, value] of [
-        ["project-status", "PLANNED"],
-        ["project-start-precision", "month"],
-      ]) {
-        const control = document.getElementById(id);
-        control.value = value;
-        control.dispatchEvent(new Event("change", { bubbles: true }));
-      }
+      const control = document.getElementById("project-status");
+      control.value = "PLANNED";
+      control.dispatchEvent(new Event("change", { bubbles: true }));
+      document.querySelector("#project-start").click();
     })()
   `);
-  await waitFor(
-    "Boolean(document.querySelector('#project-start[type=month]'))",
+  await waitFor("Boolean(document.querySelector('#project-calendar'))");
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const year = Number(
+      await evaluate(
+        "document.querySelector('#project-calendar').dataset.calendarYear",
+      ),
+    );
+    if (year === 2027) break;
+    await evaluate(
+      `document.querySelector('[aria-label="${year < 2027 ? "Próximo ano" : "Ano anterior"}"]').click()`,
+    );
+    await waitFor(
+      `Number(document.querySelector('#project-calendar').dataset.calendarYear) !== ${year}`,
+    );
+  }
+  await evaluate(
+    "document.querySelector('[data-calendar-value=\"2027-03\"]').click()",
   );
-  await evaluate(`
-    (() => {
-      const input = document.getElementById("project-start");
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "2027-03");
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      input.dispatchEvent(new Event("change", { bubbles: true }));
-    })()
-  `);
+  await waitFor(
+    "document.querySelector('#project-start').textContent.includes('março de 2027')",
+  );
+  await evaluate("document.querySelector('#project-due').click()");
+  await waitFor("Boolean(document.querySelector('#project-calendar'))");
+  await click("Dia exato");
+  await waitFor(
+    "Boolean(document.querySelector('.cherry-calendar-grid[data-mode=day]'))",
+  );
+  await evaluate("document.querySelector('.cherry-calendar-clear').click()");
+  await waitFor("!document.querySelector('#project-calendar')");
   await click("Salvar projeto");
   await waitFor(
     "document.querySelector('.cherry-project-card')?.textContent.includes('Projeto de teste')",
@@ -875,8 +889,8 @@ try {
     "Boolean(document.querySelector('dialog:modal #project-name'))",
   );
   assert.equal(
-    await evaluate("document.querySelector('#project-start').value"),
-    "2027-03",
+    await evaluate("document.querySelector('#project-start').textContent"),
+    "março de 2027",
   );
   assert.equal(
     await evaluate("document.documentElement.scrollWidth <= innerWidth"),
