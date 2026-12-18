@@ -12,8 +12,8 @@ INSERT INTO "AuthIdentity" (id, "userId", provider, issuer, subject) VALUES
 INSERT INTO "Area" (id, "ownerId", name) VALUES
   ('f0040000-0000-4000-8000-000000000004', 'f0040000-0000-4000-8000-000000000001', 'Upgrade fixture');
 
-INSERT INTO "Project" (id, "ownerId", "areaId", title) VALUES
-  ('f0040000-0000-4000-8000-000000000005', 'f0040000-0000-4000-8000-000000000001', 'f0040000-0000-4000-8000-000000000004', 'Preserve existing project');
+INSERT INTO "Project" (id, "ownerId", "areaId", title, "startDate") VALUES
+  ('f0040000-0000-4000-8000-000000000005', 'f0040000-0000-4000-8000-000000000001', 'f0040000-0000-4000-8000-000000000004', 'Preserve existing project', '2027-01-15');
 
 INSERT INTO "ActionPlan" (id, "ownerId", "projectId", title) VALUES
   ('f0040000-0000-4000-8000-000000000006', 'f0040000-0000-4000-8000-000000000001', 'f0040000-0000-4000-8000-000000000005', 'Preserve existing plan');

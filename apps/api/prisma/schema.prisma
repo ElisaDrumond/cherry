@@ -14,6 +14,13 @@ enum PlanningStatus {
   ACTIVE
   COMPLETED
   ARCHIVED
+  PLANNED
+  PAUSED
+}
+
+enum CivilDatePrecision {
+  DAY
+  MONTH
 }
 
 enum OccurrenceStatus {
@@ -141,22 +148,25 @@ model Area {
 }
 
 model Project {
-  id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  ownerId     String         @db.Uuid
-  areaId      String?        @db.Uuid
-  title       String
-  objective   String?
-  description String?
-  startDate   DateTime?      @db.Date
-  dueDate     DateTime?      @db.Date
-  priority    String?
-  status      PlanningStatus @default(ACTIVE)
-  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime       @default(now()) @updatedAt @db.Timestamptz(3)
-  version     Int            @default(1)
-  owner       User           @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  area        Area?          @relation(fields: [ownerId, areaId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
-  plans       ActionPlan[]
+  id             String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId        String              @db.Uuid
+  areaId         String?             @db.Uuid
+  title          String
+  objective      String?
+  description    String?
+  startDate      DateTime?           @db.Date
+  startPrecision CivilDatePrecision?
+  dueDate        DateTime?           @db.Date
+  duePrecision   CivilDatePrecision?
+  priority       String?
+  color          String?
+  status         PlanningStatus      @default(ACTIVE)
+  createdAt      DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime            @default(now()) @updatedAt @db.Timestamptz(3)
+  version        Int                 @default(1)
+  owner          User                @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  area           Area?               @relation(fields: [ownerId, areaId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
+  plans          ActionPlan[]
 
   @@unique([ownerId, id])
   @@index([ownerId, areaId])

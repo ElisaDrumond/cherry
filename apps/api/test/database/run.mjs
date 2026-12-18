@@ -181,7 +181,9 @@ try {
                 ? '(SELECT id,email,timezone,locale,"createdAt","updatedAt",version FROM "User")'
                 : table === "Area"
                   ? '(SELECT id,"ownerId",name,color,position,"createdAt","updatedAt",version FROM "Area")'
-                  : `"${table}"`;
+                  : table === "Project"
+                    ? '(SELECT id,"ownerId","areaId",title,objective,description,"startDate","dueDate",priority,status,"createdAt","updatedAt",version FROM "Project")'
+                    : `"${table}"`;
           return `(SELECT md5(coalesce(string_agg(row_to_json(t)::text,'' ORDER BY t.id),'')) FROM ${source} t)`;
         })
         .join(" || ")}`,
@@ -218,6 +220,22 @@ try {
   );
   if (historicalAreas !== "1")
     throw new Error("Upgrade archived or removed an existing area.");
+  const historicalProjects = docker(
+    "exec",
+    container,
+    "psql",
+    "-U",
+    "cherry_test",
+    "-d",
+    "cherry_upgrade",
+    "-At",
+    "-c",
+    `SELECT count(*) FROM "Project" WHERE "startDate" = '2027-01-15' AND "startPrecision" = 'DAY' AND "dueDate" IS NULL AND "duePrecision" IS NULL AND "color" IS NULL`,
+  );
+  if (historicalProjects !== "1")
+    throw new Error(
+      "Upgrade did not preserve the precision of legacy projects.",
+    );
   run(["node_modules/prisma/build/index.js", "migrate", "status"], upgradeEnv);
   console.info(
     "FND-04 upgrade preserved existing user, identity and planning rows.",
