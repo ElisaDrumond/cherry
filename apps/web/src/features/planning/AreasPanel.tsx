@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import { Button } from "../../shared/ui/Button";
+import { AreaActionsMenu } from "./AreaActionsMenu";
 import { AreaForm } from "./AreaForm";
 import type { Area, AreaFields, AreaState } from "./areas-api";
 import { useAreas } from "./useAreas";
@@ -281,35 +282,13 @@ export function AreasPanel({
                   {area.archivedAt ? "Arquivada" : "Ativa"}
                 </p>
               </div>
-              <div className="cherry-area-actions">
-                <Button
-                  variant="secondary"
-                  className="cherry-area-action"
-                  aria-label={`Editar ${area.name}`}
-                  disabled={moveDisabled}
-                  onClick={() => setEditing(area)}
-                >
-                  Editar
-                </Button>
-                <Button
-                  variant="secondary"
-                  className="cherry-area-action"
-                  aria-label={`${area.archivedAt ? "Restaurar" : "Arquivar"} ${area.name}`}
-                  disabled={moveDisabled}
-                  onClick={() => void state.archive(area)}
-                >
-                  {area.archivedAt ? "Restaurar" : "Arquivar"}
-                </Button>
-                <Button
-                  className="cherry-area-action cherry-area-delete"
-                  variant="secondary"
-                  aria-label={`Excluir ${area.name}`}
-                  disabled={moveDisabled}
-                  onClick={() => setDeleting(area)}
-                >
-                  Excluir
-                </Button>
-              </div>
+              <AreaActionsMenu
+                area={area}
+                disabled={moveDisabled}
+                onEdit={() => setEditing(area)}
+                onArchive={() => void state.archive(area)}
+                onDelete={() => setDeleting(area)}
+              />
             </li>
           ))}
         </ul>

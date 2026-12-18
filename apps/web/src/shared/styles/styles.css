@@ -817,6 +817,7 @@ body {
 
 .cherry-area-record {
   position: relative;
+  flex-wrap: nowrap;
 }
 
 .cherry-area-record[data-dragging] {
@@ -866,42 +867,93 @@ body {
   flex: 1 1 120px;
 }
 
-.cherry-area-action:not(:disabled) {
-  border-color: transparent;
+.cherry-area-record > .cherry-area-menu {
+  position: relative;
+  flex: 0 0 auto;
 }
 
-.cherry-area-action:hover:not(:disabled) {
-  border-color: transparent;
+.cherry-area-menu-trigger {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 25px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    opacity var(--transition-fast),
+    background var(--transition-fast);
+}
+
+.cherry-area-menu-trigger:hover,
+.cherry-area-menu-trigger[aria-expanded="true"] {
   background: var(--surface-200);
+  color: var(--brand-900);
 }
 
-.cherry-area-delete:not(:disabled) {
-  border-color: transparent;
+.cherry-area-menu-trigger:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cherry-area-menu-trigger {
+    opacity: 0;
+  }
+
+  .cherry-area-record:hover .cherry-area-menu-trigger,
+  .cherry-area-record:focus-within .cherry-area-menu-trigger,
+  .cherry-area-menu-trigger[aria-expanded="true"] {
+    opacity: 1;
+  }
+}
+
+.cherry-area-menu-popover {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  display: grid;
+  width: 176px;
+  padding: var(--space-1);
+  border: 1px solid var(--brand-200);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  box-shadow: 0 6px 20px rgb(69 19 34 / 10%);
+}
+
+.cherry-area-menu-popover button {
+  min-height: 44px;
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-control);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.cherry-area-menu-popover button:hover,
+.cherry-area-menu-popover button:focus-visible {
+  background: var(--surface-100);
+}
+
+.cherry-area-menu-popover .cherry-area-menu-delete {
   color: var(--brand-700);
 }
 
-.cherry-area-delete:hover:not(:disabled) {
-  border-color: transparent;
+.cherry-area-menu-popover .cherry-area-menu-delete:hover {
   background: var(--error-bg);
 }
 
-.cherry-area-record > .cherry-area-actions {
-  flex: 0 1 auto;
-}
-
 @media (max-width: 540px) {
-  .cherry-area-actions,
-  .cherry-area-record > .cherry-area-actions {
+  .cherry-area-actions {
     width: 100%;
   }
 
   .cherry-area-actions .cherry-button {
     flex: 1 1 auto;
-  }
-
-  .cherry-area-record .cherry-area-action {
-    width: auto;
-    padding-inline: var(--space-2);
   }
 }
 

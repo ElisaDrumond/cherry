@@ -186,6 +186,16 @@ try {
     evaluate(
       `Array.from(document.querySelectorAll('button')).find(button => button.textContent === ${JSON.stringify(label)}).click()`,
     );
+  async function areaAction(name, action) {
+    const trigger = JSON.stringify(`[aria-label="Opções de ${name}"]`);
+    const item = JSON.stringify(`[aria-label="${action} ${name}"]`);
+    await waitFor(
+      `document.querySelector(${trigger}) && !document.querySelector(${trigger}).disabled`,
+    );
+    await evaluate(`document.querySelector(${trigger}).click()`);
+    await waitFor(`Boolean(document.querySelector(${item}))`);
+    await evaluate(`document.querySelector(${item}).click()`);
+  }
   async function requestLink() {
     // Advance only the browser's clock between independent login scenarios.
     // The API's real rate limit and token expiry remain unchanged.
@@ -518,9 +528,32 @@ try {
     "document.querySelector('.cherry-snackbar[data-visible]')?.textContent.includes('Área criada.')",
   );
   await waitFor("!document.querySelector('.cherry-snackbar[data-visible]')");
-  await evaluate(
-    "document.querySelector('[aria-label=\"Editar Área de teste\"]').click()",
+  assert.equal(
+    await evaluate("document.querySelectorAll('[role=menuitem]').length"),
+    0,
   );
+  await evaluate(
+    "document.querySelector('.cherry-area-menu-trigger').focus()",
+  );
+  await evaluate(
+    "document.querySelector('.cherry-area-menu-trigger').dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true}))",
+  );
+  await waitFor(
+    "document.activeElement?.getAttribute('aria-label') === 'Editar Área de teste'",
+  );
+  await evaluate(
+    "document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true}))",
+  );
+  await waitFor(
+    "document.activeElement?.getAttribute('aria-label') === 'Arquivar Área de teste'",
+  );
+  await evaluate(
+    "document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))",
+  );
+  await waitFor(
+    "document.activeElement?.getAttribute('aria-label') === 'Opções de Área de teste' && !document.querySelector('[role=menu]')",
+  );
+  await areaAction("Área de teste", "Editar");
   await waitFor("Boolean(document.querySelector('#area-name'))");
   await evaluate(
     "document.querySelector('#area-name').focus(); document.querySelector('#area-name').select()",
@@ -545,9 +578,7 @@ try {
   await waitFor(
     "document.querySelector('.cherry-areas-list')?.textContent.includes('Área atualizada')",
   );
-  await evaluate(
-    "document.querySelector('[aria-label=\"Arquivar Área atualizada\"]').click()",
-  );
+  await areaAction("Área atualizada", "Arquivar");
   await waitFor(
     "document.querySelector('#planning-areas')?.textContent.includes('Nenhuma área')",
   );
@@ -559,11 +590,9 @@ try {
     })()
   `);
   await waitFor(
-    "Boolean(document.querySelector('[aria-label=\"Restaurar Área atualizada\"]'))",
+    "Boolean(document.querySelector('[aria-label=\"Opções de Área atualizada\"]'))",
   );
-  await evaluate(
-    "document.querySelector('[aria-label=\"Restaurar Área atualizada\"]').click()",
-  );
+  await areaAction("Área atualizada", "Restaurar");
   await waitFor(
     "document.querySelector('#planning-areas')?.textContent.includes('Nenhuma área arquivada')",
   );
@@ -616,6 +645,27 @@ try {
         tx: to.x + from.width / 2, ty: to.y + to.height / 4 };
     })()
   `);
+  if (
+    await evaluate("matchMedia('(hover: hover) and (pointer: fine)').matches")
+  ) {
+    await evaluate("document.activeElement?.blur()");
+    await command("Input.dispatchMouseEvent", {
+      type: "mouseMoved",
+      x: 0,
+      y: 0,
+    });
+    await waitFor(
+      "getComputedStyle(document.querySelector('.cherry-area-menu-trigger')).opacity === '0'",
+    );
+    await command("Input.dispatchMouseEvent", {
+      type: "mouseMoved",
+      x: points.tx,
+      y: points.ty,
+    });
+    await waitFor(
+      "getComputedStyle(document.querySelector('.cherry-area-menu-trigger')).opacity === '1'",
+    );
+  }
   assert.equal(
     await evaluate(
       `document.elementFromPoint(${points.x}, ${points.y})?.closest('.cherry-area-handle')?.getAttribute('aria-label')`,
@@ -681,9 +731,7 @@ try {
   await waitFor(
     "document.activeElement?.getAttribute('aria-label') === 'Reordenar Segunda área'",
   );
-  await evaluate(
-    "document.querySelector('[aria-label=\"Excluir Segunda área\"]').click()",
-  );
+  await areaAction("Segunda área", "Excluir");
   await waitFor("Boolean(document.querySelector('#area-delete-title'))");
   await click("Cancelar");
   await waitFor("!document.querySelector('#area-delete-title')");
@@ -691,9 +739,7 @@ try {
     await evaluate("document.querySelectorAll('.cherry-area-record').length"),
     2,
   );
-  await evaluate(
-    "document.querySelector('[aria-label=\"Excluir Segunda área\"]').click()",
-  );
+  await areaAction("Segunda área", "Excluir");
   await waitFor("Boolean(document.querySelector('#area-delete-title'))");
   await click("Excluir definitivamente");
   await waitFor(
