@@ -6,6 +6,7 @@ import { ConfirmEmailPanel } from "./ConfirmEmailPanel";
 import { SignInForm } from "./SignInForm";
 import { CalendarPoc } from "../calendar/CalendarPoc";
 import { AreasPanel } from "../planning/AreasPanel";
+import { ProjectsPanel } from "../planning/projects/ProjectsPanel";
 import { Layout } from "../../shared/layouts/Layout";
 import type { WorkspaceView } from "../../shared/layouts/Layout";
 import { Snackbar } from "../../shared/ui/Snackbar";
@@ -189,7 +190,7 @@ function Workspace({
   connection,
   connectionMessage,
 }: AuthenticationProps & { auth: ReturnType<typeof useAuthentication> }) {
-  const [view, setView] = useState<WorkspaceView>("areas");
+  const [view, setView] = useState<WorkspaceView>("projects");
   const {
     user,
     endSession,
@@ -234,6 +235,16 @@ function Workspace({
         >
           {message}
         </p>
+      )}
+      {view === "projects" && (
+        <ProjectsPanel
+          onSessionEnded={endSession}
+          onNotice={showNotice}
+          onManageAreas={() => {
+            setView("areas");
+            window.scrollTo(0, 0);
+          }}
+        />
       )}
       <div hidden={view !== "areas"}>
         <AreasPanel onSessionEnded={endSession} onNotice={showNotice} />

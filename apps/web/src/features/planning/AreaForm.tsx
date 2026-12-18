@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Button } from "../../shared/ui/Button";
-import { AreaColorPicker } from "./AreaColorPicker";
+import { ColorPicker } from "../../shared/ui/ColorPicker";
 import type { Area, AreaFields } from "./areas-api";
 
 type AreaFormProps = {
@@ -50,7 +50,13 @@ export function AreaForm({
         required
         disabled={pending}
       />
-      <AreaColorPicker color={color} disabled={pending} onChange={setColor} />
+      <ColorPicker
+        prefix="area"
+        legend="Escolher cor da área"
+        color={color}
+        disabled={pending}
+        onChange={setColor}
+      />
       <div className="cherry-modal-actions">
         <Button variant="secondary" disabled={pending} onClick={onCancel}>
           Cancelar

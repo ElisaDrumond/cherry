@@ -1120,3 +1120,189 @@ body {
   border-radius: var(--radius-control);
   cursor: pointer;
 }
+
+/* Projects use the existing workspace, modal and color controls. */
+.cherry-project-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.cherry-project-toolbar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.cherry-project-view {
+  display: flex;
+  min-height: 48px;
+  align-items: stretch;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-panel);
+}
+
+.cherry-project-view button {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-control);
+  color: var(--text-secondary);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cherry-project-view button[aria-pressed="true"] {
+  background: var(--surface-200);
+  color: var(--brand-900);
+}
+
+.cherry-project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: var(--space-4);
+}
+
+.cherry-project-grid[data-view="list"] {
+  grid-template-columns: 1fr;
+  gap: var(--space-2);
+}
+
+.cherry-project-card,
+.cherry-project-detail {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--surface-200);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+}
+
+.cherry-project-card:focus-within,
+.cherry-project-card:hover {
+  border-color: var(--brand-200);
+}
+
+.cherry-project-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.cherry-project-name {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1 1 140px;
+  color: var(--brand-900);
+  font-size: 18px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.cherry-project-name button {
+  min-height: 44px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cherry-project-name button:hover {
+  text-decoration: underline;
+}
+
+.cherry-project-status {
+  width: fit-content;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--surface-200);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.cherry-project-status[data-status="ACTIVE"] {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+}
+
+.cherry-project-status[data-status="COMPLETED"] {
+  background: var(--success-bg);
+  color: var(--success-text);
+}
+
+.cherry-project-objective {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.cherry-project-metadata {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 124px), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.cherry-project-metadata dt {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.cherry-project-metadata dd {
+  margin: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.cherry-project-copy {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.cherry-project-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.cherry-area-form textarea {
+  resize: vertical;
+}
+
+@media (max-width: 760px) {
+  .cherry-project-toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cherry-project-view {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+
+@media (max-width: 420px) {
+  .cherry-project-toolbar,
+  .cherry-project-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cherry-project-header-actions {
+    width: 100%;
+  }
+
+  .cherry-project-header-actions .cherry-button {
+    flex: 1 1 auto;
+  }
+}
