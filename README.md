@@ -42,7 +42,7 @@ A documentação está em português; nomes de arquivos, identificadores de cód
 3. Atualizar os documentos afetados no mesmo pull request que modifica contratos ou regras.
 4. Não tratar exemplos e propostas como comportamento já implementado.
 
-Foundation concluída em 17/12/2026; assets vetoriais, contraste, tamanhos e integração aprovados. Licenças das fontes documentadas; registro de marca e hospedagem de produção permanecem pendentes. A estrutura frontend está descrita na arquitetura (#35).
+Foundation concluída em 17/12/2026; assets vetoriais, contraste, tamanhos e integração aprovados. Licenças das fontes documentadas; registro de marca e hospedagem de produção permanecem pendentes. A estrutura frontend está descrita na arquitetura (#35). Planning v0.2 foi refinada na PLN-00 (#37), com baseline funcional em [PRD](docs/02-product-requirements.md), contratos de [API](docs/05-api-specification.md) e [ADR-014](docs/adr/014-planning-contracts.md) aprovados como baseline; funcionalidades e migrations serão entregues nas issues do épico #12.
 
 ## Desenvolvimento local
 
@@ -155,7 +155,7 @@ Depois do build, `pnpm --filter @cherry/api start` executa a API compilada e `pn
 
 O TypeScript compartilhado permanece strict. A web usa ESM, JSX e resolução Bundler; a API usa NodeNext com CommonJS emitido pelo tipo padrão do pacote e decorators/metadata do NestJS. Não foram introduzidos aliases ou pacotes compartilhados sem consumidor.
 
-Os testes usam o runner nativo do Node 24, sem dependências adicionais de testes. O teste do cliente importa TypeScript com type stripping; a API é testada após compilação para preservar decorators. A FND-09 continua responsável pela estratégia completa com Jest/Vitest, integração de domínio, E2E e CI. Ainda não há pipeline ou infraestrutura de produção.
+Os testes usam o runner nativo do Node 24, sem dependências adicionais de testes. O teste do cliente importa TypeScript com type stripping; a API é testada após compilação para preservar decorators. A FND-09 integrou `pnpm check`, testes de PostgreSQL/HTTP e smoke de navegador ao CI obrigatório; CodeQL também está ativo. Não há infraestrutura de produção ou deploy automático. Ver [Engineering Standards](docs/12-engineering-standards.md) e [Testes](docs/09-testing-strategy.md).
 
 O Prettier preserva a documentação histórica em `docs/`, `AGENTS.md`, os assets aprovados e o lockfile gerado, conforme a FND-02. Os arquivos das aplicações e o README entram nas verificações por padrão.
 
@@ -209,4 +209,4 @@ FND-05 acrescenta autenticação, sessão delegada com persistência cifrada, re
 
 ### Interface — FND-06
 
-O frontend tem uma implementação inicial do shell responsivo Cherry e tokens semânticos em `apps/web/src/styles.css`. Assets SVG vêm de `docs/brand`; fontes licenciadas são servidas localmente. A navegação da conta preserva os métodos de autenticação e sessões existentes. O [Design System](docs/07-design-system.md) registra o escopo, decisões e validações pendentes.
+O frontend tem uma implementação inicial do shell responsivo Cherry e tokens semânticos em `apps/web/src/shared/styles/styles.css`. Assets SVG vêm de `docs/brand`; fontes licenciadas são servidas localmente. A navegação da conta preserva os métodos de autenticação e sessões existentes. O [Design System](docs/07-design-system.md) registra o escopo, decisões e validações pendentes.
