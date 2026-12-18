@@ -1,0 +1,64 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  encodeAreaCursor,
+  readAreaCreate,
+  readAreaPatch,
+  readAreaQuery,
+} from "../dist/planning/areas/area-contract.js";
+
+test("area input trims names, normalizes color, and rejects invalid fields", () => {
+  assert.deepEqual(readAreaCreate({ name: " Estudos ", color: "#a88daf" }), {
+    name: "Estudos",
+    color: "#A88DAF",
+  });
+  assert.deepEqual(readAreaCreate({ name: "Pessoal" }), { name: "Pessoal" });
+  for (const body of [
+    null,
+    { name: " " },
+    { name: "a".repeat(121) },
+    { name: "A", color: "red" },
+    { name: "A", position: -1 },
+    { name: "A", position: 2147483648 },
+    { name: "A", ownerId: "forged" },
+    { name: "A", archivedAt: null },
+  ])
+    assert.throws(() => readAreaCreate(body));
+  assert.deepEqual(readAreaPatch({ version: 1, color: null, archived: false }), {
+    version: 1,
+    color: null,
+    archived: false,
+  });
+  for (const patch of [
+    {},
+    { version: 1 },
+    { version: 0, archived: true },
+    { version: 1, archived: "true" },
+    { version: 1, name: null },
+  ])
+    assert.throws(() => readAreaPatch(patch));
+});
+
+test("area pagination validates cursor and preserves filter context", () => {
+  assert.deepEqual(readAreaQuery({}), { state: "active", limit: 25 });
+  const after = {
+    state: "archived",
+    position: 0,
+    id: "f0040000-0000-4000-8000-000000000004",
+  };
+  const cursor = encodeAreaCursor(after);
+  assert.deepEqual(readAreaQuery({ state: "archived", limit: "2", cursor }), {
+    state: "archived",
+    limit: 2,
+    after,
+  });
+  for (const query of [
+    { limit: "0" },
+    { limit: "101" },
+    { limit: ["1", "2"] },
+    { state: "invalid" },
+    { cursor },
+    { cursor: "garbage" },
+  ])
+    assert.throws(() => readAreaQuery(query));
+});
