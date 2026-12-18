@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import type { FormEvent } from "react";
 import { Button } from "../../../shared/ui/Button";
 import { ColorPicker } from "../../../shared/ui/ColorPicker";
+import { Snackbar } from "../../../shared/ui/Snackbar";
 import type { Area } from "../areas-api";
 import { isPriority, PROJECT_STATUSES, STATUS_LABELS } from "./projects-api";
 import type { Project, ProjectFields, ProjectStatus } from "./projects-api";
@@ -14,6 +15,7 @@ export function ProjectForm({
   areas,
   pending,
   error,
+  onDismissError,
   onSave,
   onCancel,
 }: {
@@ -21,6 +23,7 @@ export function ProjectForm({
   areas: Area[];
   pending: boolean;
   error: string;
+  onDismissError: () => void;
   onSave: (fields: ProjectFields) => void;
   onCancel: () => void;
 }) {
@@ -36,6 +39,10 @@ export function ProjectForm({
   const [start, setStart] = useState(project?.startDate ?? null);
   const [due, setDue] = useState(project?.dueDate ?? null);
   const [localError, setLocalError] = useState("");
+  const dismissError = useCallback(() => {
+    setLocalError("");
+    onDismissError();
+  }, [onDismissError]);
   const selectedArea = areas.find((area) => area.id === areaId);
   const statusOptions = project
     ? project.status === "ARCHIVED"
@@ -77,11 +84,11 @@ export function ProjectForm({
 
   return (
     <form className="cherry-area-form" onSubmit={submit}>
-      {(error || localError) && (
-        <p role="alert" className="cherry-feedback cherry-feedback--error">
-          {localError || error}
-        </p>
-      )}
+      <Snackbar
+        tone="error"
+        message={localError || error}
+        onDismiss={dismissError}
+      />
       <label htmlFor="project-name">Nome</label>
       <input
         data-dialog-initial-focus

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AuthError } from "../../../shared/api/http";
 import type { Area } from "../areas-api";
 import {
@@ -149,6 +149,8 @@ export function useProjects(
     }
   }
 
+  const clearError = useCallback(() => setError(""), []);
+
   return {
     status,
     area,
@@ -162,7 +164,7 @@ export function useProjects(
     detailError: currentDetail?.error ?? "",
     pending,
     error,
-    clearError: () => setError(""),
+    clearError,
     reload,
     select: (id: string | null) => {
       setError("");

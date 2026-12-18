@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../shared/ui/Button";
 import { Modal } from "../../../shared/ui/Modal";
+import { Snackbar } from "../../../shared/ui/Snackbar";
 import { ProjectForm } from "./ProjectForm";
 import { ProjectPriorityTag } from "./ProjectPriority";
 import {
@@ -230,9 +231,11 @@ export function ProjectsPanel({
       </div>
 
       {!modal && state.error && (
-        <p role="alert" className="cherry-feedback cherry-feedback--error">
-          {state.error}
-        </p>
+        <Snackbar
+          tone="error"
+          message={state.error}
+          onDismiss={state.clearError}
+        />
       )}
 
       {isDetail ? (
@@ -240,10 +243,7 @@ export function ProjectsPanel({
           {state.detailLoading && <p role="status">Carregando projeto…</p>}
           {state.detailError && (
             <div className="cherry-area-field">
-              <p
-                role="alert"
-                className="cherry-feedback cherry-feedback--error"
-              >
+              <p role="alert" className="cherry-muted">
                 {state.detailError}
               </p>
               <Button variant="secondary" onClick={state.reload}>
@@ -395,10 +395,7 @@ export function ProjectsPanel({
             {state.loading && <p role="status">Carregando projetos…</p>}
             {state.loadError && (
               <div className="cherry-area-field">
-                <p
-                  role="alert"
-                  className="cherry-feedback cherry-feedback--error"
-                >
+                <p role="alert" className="cherry-muted">
                   {state.loadError}
                 </p>
                 <Button variant="secondary" onClick={state.reload}>
@@ -452,6 +449,7 @@ export function ProjectsPanel({
             areas={state.areas}
             pending={state.pending}
             error={state.error}
+            onDismissError={state.clearError}
             onSave={(fields) => void save(fields)}
             onCancel={closeModal}
           />
@@ -466,11 +464,11 @@ export function ProjectsPanel({
           pending={state.pending}
           onCancel={closeModal}
         >
-          {state.error && (
-            <p role="alert" className="cherry-feedback cherry-feedback--error">
-              {state.error}
-            </p>
-          )}
+          <Snackbar
+            tone="error"
+            message={state.error}
+            onDismiss={state.clearError}
+          />
           <p id="project-transition-description">
             {modal.kind === "archive"
               ? modal.project.futureSessions > 0

@@ -951,6 +951,37 @@ try {
     mobile: false,
   });
   await waitFor("innerWidth === 1200");
+  await click("Áreas");
+  await waitFor("Boolean(document.querySelector('.cherry-area-record'))");
+  const beforeLinkedDelete = await evaluate(
+    "document.querySelector('#area-filter').getBoundingClientRect().top",
+  );
+  await areaAction("Área atualizada", "Excluir");
+  await waitFor(
+    "Boolean(document.querySelector('dialog:modal #area-delete-title'))",
+  );
+  await click("Excluir definitivamente");
+  await waitFor(
+    "document.querySelector('.cherry-snackbar[data-visible][data-tone=error]')?.textContent.includes('Não foi possível excluir')",
+  );
+  assert.equal(
+    await evaluate(
+      "document.querySelector('#area-filter').getBoundingClientRect().top",
+    ),
+    beforeLinkedDelete,
+  );
+  assert.equal(
+    await evaluate(
+      "Boolean(document.querySelector('#planning-areas .cherry-feedback--error'))",
+    ),
+    false,
+  );
+  await waitFor(
+    "!document.querySelector('.cherry-snackbar[data-visible][data-tone=error]')",
+  );
+  await waitFor(
+    "document.querySelector('.cherry-area-record strong')?.textContent === 'Área atualizada'",
+  );
   await evaluate(`
     window.originalCherryFetch = window.fetch;
     window.fetch = async (...args) => {

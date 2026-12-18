@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AuthError } from "../../shared/api/http";
 import {
   createArea,
@@ -109,6 +109,8 @@ export function useAreas(
     }
   }
 
+  const clearMutationError = useCallback(() => setMutationError(""), []);
+
   return {
     filter,
     page: current?.page ?? null,
@@ -116,7 +118,7 @@ export function useAreas(
     loading: current === null,
     pending,
     mutationError,
-    clearMutationError: () => setMutationError(""),
+    clearMutationError,
     hasPrevious: cursors.length > 1,
     changeFilter: (state: AreaState) => {
       setFilter(state);

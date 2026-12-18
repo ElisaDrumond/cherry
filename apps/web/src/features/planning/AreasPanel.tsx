@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import { Button } from "../../shared/ui/Button";
 import { Modal } from "../../shared/ui/Modal";
+import { Snackbar } from "../../shared/ui/Snackbar";
 import { AreaActionsMenu } from "./AreaActionsMenu";
 import { AreaForm } from "./AreaForm";
 import type { Area, AreaFields, AreaState } from "./areas-api";
@@ -176,9 +177,13 @@ export function AreasPanel({
             key={editing === "new" ? "new" : `${editing.id}:${editing.version}`}
             area={editing === "new" ? undefined : editing}
             pending={state.pending}
-            error={state.mutationError}
             onSave={(fields) => void save(fields)}
             onCancel={closeForm}
+          />
+          <Snackbar
+            tone="error"
+            message={state.mutationError}
+            onDismiss={state.clearMutationError}
           />
         </Modal>
       )}
@@ -212,9 +217,11 @@ export function AreasPanel({
       )}
 
       {!isFormOpen && state.mutationError && (
-        <p role="alert" className="cherry-feedback cherry-feedback--error">
-          {state.mutationError}
-        </p>
+        <Snackbar
+          tone="error"
+          message={state.mutationError}
+          onDismiss={state.clearMutationError}
+        />
       )}
 
       <div className="cherry-area-filter">
@@ -240,7 +247,7 @@ export function AreasPanel({
         {state.loading && <p role="status">Carregando áreas…</p>}
         {state.loadError && (
           <div className="cherry-area-field">
-            <p role="alert" className="cherry-feedback cherry-feedback--error">
+            <p role="alert" className="cherry-muted">
               {state.loadError}
             </p>
             <Button variant="secondary" onClick={state.reload}>

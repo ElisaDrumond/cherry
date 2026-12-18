@@ -7,18 +7,11 @@ import type { Area, AreaFields } from "./areas-api";
 type AreaFormProps = {
   area?: Area;
   pending: boolean;
-  error: string;
   onSave: (fields: AreaFields) => void;
   onCancel: () => void;
 };
 
-export function AreaForm({
-  area,
-  pending,
-  error,
-  onSave,
-  onCancel,
-}: AreaFormProps) {
+export function AreaForm({ area, pending, onSave, onCancel }: AreaFormProps) {
   const [name, setName] = useState(area?.name ?? "");
   const [color, setColor] = useState(area?.color ?? "");
 
@@ -33,11 +26,6 @@ export function AreaForm({
 
   return (
     <form className="cherry-area-form" onSubmit={submit}>
-      {error && (
-        <p role="alert" className="cherry-feedback cherry-feedback--error">
-          {error}
-        </p>
-      )}
       <label htmlFor="area-name">Nome</label>
       <input
         data-dialog-initial-focus

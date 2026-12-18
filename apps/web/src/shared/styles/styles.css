@@ -708,6 +708,12 @@ body {
     transform var(--transition-fast);
 }
 
+/* Error notices share the temporary snackbar, including in modal top layers. */
+.cherry-snackbar[data-tone="error"] {
+  background: var(--brand-900);
+  border-left: 4px solid var(--brand-500);
+}
+
 .cherry-snackbar[data-visible] {
   opacity: 1;
   transform: none;
