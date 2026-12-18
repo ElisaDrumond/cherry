@@ -26,8 +26,8 @@ export function ConnectedDevices({
         Dispositivos conectados
       </h2>
       <p className="cherry-muted">
-        Revise onde sua conta está conectada. Revogar uma sessão exige uma
-        nova entrada naquele acesso.
+        Revise onde sua conta está conectada. Revogar uma sessão exige uma nova
+        entrada naquele acesso.
       </p>
       {sessions.length === 0 && (
         <p className="cherry-feedback">
@@ -67,13 +67,11 @@ export function ConnectedDevices({
               </p>
               {session.createdAt && (
                 <time dateTime={session.createdAt}>
-                  Entrada:{" "}
-                  {new Date(session.createdAt).toLocaleString("pt-BR")}
+                  Entrada: {new Date(session.createdAt).toLocaleString("pt-BR")}
                 </time>
               )}
               <time dateTime={session.expiresAt}>
-                Expira:{" "}
-                {new Date(session.expiresAt).toLocaleString("pt-BR")}
+                Expira: {new Date(session.expiresAt).toLocaleString("pt-BR")}
               </time>
             </div>
             <Button

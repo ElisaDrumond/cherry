@@ -25,7 +25,8 @@ export function ConfirmEmailPanel({
       </p>
       {linkIntent && !hasUser && (
         <p className="cherry-muted">
-          Entre com um método já vinculado e solicite novamente o link de vinculação.
+          Entre com um método já vinculado e solicite novamente o link de
+          vinculação.
         </p>
       )}
       <Button
@@ -39,12 +40,7 @@ export function ConfirmEmailPanel({
           ? "Confirmar e vincular e-mail à minha conta"
           : "Confirmar entrada"}
       </Button>
-      <Button
-        variant="secondary"
-        fullWidth
-        blocked={isBusy}
-        onClick={onCancel}
-      >
+      <Button variant="secondary" fullWidth blocked={isBusy} onClick={onCancel}>
         Cancelar
       </Button>
     </div>
