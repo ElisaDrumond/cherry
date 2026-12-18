@@ -326,6 +326,12 @@ body {
   cursor: not-allowed;
 }
 
+.cherry-button--secondary:disabled:not([data-blocked]):not([data-busy]) {
+  border-color: var(--surface-200);
+  background: transparent;
+  color: var(--text-secondary);
+}
+
 .cherry-button[data-blocked] {
   cursor: default;
 }
@@ -831,17 +837,23 @@ body {
   height: 44px;
   flex: 0 0 44px;
   place-items: center;
-  border: 1px solid var(--control-border);
-  border-radius: var(--radius-control);
+  border: 1px solid transparent;
+  border-radius: var(--radius-panel);
   background: transparent;
-  color: var(--brand-900);
-  font-size: 24px;
+  color: var(--text-secondary);
+  font-size: 22px;
   cursor: grab;
   touch-action: none;
   user-select: none;
 }
 
-.cherry-area-handle:active {
+.cherry-area-handle:hover:not(:disabled),
+.cherry-area-handle:active:not(:disabled) {
+  background: var(--surface-200);
+  color: var(--brand-700);
+}
+
+.cherry-area-handle:active:not(:disabled) {
   cursor: grabbing;
 }
 
@@ -852,6 +864,15 @@ body {
 
 .cherry-area-record > .cherry-area-details {
   flex: 1 1 120px;
+}
+
+.cherry-area-action:not(:disabled) {
+  border-color: transparent;
+}
+
+.cherry-area-action:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--surface-200);
 }
 
 .cherry-area-record > .cherry-area-actions {
@@ -866,5 +887,10 @@ body {
 
   .cherry-area-actions .cherry-button {
     flex: 1 1 auto;
+  }
+
+  .cherry-area-record .cherry-area-action {
+    width: auto;
+    padding-inline: var(--space-2);
   }
 }

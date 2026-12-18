@@ -240,6 +240,7 @@ export function AreasPanel({
               <div className="cherry-area-actions">
                 <Button
                   variant="secondary"
+                  className="cherry-area-action"
                   aria-label={`Editar ${area.name}`}
                   disabled={disabled || editing !== null}
                   onClick={() => setEditing(area)}
@@ -248,6 +249,7 @@ export function AreasPanel({
                 </Button>
                 <Button
                   variant="secondary"
+                  className="cherry-area-action"
                   aria-label={`${area.archivedAt ? "Restaurar" : "Arquivar"} ${area.name}`}
                   disabled={disabled || editing !== null}
                   onClick={() => void state.archive(area)}

@@ -145,4 +145,10 @@ A gestão de áreas ocupa seção acessível por "Áreas" na navegação autenti
 
 ### Ordenação de áreas (PLN-01)
 
-Nome e cor são os campos editáveis. Áreas ativas podem ser reorganizadas pela alça (mouse/toque), ou pelas setas para cima/baixo com foco na alça. Sinalizar o destino antes de soltar; persistir a ordem no servidor e confirmar com Snackbar. Áreas novas/restauradas entram no final; registros arquivados não são reordenáveis.
+Nome e cor são os campos editáveis. Áreas ativas podem ser reorganizadas pela alça discreta, sem contorno permanente (mouse/toque), ou pelas setas para cima/baixo com foco na alça. Sinalizar o destino antes de soltar; persistir a ordem no servidor e confirmar com Snackbar. Áreas novas/restauradas entram no final; registros arquivados não são reordenáveis.
+
+### Refinamento visual (revisão PLN-01)
+
+Controles secundários indisponíveis têm superfície neutra e borda suave; foco, contraste e alvos de 44px permanecem. Editar e Arquivar/Restaurar são ações discretas na lista.
+
+Na próxima revisão da conta, incluir o ícone G oficial à esquerda do nome Google em Métodos de entrada, com asset local aprovado nas [diretrizes de marca do Google](https://developers.google.com/identity/branding-guidelines). Não desenhar uma versão própria nem carregar recursos de terceiros durante a navegação autenticada.
