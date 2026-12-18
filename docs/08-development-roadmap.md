@@ -34,9 +34,9 @@ Segurança, acessibilidade, responsividade, exportação básica e observabilida
 
 ## Backlog por épico
 
-Planning: CRUD de áreas/projetos → planos → tarefas/checklists → ocorrências → recorrência/exceções → Inbox/filtros/Kanban → progresso básico.
+Planning ([#12](https://github.com/ElisaDrumond/cherry/issues/12)): PLN-00 (#37) contratos e baseline → PLN-01 (#38) áreas → PLN-02 (#39) projetos/cards/lista → PLN-03 (#40) planos → PLN-04 (#41) tarefas/checklist/ocorrência única → PLN-05 (#42) estados de ocorrência → PLN-06 (#43) geração recorrente → PLN-07 (#44) edição/exceções → PLN-08 (#45) Inbox/filtros/Kanban → PLN-09 (#46) progresso e estimativas agregadas + gate. Sem data comprometida; não considerar entregues antes de validação.
 
-Execution: disponibilidade → sessão e controle de concorrência → calendário local e Meu Dia → outbox/worker → OAuth e mapeamento → sincronização bidirecional limitada → recuperação/conflitos → timeline anual e lembretes.
+Execution: disponibilidade → sessão e controle de concorrência (refinar blocos de foco agrupando tarefas pequenas, mínimo conceitual 30 min, capacidade e evento único; avaliar modelo antes de alterar contratos) → calendário local e Meu Dia → outbox/worker → OAuth e mapeamento → sincronização bidirecional limitada → recuperação/conflitos → timeline anual e lembretes. Tempo agendado em Execution; tempo realizado exige registro efetivo, a definir nas fases correspondentes.
 
 Insights: eventos históricos de domínio → agregações → interface de revisão → validação de métricas.
 

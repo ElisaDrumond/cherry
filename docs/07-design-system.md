@@ -50,7 +50,7 @@ Catálogo inicial: Button, IconButton, Input, Select, DatePicker, TimePicker, Di
 ## Telas prioritárias
 
 1. Visão geral: saudação, próximas ações, projetos ativos, progresso contextual.
-2. Projetos: lista/Kanban e filtros; detalhe com planos de ação e tarefas.
+2. Projetos: cards/lista e filtros de área/status; detalhe com planos de ação e tarefas (lista/Kanban de tarefas em Planning).
 3. Meu Dia: tarefas previstas, sessões e pendências; concluir e reagendar.
 4. Agenda: visualizações e filtros, distinção entre sessão Cherry e ocupado externo.
 5. Mapa do ano: trimestres, timeline, marcos e prioridades.
@@ -128,3 +128,11 @@ Testes Node validam paleta aprovada, unicidade de tokens, resolução de aliases
 | Borda / Porcelain, Paper, branco | 4,00 / 3,27 / 4,24:1 |
 
 O smoke Chrome verifica fontes carregadas (Bodoni Moda, Manrope, IBM Plex Mono), favicon decodificável, wordmark rasterizado em 96/112/148px, ícone em 16/32/48px, presença do ponto final e layout autenticado em 320/390px sem overflow horizontal. A confirmação depende do CI; não confundir testes de pixel/contraste com auditoria integral de acessibilidade ou legibilidade humana. Revisar em navegador real, incluindo zoom 200%, foco e teclado. Branding oficial Google, WOFF2 se medição justificar, dark mode e disponibilidade jurídica da marca não fazem parte da conclusão técnica dos assets Foundation.
+
+## Planning — navegação e estados aprovados (PLN-00)
+
+Projetos é a entrada de planejamento no shell autenticado; oferecer agrupamento/filtro de áreas, inclusive sem área, gerenciamento de áreas acessível a partir de Projetos e navegação de conta preservada. Não exigir página própria para cada área. PLN-01 entrega gestão funcional de áreas e o acesso correspondente; PLN-02 entrega cards/lista e detalhe de projetos. Não ativar controles ou telas sem implementação. Diferenciar Planejados e Ativos com texto e filtros; Pausados/Concluídos/Arquivados continuam acessíveis, sem misturar arquivados à visão principal por padrão. Timeline mensal/anual pertence a Execution.
+
+Cards/lista usam título, área, status e datas/periodicidade em linguagem civil ("Março de 2027", sem dia inventado), indicador de prioridade textual quando definida. Usar cor própria, da área ou neutra como marcador (não texto sem contraste). Detalhe exibe planos de ação, tarefas, períodos e avisos acionáveis de incompatibilidade. Progresso e estimativas aparecem só quando os dados/calculadores estiverem disponíveis em PLN-09; deixar claro o intervalo e ocorrências sem estimativa. Não inventar percentuais/totais em UI ativa.
+
+Formulários: mínimo de nome/título, cor opcional com escolha da paleta existente, campos opcionais sem valores fictícios, estados de vazio/carregamento/erro e sucesso, ações de restaurar/arquivar explícitas, foco/teclado, escopo dos avisos e confirmação de impactos. No mobile manter ações legíveis e sem depender de drag-and-drop. Reutilizar os componentes, fontes, tokens e linguagem de feedback existentes. A inclusão de ícone personalizado de área não foi aprovada como requisito inicial; adiar até evidência de uso.
