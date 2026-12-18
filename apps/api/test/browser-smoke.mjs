@@ -573,16 +573,33 @@ try {
   await waitFor(
     "document.querySelectorAll('.cherry-area-record').length === 2",
   );
-  await evaluate("window.scrollTo(0, 0)");
+  await waitFor(
+    "!document.querySelector('[aria-label=\"Reordenar Segunda área\"]').disabled",
+  );
+  await evaluate(
+    "document.querySelector('[aria-label=\"Reordenar Segunda área\"]').scrollIntoView({ block: 'center' })",
+  );
   const points = await evaluate(`
     (() => {
       const handle = document.querySelector('[aria-label="Reordenar Segunda área"]');
       const from = handle.getBoundingClientRect();
       const to = document.querySelector('.cherry-area-record').getBoundingClientRect();
       return { x: from.x + from.width / 2, y: from.y + from.height / 2,
-        tx: to.x + to.width / 2, ty: to.y + 4 };
+        tx: to.x + from.width / 2, ty: to.y + to.height / 4 };
     })()
   `);
+  assert.equal(
+    await evaluate(
+      `document.elementFromPoint(${points.x}, ${points.y})?.closest('.cherry-area-handle')?.getAttribute('aria-label')`,
+    ),
+    "Reordenar Segunda área",
+  );
+  assert.equal(
+    await evaluate(
+      `document.elementFromPoint(${points.tx}, ${points.ty})?.closest('.cherry-area-record')?.querySelector('strong')?.textContent`,
+    ),
+    "Área atualizada",
+  );
   await command("Input.dispatchMouseEvent", {
     type: "mouseMoved",
     x: points.x,
@@ -596,12 +613,15 @@ try {
     x: points.x,
     y: points.y,
   });
+  await waitFor("Boolean(document.querySelector('[data-dragging]'))");
   await command("Input.dispatchMouseEvent", {
     type: "mouseMoved",
+    button: "left",
     buttons: 1,
     x: points.tx,
     y: points.ty,
   });
+  await waitFor("Boolean(document.querySelector('[data-drop=before]'))");
   await command("Input.dispatchMouseEvent", {
     type: "mouseReleased",
     button: "left",
