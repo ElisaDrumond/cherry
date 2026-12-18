@@ -24,7 +24,6 @@ type AreaFormProps = {
 export function AreaForm({ area, pending, onSave, onCancel }: AreaFormProps) {
   const [name, setName] = useState(area?.name ?? "");
   const [color, setColor] = useState(area?.color ?? "");
-  const [position, setPosition] = useState(String(area?.position ?? 0));
   const nameInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -37,7 +36,6 @@ export function AreaForm({ area, pending, onSave, onCancel }: AreaFormProps) {
     onSave({
       name: name.trim(),
       color: color || null,
-      position: Number(position),
     });
   }
 
@@ -58,43 +56,26 @@ export function AreaForm({ area, pending, onSave, onCancel }: AreaFormProps) {
         required
         disabled={pending}
       />
-      <div className="cherry-area-fields">
-        <div className="cherry-area-field">
-          <label htmlFor="area-color">Cor (opcional)</label>
-          <select
-            id="area-color"
-            className="cherry-input"
-            value={color}
-            disabled={pending}
-            onChange={(event) => setColor(event.target.value)}
-          >
-            <option value="">Sem cor</option>
-            {area?.color &&
-              !palette.some(([value]) => value === area.color) && (
-                <option value={area.color}>Cor atual ({area.color})</option>
-              )}
-            {palette.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="cherry-area-field">
-          <label htmlFor="area-position">Posição</label>
-          <input
-            id="area-position"
-            className="cherry-input"
-            type="number"
-            min={0}
-            max={2147483647}
-            step={1}
-            value={position}
-            onChange={(event) => setPosition(event.target.value)}
-            required
-            disabled={pending}
-          />
-        </div>
+      <div className="cherry-area-field">
+        <label htmlFor="area-color">Cor (opcional)</label>
+        <select
+          id="area-color"
+          className="cherry-input"
+          value={color}
+          disabled={pending}
+          onChange={(event) => setColor(event.target.value)}
+        >
+          <option value="">Sem cor</option>
+          {area?.color &&
+            !palette.some(([value]) => value === area.color) && (
+              <option value={area.color}>Cor atual ({area.color})</option>
+            )}
+          {palette.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
       </div>
       <div className="cherry-area-actions">
         <Button type="submit" busy={pending} disabled={!name.trim()}>

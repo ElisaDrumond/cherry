@@ -766,12 +766,6 @@ body {
   border-radius: var(--radius-panel);
 }
 
-.cherry-area-fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
-  gap: var(--space-3);
-}
-
 .cherry-area-field,
 .cherry-area-filter {
   display: grid;
@@ -802,12 +796,62 @@ body {
   background: var(--surface-200);
 }
 
+.cherry-area-order-help {
+  margin-bottom: var(--space-2);
+  font-size: 14px;
+}
+
 .cherry-areas-list {
   display: grid;
   gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.cherry-area-record {
+  position: relative;
+}
+
+.cherry-area-record[data-dragging] {
+  opacity: 0.6;
+}
+
+.cherry-area-record[data-drop="before"] {
+  box-shadow: 0 -3px var(--brand-700);
+}
+
+.cherry-area-record[data-drop="after"] {
+  box-shadow: 0 3px var(--brand-700);
+}
+
+.cherry-area-handle {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  place-items: center;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--brand-900);
+  font-size: 24px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.cherry-area-handle:active {
+  cursor: grabbing;
+}
+
+.cherry-area-handle:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.cherry-area-record > .cherry-area-details {
+  flex: 1 1 120px;
 }
 
 .cherry-area-record > .cherry-area-actions {

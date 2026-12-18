@@ -37,6 +37,7 @@ E-mail sintaticamente inválido/token malformado/UUID inválido retorna 400 (pro
 | PATCH | /me | Atualizar preferências |
 | GET/POST | /areas | Listar/criar área |
 | GET/PATCH | /areas/{id} | Detalhe/editar/arquivar/restaurar via PATCH; sem excluir projetos |
+| PATCH | /areas/order | Reordenar áreas ativas |
 | GET/POST | /projects | Listar/criar projeto |
 | GET/PATCH | /projects/{id} | Detalhe/editar/transicionar status explicitamente, incluindo arquivar/restaurar |
 | GET/POST | /projects/{id}/plans | Listar/criar planos |
@@ -74,13 +75,16 @@ Reutilizar AuthGuard global (sessão, Origin e Cache-Control). Owner obtido excl
 | Método | Rota /api/v1 | Entrada e resultado |
 |---|---|---|
 | GET | /areas | query state=active (padrão) / archived / all, limit e cursor; 200 com {items, nextCursor} |
-| POST | /areas | {name, color?, position?}; 201 com AreaDto; área inicialmente ativa |
+| POST | /areas | {name, color?}; 201 com AreaDto; área inicialmente ativa |
 | GET | /areas/:id | 200 com AreaDto própria, inclusive arquivada |
-| PATCH | /areas/:id | {version, name?, color?, position?, archived?}; 200 com AreaDto atualizada |
+| PATCH | /areas/:id | {version, name?, color?, archived?}; 200 com AreaDto atualizada |
+| PATCH | /areas/order | {id, version, targetId, targetVersion, placement: before/after}; 200 com {reordered: true} |
 
-AreaDto: id, name, color (string #RRGGBB ou null), position (inteiro de 0 a 2147483647), archivedAt (instante RFC 3339 ou null), createdAt, updatedAt, version. Não retornar ownerId como autoridade de UI. Nome trim não vazio (limite técnico inicial 120 caracteres); não impor unicidade de nome sem requisito. Cor opcional/null; paleta existente na interface; validar formato HEX e normalizar maiúsculas. position padrão 0, desempate por id. PATCH exige pelo menos um campo alterável além da versão; omitir mantém valor, null só em color. archived=true preenche archivedAt pelo servidor se não arquivada; false restaura limpando; cliente não fornece timestamp. Não usar DELETE nem excluir fisicamente nesta entrega. Projetos vinculados permanecem intactos; na PLN-02, impedir novas atribuições à área arquivada (409 para área própria arquivada) preservando associação existente. Serializar as duas operações concorrentes (arquivar e atribuir) no mesmo recurso de área em transação na PLN-02, evitando check-then-write vulnerável a corrida. Sem cascade, nem alterar versão dos projetos ao mudar a cor da área.
+AreaDto: id, name, color (string #RRGGBB ou null), position (inteiro de 0 a 2147483647), archivedAt (instante RFC 3339 ou null), createdAt, updatedAt, version. Não retornar ownerId como autoridade de UI. Nome trim não vazio (limite técnico inicial 120 caracteres); não impor unicidade de nome sem requisito. Cor opcional/null; paleta existente na interface; validar formato HEX e normalizar maiúsculas. position é somente leitura; novas áreas e áreas restauradas entram no fim da lista ativa. Desempate por id para registros antigos. PATCH exige pelo menos um campo alterável além da versão; omitir mantém valor, null só em color. archived=true preenche archivedAt pelo servidor se não arquivada; false restaura limpando; cliente não fornece timestamp. Não usar DELETE nem excluir fisicamente nesta entrega. Projetos vinculados permanecem intactos; na PLN-02, impedir novas atribuições à área arquivada (409 para área própria arquivada) preservando associação existente. Serializar as duas operações concorrentes (arquivar e atribuir) no mesmo recurso de área em transação na PLN-02, evitando check-then-write vulnerável a corrida. Sem cascade, nem alterar versão dos projetos ao mudar a cor da área.
 
 A implementação de PLN-01 usa controller/service de áreas e validação runtime dedicada; o guard e filtro global permanecem os mesmos. Respostas de sucesso selecionam somente os campos do DTO, sem ownerId. A regra de bloquear novas associações a áreas arquivadas será aplicada quando houver mutação de projetos em PLN-02.
+
+Reordenação: origem e destino devem ser áreas ativas distintas do proprietário. A posição é calculada no servidor, em transação, e versões das áreas cuja posição mudar são incrementadas. Retornar 404 para referências indisponíveis ou de outro proprietário, 409 para versões desatualizadas e 400 para payload inválido. Criação, edição/arquivamento/restauração e reordenação são serializados por proprietário. A interface reúne as páginas ativas para permitir arrastar entre todas as áreas visíveis, sem enviar posições numéricas.
 
 Paginação: query limit inteiro 1–100, padrão 25; ordem (position, id) ascendente com cursor opaco representando chave e filtro selecionado; validar payload/tipo/filtro, sem confiar nele para autorizar. Devolver nextCursor null no fim. Sem promessa de snapshot entre páginas editadas; após mutação recarregar a lista. Não retornar total/count adicional sem consumidor. POST não deve ser repetido automaticamente após timeout; verificar lista antes de reenviar (idempotency keys com persistência somente quando política e caso sensível forem definidos).
 

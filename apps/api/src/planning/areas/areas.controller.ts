@@ -13,6 +13,7 @@ import {
   areaId,
   readAreaCreate,
   readAreaPatch,
+  readAreaMove,
   readAreaQuery,
 } from "./area-contract";
 import { AreasService } from "./areas.service";
@@ -34,6 +35,11 @@ export class AreasController {
   @Get(":id")
   get(@Req() request: AuthenticatedRequest, @Param("id") id: string) {
     return this.areas.get(request.userId, areaId(id));
+  }
+
+  @Patch("order")
+  move(@Req() request: AuthenticatedRequest, @Body() body: unknown) {
+    return this.areas.move(request.userId, readAreaMove(body));
   }
 
   @Patch(":id")

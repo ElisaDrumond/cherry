@@ -142,3 +142,7 @@ Formulários: mínimo de nome/título, cor opcional com escolha da paleta existe
 ### Áreas — PLN-01
 
 A gestão de áreas ocupa seção acessível por "Áreas" na navegação autenticada existente, até PLN-02 implementar a tela de Projetos. Formulário de nome, cor opcional da paleta e posição, lista paginada, filtros de ativas/arquivadas/todas, edição e arquivamento/restauração. Não inclui atributos decorativos, tela vazia de projetos ou ícone personalizado. Estados de loading/erro, confirmação da operação por feedback, revisão de edição concorrente e proteção de sessão preservados. Validação no smoke Chrome e revisão manual pela mantenedora são gates do PR.
+
+### Ordenação de áreas (PLN-01)
+
+Nome e cor são os campos editáveis. Áreas ativas podem ser reorganizadas pela alça (mouse/toque), ou pelas setas para cima/baixo com foco na alça. Sinalizar o destino antes de soltar; persistir a ordem no servidor e confirmar com Snackbar. Áreas novas/restauradas entram no final; registros arquivados não são reordenáveis.

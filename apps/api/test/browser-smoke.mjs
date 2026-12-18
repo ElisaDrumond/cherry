@@ -553,6 +553,86 @@ try {
     await evaluate("document.documentElement.scrollWidth <= innerWidth"),
     true,
   );
+  // Exercise a real pointer reorder and keyboard alternative in the desktop shell.
+  await command("Emulation.setDeviceMetricsOverride", {
+    width: 1200,
+    height: 900,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await waitFor("innerWidth === 1200");
+  await click("Nova área");
+  await waitFor("Boolean(document.querySelector('#area-name'))");
+  assert.equal(
+    await evaluate("Boolean(document.querySelector('#area-position'))"),
+    false,
+  );
+  await evaluate("document.querySelector('#area-name').focus()");
+  await command("Input.insertText", { text: "Segunda área" });
+  await evaluate("document.querySelector('.cherry-area-form').requestSubmit()");
+  await waitFor(
+    "document.querySelectorAll('.cherry-area-record').length === 2",
+  );
+  await evaluate("window.scrollTo(0, 0)");
+  const points = await evaluate(`
+    (() => {
+      const handle = document.querySelector('[aria-label="Reordenar Segunda área"]');
+      const from = handle.getBoundingClientRect();
+      const to = document.querySelector('.cherry-area-record').getBoundingClientRect();
+      return { x: from.x + from.width / 2, y: from.y + from.height / 2,
+        tx: to.x + to.width / 2, ty: to.y + 4 };
+    })()
+  `);
+  await command("Input.dispatchMouseEvent", {
+    type: "mouseMoved",
+    x: points.x,
+    y: points.y,
+  });
+  await command("Input.dispatchMouseEvent", {
+    type: "mousePressed",
+    button: "left",
+    buttons: 1,
+    clickCount: 1,
+    x: points.x,
+    y: points.y,
+  });
+  await command("Input.dispatchMouseEvent", {
+    type: "mouseMoved",
+    buttons: 1,
+    x: points.tx,
+    y: points.ty,
+  });
+  await command("Input.dispatchMouseEvent", {
+    type: "mouseReleased",
+    button: "left",
+    buttons: 0,
+    clickCount: 1,
+    x: points.tx,
+    y: points.ty,
+  });
+  await waitFor(
+    "document.querySelector('.cherry-area-record strong')?.textContent === 'Segunda área'",
+  );
+  await waitFor(
+    "document.querySelector('.cherry-snackbar[data-visible]')?.textContent.includes('Ordem atualizada.')",
+  );
+  await command("Page.reload");
+  await waitFor(
+    "!window.cherryNavigationMarker && document.querySelector('.cherry-area-record strong')?.textContent === 'Segunda área'",
+  );
+  await evaluate(`
+    (() => {
+      const handle = document.querySelector('[aria-label="Reordenar Segunda área"]');
+      handle.focus();
+      handle.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    })()
+  `);
+  await waitFor(
+    "document.querySelector('.cherry-area-record strong')?.textContent === 'Área atualizada'",
+  );
+  await waitFor(
+    "document.activeElement?.getAttribute('aria-label') === 'Reordenar Segunda área'",
+  );
   await evaluate(`
     window.originalCherryFetch = window.fetch;
     window.fetch = async (...args) => {

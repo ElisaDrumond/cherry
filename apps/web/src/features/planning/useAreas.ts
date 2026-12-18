@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { AuthError } from "../../shared/api/http";
-import { createArea, listAreas, updateArea } from "./areas-api";
+import {
+  createArea,
+  listActiveAreas,
+  listAreas,
+  moveArea,
+  updateArea,
+} from "./areas-api";
 import type { Area, AreaFields, AreaPage, AreaState } from "./areas-api";
 
 type LoadResult = {
@@ -34,7 +40,7 @@ export function useAreas(
 
   useEffect(() => {
     let active = true;
-    listAreas(filter, cursor)
+    (filter === "active" ? listActiveAreas() : listAreas(filter, cursor))
       .then((page) => {
         if (active) setResult({ key, page, error: "" });
       })
@@ -60,7 +66,7 @@ export function useAreas(
     setRevision((value) => value + 1);
   }
 
-  async function mutate(action: () => Promise<Area>, success: string) {
+  async function mutate(action: () => Promise<unknown>, success: string) {
     if (actionLock.current) return false;
     actionLock.current = true;
     setPending(true);
@@ -120,6 +126,8 @@ export function useAreas(
         () => (area ? updateArea(area, fields) : createArea(fields)),
         area ? "Área atualizada." : "Área criada.",
       ),
+    move: (area: Area, target: Area, placement: "before" | "after") =>
+      mutate(() => moveArea(area, target, placement), "Ordem atualizada."),
     archive: (area: Area) =>
       mutate(
         () => updateArea(area, { archived: !area.archivedAt }),

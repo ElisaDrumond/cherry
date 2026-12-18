@@ -18,7 +18,6 @@ export type AreaPage = { items: Area[]; nextCursor: string | null };
 export type AreaFields = {
   name: string;
   color: string | null;
-  position: number;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -90,4 +89,38 @@ export async function updateArea(
       version: area.version,
     }),
   );
+}
+
+export async function listActiveAreas(): Promise<AreaPage> {
+  const items: Area[] = [];
+  const seen = new Set<string>();
+  let cursor: string | null = null;
+  do {
+    const page = await listAreas("active", cursor);
+    for (const item of page.items) {
+      if (seen.has(item.id)) throw new Error("A lista de áreas mudou.");
+      seen.add(item.id);
+      items.push(item);
+    }
+    if (page.nextCursor && page.nextCursor === cursor)
+      throw new Error("A lista de áreas mudou.");
+    cursor = page.nextCursor;
+  } while (cursor);
+  return { items, nextCursor: null };
+}
+
+export async function moveArea(
+  area: Area,
+  target: Area,
+  placement: "before" | "after",
+): Promise<void> {
+  const result = await request("/areas/order", "PATCH", {
+    id: area.id,
+    version: area.version,
+    targetId: target.id,
+    targetVersion: target.version,
+    placement,
+  });
+  if (!isRecord(result) || result.reordered !== true)
+    throw new Error("Não foi possível confirmar a ordem.");
 }

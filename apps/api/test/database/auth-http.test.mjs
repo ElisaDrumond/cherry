@@ -108,11 +108,11 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
         nextCursor: null,
       });
 
-      async function create(name, position) {
+      async function create(name) {
         const response = await call("/areas", {
           ...aliceOptions,
           method: "POST",
-          body: { name, position, color: "#a88daf" },
+          body: { name, color: "#a88daf" },
         });
         assert.equal(response.status, 201);
         assert.equal(response.headers.get("cache-control"), "no-store");
@@ -124,9 +124,11 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
         return result;
       }
 
-      const area = await create(" Estudos ", 1);
-      const second = await create("Carreira", 2);
+      const area = await create(" Estudos ");
+      const second = await create("Carreira");
       assert.equal(area.name, "Estudos");
+      assert.equal(area.position, 0);
+      assert.equal(second.position, 1);
       const page = await (await call("/areas?limit=1", aliceOptions)).json();
       assert.deepEqual(
         page.items.map((item) => item.id),
@@ -155,6 +157,20 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
         nextCursor: null,
       });
 
+      const move = (body, options = aliceOptions) =>
+        call("/areas/order", { ...options, method: "PATCH", body });
+      const orderInput = {
+        id: area.id,
+        version: 1,
+        targetId: second.id,
+        targetVersion: 1,
+        placement: "before",
+      };
+      assert.equal((await move(orderInput, bobOptions)).status, 404);
+      assert.equal(
+        (await move({ ...orderInput, targetId: area.id })).status,
+        400,
+      );
       const endpoint = `/areas/${area.id}`;
       const patch = (body, options = aliceOptions) =>
         call(endpoint, { ...options, method: "PATCH", body });
@@ -209,6 +225,7 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
       const archived = await archivedResponse.json();
       assert.ok(archived.archivedAt);
       assert.equal(archived.version, 3);
+      assert.equal((await move({ ...orderInput, version: 3 })).status, 404);
       assert.deepEqual(
         (await (await call("/areas", aliceOptions)).json()).items.map(
           (item) => item.id,
@@ -233,6 +250,26 @@ test("authentication HTTP boundary uses real PostgreSQL, sessions and ownership"
       assert.equal(restored.id, area.id);
       assert.equal(restored.archivedAt, null);
       assert.equal(restored.version, 4);
+      assert.deepEqual(
+        (await (await call("/areas", aliceOptions)).json()).items.map(
+          (item) => item.id,
+        ),
+        [second.id, area.id],
+      );
+      const reorder = { ...orderInput, version: restored.version };
+      assert.equal((await move({ ...reorder, targetVersion: 2 })).status, 409);
+      assert.equal((await move(reorder)).status, 200);
+      const reordered = await (await call("/areas", aliceOptions)).json();
+      assert.deepEqual(
+        reordered.items.map((item) => [item.id, item.position]),
+        [
+          [area.id, 0],
+          [second.id, 1],
+        ],
+      );
+      assert.equal(reordered.items[0].version, 5);
+      assert.equal((await move(reorder)).status, 409);
+      assert.equal((await patch({ version: 5, position: 9 })).status, 400);
       assert.equal(
         (await call(endpoint, { ...aliceOptions, method: "DELETE" })).status,
         404,

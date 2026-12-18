@@ -1,8 +1,11 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { PointerEvent } from "react";
 import { Button } from "../../shared/ui/Button";
 import { AreaForm } from "./AreaForm";
 import type { Area, AreaFields, AreaState } from "./areas-api";
 import { useAreas } from "./useAreas";
+
+type DropTarget = { id: string; placement: "before" | "after" };
 
 export function AreasPanel({
   onSessionEnded,
@@ -14,7 +17,23 @@ export function AreasPanel({
   const state = useAreas(onSessionEnded, onNotice);
   const [editing, setEditing] = useState<Area | "new" | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
+  const drag = useRef<{ id: string; pointer: number } | null>(null);
+  const focusAfterMove = useRef<string | null>(null);
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [drop, setDrop] = useState<DropTarget | null>(null);
   const disabled = state.pending || state.loading;
+  const items = state.page?.items ?? [];
+  const canMove = state.filter === "active" && items.length > 1;
+  const moveDisabled = disabled || editing !== null;
+
+  useEffect(() => {
+    if (state.loading || state.pending || !focusAfterMove.current) return;
+    const handle = document.getElementById(
+      `area-handle-${focusAfterMove.current}`,
+    );
+    focusAfterMove.current = null;
+    if (handle && !handle.closest("[hidden]")) handle.focus();
+  }, [state.loading, state.pending]);
 
   function closeForm() {
     setEditing(null);
@@ -24,6 +43,61 @@ export function AreasPanel({
   async function save(fields: AreaFields) {
     const area = editing === "new" ? undefined : (editing ?? undefined);
     if (await state.save(fields, area)) closeForm();
+  }
+
+  function resetDrag() {
+    drag.current = null;
+    setDragging(null);
+    setDrop(null);
+  }
+
+  function targetAt(event: PointerEvent<HTMLButtonElement>): DropTarget | null {
+    const row = document
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest<HTMLElement>("[data-area-id]");
+    const id = row?.dataset.areaId;
+    if (!row || !id || id === drag.current?.id) return null;
+    const bounds = row.getBoundingClientRect();
+    return {
+      id,
+      placement:
+        event.clientY < bounds.top + bounds.height / 2 ? "before" : "after",
+    };
+  }
+
+  function startDrag(event: PointerEvent<HTMLButtonElement>, area: Area) {
+    if (!canMove || moveDisabled || !event.isPrimary || event.button !== 0)
+      return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { id: area.id, pointer: event.pointerId };
+    setDragging(area.id);
+  }
+
+  function continueDrag(event: PointerEvent<HTMLButtonElement>) {
+    if (drag.current?.pointer !== event.pointerId) return;
+    setDrop(targetAt(event));
+    if (event.clientY > window.innerHeight - 48) window.scrollBy(0, 24);
+    if (event.clientY < 48) window.scrollBy(0, -24);
+  }
+
+  function finishDrag(event: PointerEvent<HTMLButtonElement>) {
+    const source = drag.current;
+    if (!source || source.pointer !== event.pointerId) return;
+    const target = targetAt(event);
+    resetDrag();
+    const area = items.find((item) => item.id === source.id);
+    const other = items.find((item) => item.id === target?.id);
+    if (area && other && target && !moveDisabled)
+      void state.move(area, other, target.placement);
+  }
+
+  function moveBy(area: Area, offset: -1 | 1) {
+    const index = items.findIndex((item) => item.id === area.id);
+    const target = items[index + offset];
+    if (target && !moveDisabled) {
+      focusAfterMove.current = area.id;
+      void state.move(area, target, offset === -1 ? "before" : "after");
+    }
   }
 
   return (
@@ -108,10 +182,46 @@ export function AreasPanel({
               : "Nenhuma área por aqui ainda."}
           </p>
         )}
+        {canMove && (
+          <p id="area-order-help" className="cherry-muted cherry-area-order-help">
+            Arraste pela alça para organizar. No teclado, use as setas para cima
+            e para baixo.
+          </p>
+        )}
         <ul className="cherry-areas-list">
-          {state.page?.items.map((area) => (
-            <li className="cherry-record cherry-area-record" key={area.id}>
-              <div>
+          {items.map((area) => (
+            <li
+              className="cherry-record cherry-area-record"
+              key={area.id}
+              data-area-id={area.id}
+              data-dragging={dragging === area.id ? "" : undefined}
+              data-drop={drop?.id === area.id ? drop.placement : undefined}
+            >
+              {canMove && (
+                <button
+                  type="button"
+                  id={`area-handle-${area.id}`}
+                  className="cherry-area-handle"
+                  aria-label={`Reordenar ${area.name}`}
+                  aria-describedby="area-order-help"
+                  title="Arrastar para reordenar"
+                  disabled={moveDisabled}
+                  onPointerDown={(event) => startDrag(event, area)}
+                  onPointerMove={continueDrag}
+                  onPointerUp={finishDrag}
+                  onPointerCancel={resetDrag}
+                  onLostPointerCapture={resetDrag}
+                  onKeyDown={(event) => {
+                    if (event.key !== "ArrowUp" && event.key !== "ArrowDown")
+                      return;
+                    event.preventDefault();
+                    moveBy(area, event.key === "ArrowUp" ? -1 : 1);
+                  }}
+                >
+                  <span aria-hidden="true">⠿</span>
+                </button>
+              )}
+              <div className="cherry-area-details">
                 <div className="cherry-area-name">
                   <span
                     aria-hidden="true"

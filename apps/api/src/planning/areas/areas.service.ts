@@ -3,9 +3,10 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import type { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../database/prisma.service";
 import { encodeAreaCursor } from "./area-contract";
-import type { AreaFields, AreaPatch, AreaQuery } from "./area-contract";
+import type { AreaFields, AreaMove, AreaPatch, AreaQuery } from "./area-contract";
 
 const areaSelect = {
   id: true,
@@ -53,10 +54,77 @@ export class AreasService {
     };
   }
 
+  // Serialize ordering changes for a single owner, including create and restore.
+  private async lockOwner(tx: Prisma.TransactionClient, ownerId: string) {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${ownerId}::uuid FOR NO KEY UPDATE`;
+  }
+
+  private async nextPosition(tx: Prisma.TransactionClient, ownerId: string) {
+    const result = await tx.area.aggregate({
+      where: { ownerId, archivedAt: null },
+      _max: { position: true },
+    });
+    const position = result._max.position ?? -1;
+    if (position < 2147483647) return position + 1;
+
+    // Normalize legacy manually assigned positions before appending.
+    const rows = await tx.area.findMany({
+      where: { ownerId, archivedAt: null },
+      orderBy: [{ position: "asc" }, { id: "asc" }],
+      select: { id: true, version: true, position: true },
+    });
+    await this.writeOrder(tx, ownerId, rows);
+    return rows.length;
+  }
+
+  private async writeOrder(
+    tx: Prisma.TransactionClient,
+    ownerId: string,
+    rows: { id: string; version: number; position: number }[],
+  ) {
+    for (const [position, row] of rows.entries()) {
+      if (row.position === position) continue;
+      const changed = await tx.area.updateMany({
+        where: { ownerId, id: row.id, version: row.version, archivedAt: null },
+        data: { position, version: { increment: 1 } },
+      });
+      if (changed.count !== 1) throw new ConflictException();
+    }
+  }
+
   create(ownerId: string, input: AreaFields) {
-    return this.prisma.area.create({
-      data: { ...input, ownerId },
-      select: areaSelect,
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockOwner(tx, ownerId);
+      const position = await this.nextPosition(tx, ownerId);
+      return tx.area.create({
+        data: { ...input, ownerId, position },
+        select: areaSelect,
+      });
+    });
+  }
+
+  move(ownerId: string, input: AreaMove) {
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockOwner(tx, ownerId);
+      const rows = await tx.area.findMany({
+        where: { ownerId, archivedAt: null },
+        orderBy: [{ position: "asc" }, { id: "asc" }],
+        select: { id: true, version: true, position: true },
+      });
+      const source = rows.find((row) => row.id === input.id);
+      const target = rows.find((row) => row.id === input.targetId);
+      if (!source || !target) throw new NotFoundException();
+      if (
+        source.version !== input.version ||
+        target.version !== input.targetVersion
+      )
+        throw new ConflictException();
+
+      const ordered = rows.filter((row) => row.id !== source.id);
+      const index = ordered.findIndex((row) => row.id === target.id);
+      ordered.splice(index + (input.placement === "after" ? 1 : 0), 0, source);
+      await this.writeOrder(tx, ownerId, ordered);
+      return { reordered: true };
     });
   }
 
@@ -72,6 +140,7 @@ export class AreasService {
   patch(ownerId: string, id: string, input: AreaPatch) {
     const { version, archived, ...fields } = input;
     return this.prisma.$transaction(async (tx) => {
+      await this.lockOwner(tx, ownerId);
       const current = await tx.area.findFirst({
         where: { ownerId, id },
         select: areaSelect,
@@ -83,6 +152,9 @@ export class AreasService {
         where: { ownerId, id, version },
         data: {
           ...fields,
+          ...(archived === false && current.archivedAt
+            ? { position: await this.nextPosition(tx, ownerId) }
+            : {}),
           ...(archived === undefined
             ? {}
             : {

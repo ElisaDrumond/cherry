@@ -6,12 +6,19 @@ export type AreaState = "active" | "archived" | "all";
 export type AreaFields = {
   name: string;
   color?: string | null;
-  position?: number;
 };
 
 export type AreaPatch = Partial<AreaFields> & {
   version: number;
   archived?: boolean;
+};
+
+export type AreaMove = {
+  id: string;
+  version: number;
+  targetId: string;
+  targetVersion: number;
+  placement: "before" | "after";
 };
 
 type AreaCursor = {
@@ -70,36 +77,49 @@ function integer(value: unknown, min: number): number {
 }
 
 export function readAreaCreate(body: unknown): AreaFields {
-  const data = record(body, ["name", "color", "position"]);
+  const data = record(body, ["name", "color"]);
   return {
     name: name(data.name),
     ...(Object.hasOwn(data, "color") ? { color: color(data.color) } : {}),
-    ...(Object.hasOwn(data, "position")
-      ? { position: integer(data.position, 0) }
-      : {}),
   };
 }
 
 export function readAreaPatch(body: unknown): AreaPatch {
-  const data = record(body, [
-    "name",
-    "color",
-    "position",
-    "version",
-    "archived",
-  ]);
+  const data = record(body, ["name", "color", "version", "archived"]);
   if (!Object.keys(data).some((key) => key !== "version"))
     throw new BadRequestException();
   const patch: AreaPatch = { version: integer(data.version, 1) };
   if (Object.hasOwn(data, "name")) patch.name = name(data.name);
   if (Object.hasOwn(data, "color")) patch.color = color(data.color);
-  if (Object.hasOwn(data, "position"))
-    patch.position = integer(data.position, 0);
   if (Object.hasOwn(data, "archived")) {
     if (typeof data.archived !== "boolean") throw new BadRequestException();
     patch.archived = data.archived;
   }
   return patch;
+}
+
+export function readAreaMove(body: unknown): AreaMove {
+  const data = record(body, [
+    "id",
+    "version",
+    "targetId",
+    "targetVersion",
+    "placement",
+  ]);
+  const id = areaId(data.id);
+  const targetId = areaId(data.targetId);
+  if (
+    id === targetId ||
+    (data.placement !== "before" && data.placement !== "after")
+  )
+    throw new BadRequestException();
+  return {
+    id,
+    version: integer(data.version, 1),
+    targetId,
+    targetVersion: integer(data.targetVersion, 1),
+    placement: data.placement,
+  };
 }
 
 export function encodeAreaCursor(cursor: AreaCursor): string {

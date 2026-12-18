@@ -3,6 +3,8 @@ import { test } from "node:test";
 import {
   createArea,
   listAreas,
+  listActiveAreas,
+  moveArea,
   updateArea,
 } from "../src/features/planning/areas-api.ts";
 import { AuthError } from "../src/shared/api/http.ts";
@@ -48,7 +50,46 @@ test("area client validates private responses and sends explicit version", async
   fetch.mock.mockImplementation(async () =>
     Response.json({ ...area, version: 0 }),
   );
+  await assert.rejects(createArea({ name: "Estudos", color: null }));
+});
+
+test("active areas are loaded across pages and moving sends both versions", async (t) => {
+  const second = {
+    ...area,
+    id: "f0040000-0000-4000-8000-000000000005",
+    position: 1,
+  };
+  const fetch = t.mock.method(globalThis, "fetch", async (url) => {
+    assert.equal(url, "/api/v1/areas?state=active");
+    return Response.json({ items: [area], nextCursor: "next" });
+  });
+  fetch.mock.mockImplementation(async (url) => {
+    if (url.endsWith("cursor=next"))
+      return Response.json({ items: [second], nextCursor: null });
+    return Response.json({ items: [area], nextCursor: "next" });
+  });
+  assert.deepEqual(await listActiveAreas(), {
+    items: [area, second],
+    nextCursor: null,
+  });
+  fetch.mock.mockImplementation(async (url, options) => {
+    assert.equal(url, "/api/v1/areas/order");
+    assert.equal(options.method, "PATCH");
+    assert.deepEqual(JSON.parse(options.body), {
+      id: second.id,
+      version: second.version,
+      targetId: area.id,
+      targetVersion: area.version,
+      placement: "before",
+    });
+    return Response.json({ reordered: true });
+  });
+  await moveArea(second, area, "before");
+  fetch.mock.mockImplementation(
+    async () => new Response(null, { status: 409 }),
+  );
   await assert.rejects(
-    createArea({ name: "Estudos", color: null, position: 0 }),
+    moveArea(second, area, "before"),
+    (error) => error instanceof AuthError && error.status === 409,
   );
 });

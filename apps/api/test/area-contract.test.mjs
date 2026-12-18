@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   encodeAreaCursor,
   readAreaCreate,
+  readAreaMove,
   readAreaPatch,
   readAreaQuery,
 } from "../dist/planning/areas/area-contract.js";
@@ -18,6 +19,7 @@ test("area input trims names, normalizes color, and rejects invalid fields", () 
     { name: " " },
     { name: "a".repeat(121) },
     { name: "A", color: "red" },
+    { name: "A", position: 0 },
     { name: "A", position: -1 },
     { name: "A", position: 2147483648 },
     { name: "A", ownerId: "forged" },
@@ -38,6 +40,7 @@ test("area input trims names, normalizes color, and rejects invalid fields", () 
     { version: 0, archived: true },
     { version: 1, archived: "true" },
     { version: 1, name: null },
+    { version: 1, position: 0 },
   ])
     assert.throws(() => readAreaPatch(patch));
 });
@@ -64,4 +67,24 @@ test("area pagination validates cursor and preserves filter context", () => {
     { cursor: "garbage" },
   ])
     assert.throws(() => readAreaQuery(query));
+});
+
+test("area moves require distinct IDs, placement and both versions", () => {
+  const move = {
+    id: "f0040000-0000-4000-8000-000000000004",
+    targetId: "f0040000-0000-4000-8000-000000000005",
+    version: 1,
+    targetVersion: 2,
+    placement: "before",
+  };
+  assert.deepEqual(readAreaMove(move), move);
+  for (const invalid of [
+    { ...move, targetId: move.id },
+    { ...move, id: "invalid" },
+    { ...move, version: 0 },
+    { ...move, targetVersion: undefined },
+    { ...move, placement: "somewhere" },
+    { ...move, ownerId: move.id },
+  ])
+    assert.throws(() => readAreaMove(invalid));
 });
