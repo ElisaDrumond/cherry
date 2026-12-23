@@ -296,3 +296,12 @@ export function readProjectQuery(query: unknown): ProjectQuery {
       : { after: readCursor(data.cursor, filter, area) }),
   };
 }
+
+export function readProjectDelete(body: unknown) {
+  const data = record(body, ["version", "confirmation"]);
+  if (typeof data.confirmation !== "string") throw new BadRequestException();
+  return {
+    version: integer(data.version, 1),
+    confirmation: data.confirmation,
+  };
+}

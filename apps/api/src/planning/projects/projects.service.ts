@@ -182,6 +182,44 @@ export class ProjectsService {
     };
   }
 
+  remove(
+    ownerId: string,
+    id: string,
+    input: { version: number; confirmation: string },
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockOwner(tx, ownerId);
+      const current = await tx.project.findFirst({
+        where: { ownerId, id },
+        select: { title: true, version: true },
+      });
+      if (!current) throw new NotFoundException();
+      if (
+        current.version !== input.version ||
+        current.title !== input.confirmation
+      )
+        throw new ConflictException();
+      const task = { actionPlan: { projectId: id } };
+      const occurrence = { task };
+      const session = { occurrence };
+      await tx.eventMapping.deleteMany({ where: { ownerId, session } });
+      await tx.session.deleteMany({ where: { ownerId, occurrence } });
+      await tx.checklistItemState.deleteMany({
+        where: { ownerId, occurrence },
+      });
+      await tx.checklistItem.deleteMany({ where: { ownerId, task } });
+      await tx.recurrenceRule.deleteMany({ where: { ownerId, task } });
+      await tx.taskOccurrence.deleteMany({ where: { ownerId, task } });
+      await tx.task.deleteMany({ where: { ownerId, ...task } });
+      await tx.actionPlan.deleteMany({ where: { ownerId, projectId: id } });
+      const removed = await tx.project.deleteMany({
+        where: { ownerId, id, version: input.version },
+      });
+      if (removed.count !== 1) throw new ConflictException();
+      return { id };
+    });
+  }
+
   patch(ownerId: string, id: string, input: ProjectPatch) {
     const { version, expectedFutureSessions, ...fields } = input;
     return this.prisma.$transaction(async (tx) => {
