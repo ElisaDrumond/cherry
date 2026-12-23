@@ -1192,6 +1192,53 @@ body {
   background: var(--panel);
 }
 
+.cherry-plans {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--surface-200);
+}
+
+.cherry-plan-filter {
+  max-width: 240px;
+}
+.cherry-plan-record {
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+.cherry-plan-content {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.cherry-plan-name {
+  min-height: 44px;
+  color: var(--brand-900);
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.cherry-plan-name:hover {
+  text-decoration: underline;
+}
+.cherry-plan-name:disabled {
+  cursor: default;
+}
+.cherry-plan-period {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 540px) {
+  .cherry-plan-record {
+    flex-wrap: wrap;
+  }
+  .cherry-plan-content {
+    flex-basis: calc(100% - 60px);
+  }
+  .cherry-plan-record > .cherry-project-status {
+    margin-left: auto;
+  }
+}
+
 .cherry-project-card:focus-within,
 .cherry-project-card:hover {
   border-color: var(--brand-200);

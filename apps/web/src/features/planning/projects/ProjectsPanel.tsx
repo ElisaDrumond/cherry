@@ -18,6 +18,7 @@ import type {
   ProjectStatus,
 } from "./projects-api";
 import { useProjects } from "./useProjects";
+import { ActionPlansSection } from "../action-plans/ActionPlansSection";
 
 type ProjectModal =
   | { kind: "create" }
@@ -319,6 +320,15 @@ export function ProjectsPanel({
                   <p className="cherry-project-copy">{detail.description}</p>
                 </div>
               )}
+              <ActionPlansSection
+                key={detail.id}
+                project={detail}
+                timezone={timezone}
+                busy={state.pending || modal !== null}
+                onSessionEnded={onSessionEnded}
+                onNotice={onNotice}
+                refreshProject={state.refreshDetail}
+              />
             </>
           )}
         </div>

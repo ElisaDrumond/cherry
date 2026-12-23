@@ -167,6 +167,13 @@ export function useProjects(
     error,
     clearError,
     reload,
+    refreshDetail: async () => {
+      if (!selectedId) return null;
+      const project = await getProject(selectedId);
+      if (mounted.current)
+        setDetail({ key: detailKey, detail: project, error: "" });
+      return project;
+    },
     loadForAction: async (id: string) => {
       if (locked.current) return null;
       locked.current = true;

@@ -19,6 +19,7 @@ import {
   AuthService,
 } from "../dist/auth/auth.service.js";
 import { readAuthConfig } from "../dist/auth/auth.config.js";
+import { verifyActionPlans } from "./action-plans-browser.mjs";
 
 if (process.env.CHERRY_DATABASE_TESTS !== "isolated")
   throw new Error(
@@ -946,6 +947,33 @@ try {
   await waitFor(
     "document.querySelector('.cherry-project-detail')?.textContent.includes('Área atualizada')",
   );
+  await recordAction("Projeto de teste", "Arquivar");
+  // Close the project action and run the plan journey while the project is writable.
+  await waitFor("Boolean(document.querySelector('#project-transition-title'))");
+  await click("Cancelar");
+  await verifyActionPlans({
+    command,
+    evaluate,
+    waitFor,
+    click,
+    recordAction,
+    prisma: app.get(AuthService).prisma,
+    reauthenticate: async () => {
+      await click("Entrar novamente");
+      await requestLink();
+      await command("Page.navigate", { url: deliveries.at(-1) });
+      await waitFor(
+        "Array.from(document.querySelectorAll('button')).some(button => button.textContent === 'Confirmar entrada' && !button.disabled)",
+      );
+      await click("Confirmar entrada");
+      await waitFor(
+        "Boolean(document.querySelector('[aria-label=\"Ver projeto Projeto de teste\"]'))",
+      );
+      await evaluate(
+        "document.querySelector('[aria-label=\"Ver projeto Projeto de teste\"]').click()",
+      );
+    },
+  });
   await recordAction("Projeto de teste", "Arquivar");
   await waitFor(
     "Boolean(document.querySelector('dialog:modal #project-transition-title'))",

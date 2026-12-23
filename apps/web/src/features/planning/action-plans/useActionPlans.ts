@@ -179,6 +179,7 @@ export function useActionPlans(
       mutate(async () => {
         const items = current?.page?.items ?? [];
         const index = items.findIndex((item) => item.id === plan.id);
+        if (index < 0) throw new Error("A lista de planos mudou. Atualize.");
         let target: ActionPlan | undefined = items[index + offset];
         if (!target && offset === -1 && cursors.length > 1)
           target = (
@@ -188,12 +189,8 @@ export function useActionPlans(
           target = (
             await listActionPlans(projectId, "current", current.page.nextCursor)
           ).items[0];
-        if (target)
-          await moveActionPlan(
-            plan,
-            target,
-            offset === -1 ? "before" : "after",
-          );
+        if (!target) throw new Error("O destino mudou. Atualize a lista de planos.");
+        await moveActionPlan(plan, target, offset === -1 ? "before" : "after");
       }, "Ordem dos planos atualizada."),
   };
 }
