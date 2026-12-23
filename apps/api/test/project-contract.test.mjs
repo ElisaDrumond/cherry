@@ -6,6 +6,7 @@ import {
   projectId,
   readCivilBoundary,
   readProjectCreate,
+  readProjectDelete,
   readProjectPatch,
   readProjectQuery,
   validatePeriod,
@@ -141,4 +142,22 @@ test("new start dates reject past days and months but preserve unchanged histori
       validateNewStartDate(readCivilBoundary("2026-12-31"), null, "UTC", now),
     { status: 400 },
   );
+});
+
+test("project deletion requires a version and explicit confirmation", () => {
+  for (const confirmation of ["", "Study", " Study "]) {
+    assert.deepEqual(readProjectDelete({ version: 1, confirmation }), {
+      version: 1,
+      confirmation,
+    });
+  }
+  for (const body of [
+    null,
+    { version: 1 },
+    { version: 0, confirmation: "" },
+    { version: 1.5, confirmation: "" },
+    { version: 1, confirmation: null },
+    { version: 1, confirmation: "", ownerId: ID },
+  ])
+    assert.throws(() => readProjectDelete(body), { status: 400 });
 });

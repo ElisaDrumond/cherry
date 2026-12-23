@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  deleteProject,
   formatProjectDate,
   getProject,
   listProjects,
@@ -75,4 +76,41 @@ test("civil month formatting never exposes its storage anchor", () => {
   assert.equal(formatProjectDate("2027-03"), "março de 2027");
   assert.equal(formatProjectDate("2027-05-21"), "21 de maio de 2027");
   assert.equal(formatProjectDate(null), "Não definido");
+});
+
+test("project deletion sends version and exact confirmation", async (t) => {
+  const fetch = t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(url, `/api/v1/projects/${project.id}`);
+    assert.equal(options.method, "DELETE");
+    assert.deepEqual(JSON.parse(options.body), {
+      version: 1,
+      confirmation: "",
+    });
+    return Response.json({ id: project.id });
+  });
+  await deleteProject(project, "");
+  fetch.mock.mockImplementation(async (_url, options) => {
+    assert.deepEqual(JSON.parse(options.body), {
+      version: 1,
+      confirmation: "Study",
+    });
+    return new Response(null, { status: 409 });
+  });
+  await assert.rejects(
+    deleteProject(project, "Study"),
+    (error) => error instanceof AuthError && error.status === 409,
+  );
+});
+
+test("project detail requires a valid linked plan count", async (t) => {
+  const fetch = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ ...project, futureSessions: 0, linkedPlans: 2 }),
+  );
+  assert.equal((await getProject(project.id)).linkedPlans, 2);
+  for (const linkedPlans of [undefined, -1, 1.5, "2"]) {
+    fetch.mock.mockImplementation(async () =>
+      Response.json({ ...project, futureSessions: 0, linkedPlans }),
+    );
+    await assert.rejects(getProject(project.id));
+  }
 });
