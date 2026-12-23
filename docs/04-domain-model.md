@@ -1,12 +1,6 @@
 # 04 — Domain Model
 
-## Evolução física de planos de ação — PLN-03
-
-A migration incremental `20261223000100_action_plan_planning` acrescenta `startDate`, `startPrecision` e `duePrecision` a ActionPlan, reutilizando CivilDatePrecision e PlanningStatus da PLN-02. Prazos existentes permanecem inalterados com precisão DAY; início desconhecido permanece null. Checks SQL garantem pareamento de data/precisão e âncora mensal no primeiro dia. Índice `(ownerId, projectId, position, id)` atende à listagem ordenada no projeto. Permanecem as FKs compostas e restritivas, identidade, posições, versões e vínculos históricos.
-
-Validação da evolução usa banco descartável com registros legados, comparação de snapshots, banco vazio, seed idempotente e verificação de drift. Reversão operacional deve priorizar forward-fix por nova migration, sem remover precisão ou reescrever migrations aplicadas; nenhuma down migration destrutiva é introduzida.
-
-Estado: modelo lógico refinado na PLN-00 (contratos aprovados como baseline, não implementados); schema físico inicial implementado na FND-04 e evoluído na Foundation, com limites e diferenças registrados abaixo. Nenhuma migration de Planning nesta revisão. Nomenclatura de código em inglês.
+Estado: modelo lógico refinado na PLN-00; schema físico inicial da FND-04 evoluído até a fundação backend da PLN-03, com limites e diferenças registrados abaixo. A interface de planos e os próximos módulos de Planning permanecem pendentes. Nomenclatura de código em inglês.
 
 ## Modelo lógico
 
@@ -55,7 +49,7 @@ Cardinalidade Session→EventMapping permite histórico de conexões; apenas um 
 
 ## Estados
 
-- Projeto/plano: `PLANNED`, `ACTIVE`, `PAUSED`, `COMPLETED`, `ARCHIVED` (PLANNED e PAUSED ainda não existem no schema físico). Transição explícita pelo usuário, inclusive início, pausa, reabertura e restauração; datas ou progresso sozinho não alteram estado. Arquivados não são excluídos. Restaurar seleciona um estado não arquivado explicitamente; não guardar estado anterior duplicado sem necessidade. Transições não mudam filhos automaticamente; impactos sobre sessões futuras exigem revisão e confirmação. Novas criações podem selecionar PLANNED ou ACTIVE (ACTIVE por padrão, preservando baseline); restante por transição explícita.
+- Projeto/plano: `PLANNED`, `ACTIVE`, `PAUSED`, `COMPLETED`, `ARCHIVED`, no enum físico compartilhado da PLN-02. Transição explícita pelo usuário, inclusive início, pausa, reabertura e restauração; datas ou progresso sozinho não alteram estado. Arquivados não são excluídos. Restaurar seleciona um estado não arquivado explicitamente; não guardar estado anterior duplicado sem necessidade. Transições não mudam filhos automaticamente; impactos sobre sessões futuras exigem revisão e confirmação. Novas criações podem selecionar PLANNED ou ACTIVE (ACTIVE por padrão, preservando baseline); restante por transição explícita.
 - Área: ativa quando `archivedAt` é nulo, arquivada quando preenchido; restauração limpa o campo. Projetos previamente vinculados mantêm a relação e sua cor herdada; não aceitar novas atribuições para área arquivada. Projeto ativo pode continuar sem área. Exclusão definitiva de área permitida por ação explícita somente quando não há projetos vinculados; caso contrário arquivar, preservando todos os vínculos.
 - Ocorrência: `TODO`, `IN_PROGRESS`, `DONE`, `CANCELLED`. Atrasada é condição derivada, não estado armazenado.
 - Sessão: `SCHEDULED`, `CANCELLED`. Passagem do tempo não conclui nem comprova trabalho.
@@ -174,3 +168,9 @@ PLN-01 introduz archivedAt nullable de Area, nulo para todos os registros existe
 ### Evolução de schema — PLN-02
 
 A migration `20261218000100_project_planning` acrescenta PLANNED/PAUSED ao enum compartilhado, cor própria opcional e `startPrecision`/`duePrecision` (DAY/MONTH). Datas legadas não nulas recebem DAY, sem mudar a data ou a versão; datas ausentes permanecem nulas. Constraints exigem pareamento data/precisão e âncora no primeiro dia para MONTH; cor válida ou nula. Prioridade continua String? para não converter dados legados. A aplicação valida limites de período nas mutações, sem reescrever datas antigas nem planos de ação. Upgrade preserva colunas históricas; rollback exige estratégia de forward-fix porque reduzir o enum ou remover precisão descartaria dados novos. Não editar migrations aplicadas.
+
+### Evolução física de planos de ação — PLN-03
+
+A migration incremental `20261223000100_action_plan_planning` acrescenta `startDate`, `startPrecision` e `duePrecision` a ActionPlan, reutilizando CivilDatePrecision e PlanningStatus da PLN-02. Prazos existentes permanecem inalterados com precisão DAY; início desconhecido permanece null. Checks SQL garantem pareamento de data/precisão e âncora mensal no primeiro dia. Índice `(ownerId, projectId, position, id)` atende à listagem ordenada no projeto. Permanecem as FKs compostas e restritivas, identidade, posições, versões e vínculos históricos.
+
+Validação da evolução usa banco descartável com registros legados, comparação de snapshots, banco vazio, seed idempotente e verificação de drift. Reversão operacional deve priorizar forward-fix por nova migration, sem remover precisão ou reescrever migrations aplicadas; nenhuma down migration destrutiva é introduzida.

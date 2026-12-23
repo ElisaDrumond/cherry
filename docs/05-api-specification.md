@@ -95,6 +95,26 @@ Preservar GET /projects/:id já existente (id, title, status, mesmo filtro de ow
 
 Status de criação PLANNED ou ACTIVE (ACTIVE default); PATCH status permite transição explícita entre cinco estados do domínio; restauração seleciona estado não arquivado. Projetos/planos arquivados não entram no filtro padrão; listagens filtram área própria/status, com opção sem área e acesso a arquivados. Cor de projeto efetiva é derivada e não persistida separadamente. priority null/LOW/MEDIUM/HIGH independente de tarefa. Quando existir impacto em sessões futuras, apresentar impacto e confirmar antes de cancelamento/replanejamento; a implementação da transição não pode apagar ou cancelar sessões automaticamente, e o contrato de confirmação/impacto deverá ser fechado na issue responsável. Não avançar Execution.
 
+### Fundação backend de planos — PLN-03 (etapa sem interface)
+
+| Método | Rota /api/v1 | Contrato |
+| --- | --- | --- |
+| GET | /projects/:projectId/plans | `{items,nextCursor}`; status=current/all/estado explícito, limit 25/100, cursor por position/id vinculado ao projeto e filtro |
+| POST | /projects/:projectId/plans | `{title,description?,startDate?,dueDate?,status?}`; 201 com PlanDto; posição atribuída no servidor |
+| GET | /plans/:id | PlanDto e futureSessions para revisão de impacto |
+| PATCH | /plans/:id | `{version,title?,description?,startDate?,dueDate?,status?,expectedFutureSessions?}`; 200, incremento de versão |
+| PATCH | /projects/:projectId/plans/order | `{id,version,targetId,targetVersion,placement:before/after}`; 200 `{reordered:true}` |
+
+PlanDto seleciona id, projectId, title, description, startDate/dueDate civis, position, status, createdAt, updatedAt e version; não expõe ownerId nem âncora/precisão internas do ORM. UUID inválido/payload desconhecido retorna 400; autenticação e Origin seguem o guard global; plano/projeto ausente ou alheio retorna 404. Não há transferência de plano entre projetos ou exclusão física nesta etapa.
+
+Validação reutiliza os campos comuns dos contratos de Projetos: título trim não vazio até 120, descrição até 10000 com vazio normalizado a null, fronteiras null/YYYY-MM/YYYY-MM-DD e período resultante válido, inclusive PATCH parcial. Omitir preserva o valor. Criação ACTIVE por padrão ou PLANNED; transições entre cinco estados são explícitas. A restrição de novo início passado específica de Projetos não foi estendida aos planos sem decisão de produto; datas civis históricas válidas continuam aceitas. Divergências com o período do pai não bloqueiam ou deslocam registros; o DTO consumidor de avisos permanece adiado por aprovação da mantenedora nesta etapa.
+
+Decisões aprovadas na PLN-03: posição somente leitura (substitui a menção preliminar a position opcional na criação), criação/restauração no fim dos não arquivados; reordenação apenas entre planos não arquivados distintos do mesmo projeto, com ambas as versões atuais. Todas as posições efetivamente alteradas incrementam suas versões atomicamente. Empates legados ordenam por id. Filtro current exclui ARCHIVED; all e estados explícitos permitem consultar o histórico. Paginação não promete snapshot entre mutações; o consumidor deve recarregar após alterações.
+
+Projeto arquivado permite consultas, mas bloqueia **todas** as mutações de seus planos com 409: criação, edição, mudança de estado, arquivamento/restauração e ordenação. É necessário restaurar o projeto antes. Arquivar um plano com sessões SCHEDULED cujo término é futuro exige expectedFutureSessions igual à contagem atual (inclui sessões em andamento); ausência/divergência retorna 409. Contagem zero não exige confirmação, mas valor fornecido deve coincidir. Nenhum filho, versão de projeto ou sessão é alterado automaticamente.
+
+Escritas de planos usam o mesmo lock transacional por proprietário de Projetos/Áreas; edição também filtra id+ownerId+version e incrementa em escrita atômica. A serialização abrange criação/restauração/ordenação e arquivamento/exclusão do projeto; 409 para versão própria obsoleta, 404 para referências indisponíveis/alheias. O futuro escritor de sessões deverá participar da política transacional de confirmação de impacto quando for implementado; esta etapa apenas consulta sessões existentes.
+
 ### Tarefas, ocorrências e agregados — PLN-04 a PLN-09
 
 Contrato de tarefa preserva actionPlanId opcional (Inbox), estimateMinutes inteiro positivo ou null, priority opcional independente, prazo civil. Checklist por ocorrência e ocorrência única single criada atomicamente com tarefa; DTOs e alterações de série definidos nas issues correspondentes. Estado, conclusão, reabertura/cancelamento e histórico são distintos de agenda. PLN-09 retorna agregado de estimativas conhecidas, contagem sem estimativa e restante por projeto/plano com intervalo explícito quando houver recorrência; métricas sem dados não inventam zero completo. Estimativas não são o tempo agendado/realizado. Não antecipar API de bloco de foco.

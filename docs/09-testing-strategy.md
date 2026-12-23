@@ -110,3 +110,13 @@ Testes a implementar conforme issues, não evidência de execução nesta defini
 | PLN-08/09 | Mover Inbox sem perder dados, filtros e UI acessível; somas conhecidas, contagem sem estimativa, restante, elegibilidade temporal, recorrência com intervalo, DONE/canceladas, sem duplicação por checklist/sessão, sem inferência de tempo realizado |
 
 Os testes de banco existentes são baseline de integridade, não prova de novos endpoints. CI/CodeQL permanecem intactos; atualizações de documentação não equivalem a testes de novas funcionalidades. Validar com runner atual antes de adicionar dependências ou ferramentas.
+
+### Fundação backend de planos — PLN-03
+
+`action-plan-contract.test.mjs` cobre os contratos: campos desconhecidos/proprietário/projeto/posição forjados, limites de texto, estados explícitos, datas civis e períodos inválidos, PATCH parcial e cursores vinculados ao projeto/filtro. Reutiliza os validadores de Planning; não depende de banco.
+
+`action-plan-persistence.test.mjs` usa PostgreSQL real para precisão DAY/MONTH, constraints de pareamento/âncora, FKs compostas e história restritiva. O runner comprova a evolução de um plano legado com prazo exato e sem início, preservando colunas/versões anteriores. Migrations aplicadas em banco vazio, seed repetido e drift permanecem no gate.
+
+`action-plans-http.test.mjs` sobe NestJS, autentica duas contas pelo fluxo real de e-mail com envio controlado e usa persistência real. Exercita 401/403/404, DTO sem ownerId, vínculos, paginação, conflitos de versão, ordenação/empates/normalização/restauração, bloqueio de todas as mutações sob projeto arquivado, confirmação de impacto sem alterar tarefas/ocorrências/sessões e disputas de criação/edição/ordenação com arquivamento/exclusão do projeto. Um trigger temporário no banco isolado força falha intermediária e demonstra rollback de todas as posições e versões; é removido no finally. Não há bypass de autenticação ou mock de banco/guard.
+
+Validação desta etapa: 25 testes API e 49 testes de integração PostgreSQL/HTTP aprovados. T-02 coberto na relação projeto→plano; criação de tarefas/ocorrências pertence à PLN-04. T-19, interface de planos e DTO consumidor de avisos ficam para a próxima etapa da PLN-03. Nenhuma cobertura visual dos débitos TD-001/TD-002 ou integração externa TD-003 é reivindicada.
