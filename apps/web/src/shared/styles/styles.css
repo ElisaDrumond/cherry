@@ -1567,3 +1567,15 @@ body {
 .cherry-plan-record:focus-within { z-index: 6; }
 .cherry-plan-filter { max-width: 200px; }
 .cherry-plan-period { margin-block: 0; }
+
+/* Project overview cards: emphasize the objective, not administrative fields. */
+.cherry-project-card { gap: var(--space-2); padding: var(--space-4); }
+.cherry-project-card-header .cherry-project-name { flex: 1 1 140px; }
+.cherry-project-card-summary { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); justify-content: space-between; }
+.cherry-project-card-summary p, .cherry-project-card-period { margin: 0; }
+.cherry-project-card-period { color: var(--text-secondary); font-size: 0.875rem; }
+.cherry-project-group { margin-block: var(--space-4); }
+.cherry-project-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.cherry-project-grid[data-view="list"] { grid-template-columns: 1fr; }
+.cherry-project-group-title { color: var(--text-secondary); }
+.cherry-project-toolbar .cherry-input { min-height: 40px; }
