@@ -1558,3 +1558,12 @@ body {
 @media (max-width: 420px) {
   .cherry-project-toolbar { grid-template-columns: 1fr; }
 }
+
+/* Keep the plan action menu anchored to its actual trigger. */
+.cherry-plan-record > .cherry-area-menu { flex: 0 0 44px; width: 44px; min-width: 44px; }
+.cherry-plan-record > .cherry-plan-content { flex: 1 1 0; min-width: 0; }
+.cherry-plan-record { align-items: center; }
+.cherry-plan-record .cherry-area-menu-popover { right: 0; left: auto; }
+.cherry-plan-record:focus-within { z-index: 6; }
+.cherry-plan-filter { max-width: 200px; }
+.cherry-plan-period { margin-block: 0; }
