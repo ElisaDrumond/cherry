@@ -134,12 +134,13 @@ export function ProjectsPanel({
   return (
     <section
       id="planning-projects"
-      className="cherry-stack cherry-projects"
+      className={`cherry-stack cherry-projects${isDetail ? " cherry-projects--detail" : ""}`}
       aria-labelledby="planning-projects-title"
     >
+      {isDetail && <button type="button" className="cherry-project-back" disabled={state.pending} onClick={back}>← Projetos</button>}
       <div className="cherry-account-header">
         <div>
-          <p className="cherry-eyebrow cherry-muted">Planejamento</p>
+          {!isDetail && <p className="cherry-eyebrow cherry-muted">Planejamento</p>}
           <h1
             ref={title}
             id="planning-projects-title"
@@ -165,11 +166,7 @@ export function ProjectsPanel({
             </Button>
           </div>
         )}
-        {isDetail && (
-          <Button variant="secondary" disabled={state.pending} onClick={back}>
-            Voltar a projetos
-          </Button>
-        )}
+
       </div>
 
       {!modal && state.error && (
