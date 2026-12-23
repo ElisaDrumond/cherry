@@ -266,6 +266,20 @@ export class ActionPlansService {
     });
   }
 
+  remove(ownerId: string, id: string, version: number) {
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockOwner(tx, ownerId);
+      const current = await this.requirePlan(tx, ownerId, id);
+      await this.requireProject(tx, ownerId, current.projectId, true);
+      if (current.version !== version) throw new ConflictException();
+      const linked = await tx.task.count({ where: { actionPlanId: id } });
+      if (linked > 0) throw new ConflictException("O plano possui tarefas vinculadas. Arquive-o.");
+      const deleted = await tx.actionPlan.deleteMany({ where: { ownerId, id, version } });
+      if (deleted.count !== 1) throw new ConflictException();
+      return { deleted: true };
+    });
+  }
+
   move(ownerId: string, projectId: string, input: ActionPlanMove) {
     return this.prisma.$transaction(async (tx) => {
       await this.lockOwner(tx, ownerId);
