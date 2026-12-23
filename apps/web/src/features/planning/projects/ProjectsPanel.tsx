@@ -22,7 +22,8 @@ type ProjectModal =
   | { kind: "create" }
   | { kind: "edit"; project: ProjectDetail }
   | { kind: "archive"; project: ProjectDetail }
-  | { kind: "restore"; project: ProjectDetail };
+  | { kind: "restore"; project: ProjectDetail }
+  | { kind: "delete"; project: ProjectDetail };
 
 function ProjectMetadata({ project }: { project: Project }) {
   return (
@@ -112,6 +113,7 @@ export function ProjectsPanel({
   const [view, setView] = useState<"cards" | "list">("cards");
   const [modal, setModal] = useState<ProjectModal | null>(null);
   const [restoreStatus, setRestoreStatus] = useState<ProjectStatus | "">("");
+  const [confirmation, setConfirmation] = useState("");
   const title = useRef<HTMLHeadingElement>(null);
   const focusTarget = useRef<string | null>(null);
   const disabled = state.pending || state.loading || modal !== null;
@@ -135,6 +137,7 @@ export function ProjectsPanel({
     state.clearError();
     focusTarget.current = source;
     setRestoreStatus("");
+    setConfirmation("");
     setModal(value);
   }
 
@@ -310,6 +313,19 @@ export function ProjectsPanel({
                         Arquivar
                       </Button>
                     )}
+                    <Button
+                      id="delete-project-button"
+                      variant="secondary"
+                      disabled={disabled}
+                      onClick={() =>
+                        openModal(
+                          { kind: "delete", project: detail },
+                          "delete-project-button",
+                        )
+                      }
+                    >
+                      Excluir
+                    </Button>
                   </div>
                 </div>
                 <ProjectMetadata project={detail} />
@@ -456,6 +472,59 @@ export function ProjectsPanel({
             onSave={(fields) => void save(fields)}
             onCancel={closeModal}
           />
+        </Modal>
+      )}
+
+      {modal?.kind === "delete" && (
+        <Modal
+          title="Excluir projeto?"
+          titleId="project-delete-title"
+          descriptionId="project-delete-description"
+          pending={state.pending}
+          onCancel={closeModal}
+        >
+          <Snackbar
+            tone="error"
+            message={state.error}
+            onDismiss={state.clearError}
+          />
+          <p id="project-delete-description">
+            O projeto {modal.project.title} e todos os registros vinculados
+            serão excluídos permanentemente. Essa ação não poderá ser desfeita.
+          </p>
+          <label htmlFor="project-delete-confirmation">
+            Digite {modal.project.title} para confirmar.
+          </label>
+          <input
+            id="project-delete-confirmation"
+            className="cherry-input"
+            value={confirmation}
+            disabled={state.pending}
+            onChange={(event) => setConfirmation(event.target.value)}
+          />
+          <div className="cherry-modal-actions">
+            <Button
+              data-dialog-initial-focus
+              variant="secondary"
+              disabled={state.pending}
+              onClick={closeModal}
+            >
+              Cancelar
+            </Button>
+            <Button
+              busy={state.pending}
+              disabled={confirmation !== modal.project.title}
+              onClick={() => {
+                void state
+                  .remove(modal.project, confirmation)
+                  .then((removed) => {
+                    if (removed) closeModal();
+                  });
+              }}
+            >
+              Excluir projeto
+            </Button>
+          </div>
         </Modal>
       )}
 

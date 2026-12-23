@@ -3,6 +3,7 @@ import { AuthError } from "../../../shared/api/http";
 import type { Area } from "../areas-api";
 import {
   createProject,
+  deleteProject,
   getProject,
   listProjectAreas,
   listProjects,
@@ -110,7 +111,7 @@ export function useProjects(
     setRevision((value) => value + 1);
   }
 
-  async function mutate(action: () => Promise<Project>, notice: string) {
+  async function mutate(action: () => Promise<unknown>, notice: string) {
     if (locked.current) return false;
     locked.current = true;
     setPending(true);
@@ -191,6 +192,14 @@ export function useProjects(
           project ? updateProject(project, fields) : createProject(fields),
         project ? "Projeto atualizado." : "Projeto criado.",
       ),
+    remove: async (project: Project, confirmation: string) => {
+      const removed = await mutate(
+        () => deleteProject(project, confirmation),
+        "Projeto excluído.",
+      );
+      if (removed) setSelectedId(null);
+      return removed;
+    },
     transition: (
       project: Project,
       fields: Partial<ProjectFields> & { expectedFutureSessions?: number },

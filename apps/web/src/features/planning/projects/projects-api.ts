@@ -229,3 +229,10 @@ export function formatProjectDate(value: string | null) {
     timeZone: "UTC",
   }).format(date);
 }
+
+export async function deleteProject(project: Project, confirmation: string) {
+  await request(`/projects/${encodeURIComponent(project.id)}`, "DELETE", {
+    version: project.version,
+    confirmation,
+  });
+}
