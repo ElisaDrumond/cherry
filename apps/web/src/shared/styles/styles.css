@@ -1192,6 +1192,53 @@ body {
   background: var(--panel);
 }
 
+.cherry-plans {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--surface-200);
+}
+
+.cherry-plan-filter {
+  max-width: 240px;
+}
+.cherry-plan-record {
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+.cherry-plan-content {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.cherry-plan-name {
+  min-height: 44px;
+  color: var(--brand-900);
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.cherry-plan-name:hover {
+  text-decoration: underline;
+}
+.cherry-plan-name:disabled {
+  cursor: default;
+}
+.cherry-plan-period {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 540px) {
+  .cherry-plan-record {
+    flex-wrap: wrap;
+  }
+  .cherry-plan-content {
+    flex-basis: calc(100% - 60px);
+  }
+  .cherry-plan-record > .cherry-project-status {
+    margin-left: auto;
+  }
+}
+
 .cherry-project-card:focus-within,
 .cherry-project-card:hover {
   border-color: var(--brand-200);
@@ -1498,3 +1545,53 @@ body {
   margin-left: auto;
   color: var(--brand-700);
 }
+
+/* Planning overview: compact controls and grouped projects. */
+.cherry-project-group { margin-block: var(--space-3); }
+.cherry-project-group-title { font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; margin: 0 0 var(--space-2); }
+.cherry-project-toolbar { grid-template-columns: repeat(2, minmax(0, 240px)) auto; justify-content: start; }
+.cherry-project-plan-count { margin: 0; }
+.cherry-plan-record > .cherry-project-status { margin-inline-start: auto; }
+@media (max-width: 760px) {
+  .cherry-project-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 420px) {
+  .cherry-project-toolbar { grid-template-columns: 1fr; }
+}
+
+/* Keep the plan action menu anchored to its actual trigger. */
+.cherry-plan-record > .cherry-area-menu { flex: 0 0 44px; width: 44px; min-width: 44px; }
+.cherry-plan-record > .cherry-plan-content { flex: 1 1 0; min-width: 0; }
+.cherry-plan-record { align-items: center; }
+.cherry-plan-record .cherry-area-menu-popover { right: 0; left: auto; }
+.cherry-plan-record:focus-within { z-index: 6; }
+.cherry-plan-filter { max-width: 200px; }
+.cherry-plan-period { margin-block: 0; }
+
+/* Project overview cards: emphasize the objective, not administrative fields. */
+.cherry-project-card { gap: var(--space-2); padding: var(--space-4); }
+.cherry-project-card-header .cherry-project-name { flex: 1 1 140px; }
+.cherry-project-card-summary { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); justify-content: space-between; }
+.cherry-project-card-summary p, .cherry-project-card-period { margin: 0; }
+.cherry-project-card-period { color: var(--text-secondary); font-size: 0.875rem; }
+.cherry-project-group { margin-block: var(--space-4); }
+.cherry-project-grid { grid-template-columns: 1fr; }
+.cherry-project-grid[data-view="list"] { grid-template-columns: 1fr; }
+.cherry-project-group-title { color: var(--text-secondary); }
+.cherry-project-toolbar .cherry-input { min-height: 40px; }
+
+/* Reference layout: scope planning changes to projects, not Areas. */
+.cherry-projects .cherry-heading { font-family: inherit; font-size: clamp(1.65rem, 3vw, 2.25rem); font-weight: 650; letter-spacing: -0.025em; }
+.cherry-project-back { color: var(--brand-700); text-align: left; justify-self: start; background: transparent; cursor: pointer; padding: 0; }
+.cherry-projects .cherry-project-card { border-radius: 14px; }
+.cherry-projects .cherry-project-detail { border-radius: 14px; }
+.cherry-projects .cherry-subheading { font-family: inherit; font-size: 1.3rem; font-weight: 650; }
+.cherry-projects .cherry-plans { border-top: 0; padding-top: 0; }
+.cherry-projects .cherry-plan-record { background: var(--panel); border: 1px solid var(--surface-200); border-radius: 14px; padding: 12px; }
+.cherry-projects .cherry-plan-filter { max-width: 200px; }
+.cherry-projects .cherry-plan-filter .cherry-input { background: transparent; border-color: transparent; padding-inline: 0; }
+.cherry-projects .cherry-plan-filter label, .cherry-projects .cherry-area-order-help { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.cherry-projects .cherry-project-status[data-status="ACTIVE"] { background: #d7efdf; color: #246b43; border-radius: 999px; }
+.cherry-nav button { display: flex; align-items: center; gap: 8px; }
+.cherry-nav button:disabled { opacity: .48; cursor: default; background: transparent; }
+.cherry-nav-icon { width: 18px; text-align: center; font-size: 17px; }

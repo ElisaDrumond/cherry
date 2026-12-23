@@ -1,0 +1,198 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AuthError } from "../../../shared/api/http";
+import {
+  createActionPlan,
+  deleteActionPlan,
+  getActionPlan,
+  listActionPlans,
+  moveActionPlan,
+  updateActionPlan,
+} from "./action-plans-api";
+import type {
+  ActionPlan,
+  ActionPlanFields,
+  ActionPlanPage,
+} from "./action-plans-api";
+import type { ProjectDetail, ProjectFilter } from "../projects/projects-api";
+
+export function useActionPlans(
+  projectId: string,
+  onSessionEnded: () => void,
+  onNotice: (message: string) => void,
+  refreshProject: () => Promise<ProjectDetail | null>,
+) {
+  const [filter, setFilter] = useState<ProjectFilter>("current");
+  const [cursors, setCursors] = useState<(string | null)[]>([null]);
+  const [revision, setRevision] = useState(0);
+  const [result, setResult] = useState<{
+    key: string;
+    page: ActionPlanPage | null;
+    error: string;
+  } | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const mounted = useRef(false);
+  const lock = useRef(false);
+  const cursor = cursors.at(-1) ?? null;
+  const key = JSON.stringify([projectId, filter, cursor, revision]);
+  const current = result?.key === key ? result : null;
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    let active = true;
+    listActionPlans(projectId, filter, cursor)
+      .then((page) => {
+        if (active) setResult({ key, page, error: "" });
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        if (error instanceof AuthError && error.status === 401)
+          onSessionEnded();
+        else
+          setResult({
+            key,
+            page: null,
+            error: "Não foi possível carregar os planos. Tente novamente.",
+          });
+      });
+    return () => {
+      active = false;
+    };
+  }, [projectId, filter, cursor, key, onSessionEnded]);
+  function reload() {
+    setCursors([null]);
+    setRevision((value) => value + 1);
+  }
+  async function failure(error: unknown) {
+    if (!mounted.current) return;
+    if (error instanceof AuthError && error.status === 401) {
+      onSessionEnded();
+      return;
+    }
+    setError(
+      error instanceof AuthError && error.status === 400
+        ? "Revise os campos e o período previsto do plano."
+        : error instanceof AuthError &&
+            (error.status === 404 || error.status === 409)
+          ? "O plano, o projeto ou o impacto de sessões mudou. Feche, atualize e revise antes de tentar novamente."
+          : "Não foi possível confirmar a operação. Atualize antes de tentar novamente.",
+    );
+    reload();
+    try {
+      await refreshProject();
+    } catch (refreshError) {
+      if (refreshError instanceof AuthError && refreshError.status === 401)
+        onSessionEnded();
+    }
+  }
+  async function mutate(action: () => Promise<unknown>, notice: string) {
+    if (lock.current) return false;
+    lock.current = true;
+    setPending(true);
+    setError("");
+    onNotice("");
+    try {
+      const project = await refreshProject();
+      if (!project || project.status === "ARCHIVED") throw new AuthError(409);
+      await action();
+      await refreshProject();
+      if (!mounted.current) return false;
+      reload();
+      onNotice(notice);
+      return true;
+    } catch (error) {
+      await failure(error);
+      return false;
+    } finally {
+      lock.current = false;
+      if (mounted.current) setPending(false);
+    }
+  }
+  const clearError = useCallback(() => setError(""), []);
+  return {
+    filter,
+    page: current?.page ?? null,
+    loading: current === null,
+    loadError: current?.error ?? "",
+    pending,
+    error,
+    clearError,
+    reload,
+    changeFilter: (value: ProjectFilter) => {
+      setFilter(value);
+      reload();
+    },
+    hasPrevious: cursors.length > 1,
+    previous: () => setCursors((history) => history.slice(0, -1)),
+    next: () => {
+      const next = current?.page?.nextCursor;
+      if (next) setCursors((history) => [...history, next]);
+    },
+    loadForAction: async (id: string) => {
+      if (lock.current) return null;
+      lock.current = true;
+      setPending(true);
+      setError("");
+      try {
+        const [plan] = await Promise.all([
+          getActionPlan(projectId, id),
+          refreshProject(),
+        ]);
+        return mounted.current ? plan : null;
+      } catch (error) {
+        await failure(error);
+        return null;
+      } finally {
+        lock.current = false;
+        if (mounted.current) setPending(false);
+      }
+    },
+    save: (fields: ActionPlanFields, plan?: ActionPlan) =>
+      mutate(
+        () =>
+          plan
+            ? updateActionPlan(plan, fields)
+            : createActionPlan(projectId, fields),
+        plan ? "Plano atualizado." : "Plano criado.",
+      ),
+    remove: (plan: ActionPlan) => mutate(() => deleteActionPlan(plan), "Plano excluído."),
+    transition: (
+      plan: ActionPlan,
+      fields: Partial<ActionPlanFields> & { expectedFutureSessions?: number },
+    ) =>
+      mutate(
+        () => updateActionPlan(plan, fields),
+        fields.status === "ARCHIVED" ? "Plano arquivado." : "Plano restaurado.",
+      ),
+    move: (
+      plan: ActionPlan,
+      target: ActionPlan,
+      placement: "before" | "after",
+    ) =>
+      mutate(
+        () => moveActionPlan(plan, target, placement),
+        "Ordem dos planos atualizada.",
+      ),
+    moveAdjacent: (plan: ActionPlan, offset: -1 | 1) =>
+      mutate(async () => {
+        const items = current?.page?.items ?? [];
+        const index = items.findIndex((item) => item.id === plan.id);
+        if (index < 0) throw new Error("A lista de planos mudou. Atualize.");
+        let target: ActionPlan | undefined = items[index + offset];
+        if (!target && offset === -1 && cursors.length > 1)
+          target = (
+            await listActionPlans(projectId, "current", cursors.at(-2) ?? null)
+          ).items.at(-1);
+        if (!target && offset === 1 && current?.page?.nextCursor)
+          target = (
+            await listActionPlans(projectId, "current", current.page.nextCursor)
+          ).items[0];
+        if (!target) throw new Error("O destino mudou. Atualize a lista de planos.");
+        await moveActionPlan(plan, target, offset === -1 ? "before" : "after");
+      }, "Ordem dos planos atualizada."),
+  };
+}

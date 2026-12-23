@@ -183,7 +183,9 @@ try {
                   ? '(SELECT id,"ownerId",name,color,position,"createdAt","updatedAt",version FROM "Area")'
                   : table === "Project"
                     ? '(SELECT id,"ownerId","areaId",title,objective,description,"startDate","dueDate",priority,status,"createdAt","updatedAt",version FROM "Project")'
-                    : `"${table}"`;
+                    : table === "ActionPlan"
+                      ? '(SELECT id,"ownerId","projectId",title,description,"dueDate",position,status,"createdAt","updatedAt",version FROM "ActionPlan")'
+                      : `"${table}"`;
           return `(SELECT md5(coalesce(string_agg(row_to_json(t)::text,'' ORDER BY t.id),'')) FROM ${source} t)`;
         })
         .join(" || ")}`,
@@ -235,6 +237,22 @@ try {
   if (historicalProjects !== "1")
     throw new Error(
       "Upgrade did not preserve the precision of legacy projects.",
+    );
+  const historicalPlans = docker(
+    "exec",
+    container,
+    "psql",
+    "-U",
+    "cherry_test",
+    "-d",
+    "cherry_upgrade",
+    "-At",
+    "-c",
+    `SELECT count(*) FROM "ActionPlan" WHERE "dueDate" = '2027-02-15' AND "duePrecision" = 'DAY' AND "startDate" IS NULL AND "startPrecision" IS NULL`,
+  );
+  if (historicalPlans !== "1")
+    throw new Error(
+      "Upgrade did not preserve the precision of legacy action plans.",
     );
   run(["node_modules/prisma/build/index.js", "migrate", "status"], upgradeEnv);
   console.info(

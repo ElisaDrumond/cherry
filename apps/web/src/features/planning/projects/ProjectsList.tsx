@@ -1,0 +1,74 @@
+import { Button } from "../../../shared/ui/Button";
+import { ProjectCard } from "./ProjectCard";
+import { PROJECT_STATUSES } from "./projects-api";
+import type { Project, ProjectStatus } from "./projects-api";
+import type { useProjects } from "./useProjects";
+
+export function ProjectsList({ state, view, disabled, selectProject, actions }: {
+  state: ReturnType<typeof useProjects>;
+  view: "cards" | "list";
+  disabled: boolean;
+  selectProject: (id: string) => void;
+  actions: (project: Project) => React.ReactNode;
+}) {
+  const labels: Record<ProjectStatus, string> = {
+    ACTIVE: "Em andamento", PLANNED: "Planejados", PAUSED: "Pausados",
+    COMPLETED: "Concluídos", ARCHIVED: "Arquivados",
+  };
+  const items = state.page?.items ?? [];
+  const order = ["ACTIVE", ...PROJECT_STATUSES.filter((status) => status !== "ACTIVE")] as ProjectStatus[];
+  return (
+    <>
+          <div aria-busy={state.loading}>
+            {state.loading && <p role="status">Carregando projetos…</p>}
+            {state.loadError && (
+              <div className="cherry-area-field">
+                <p role="alert" className="cherry-muted">
+                  {state.loadError}
+                </p>
+                <Button variant="secondary" onClick={state.reload}>
+                  Tentar novamente
+                </Button>
+              </div>
+            )}
+            {state.page?.items.length === 0 && (
+              <p className="cherry-muted">Nenhum projeto por aqui ainda.</p>
+            )}
+            {order.map((status) => {
+              const group = items.filter((project) => project.status === status);
+              if (!group.length) return null;
+              return (
+                <section key={status} className="cherry-project-group" aria-label={labels[status]}>
+                  <h2 className="cherry-project-group-title">{labels[status]}</h2>
+                  <div className="cherry-project-grid" data-view={view}>
+                    {group.map((project) => (
+                      <ProjectCard key={project.id} project={project}
+                        onOpen={() => selectProject(project.id)} actions={actions(project)} />
+                    ))}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+          {(state.hasPrevious || state.page?.nextCursor) && (
+            <div className="cherry-area-actions">
+              <Button
+                variant="secondary"
+                disabled={disabled || !state.hasPrevious}
+                onClick={state.previous}
+              >
+                Anterior
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={disabled || !state.page?.nextCursor}
+                onClick={state.next}
+              >
+                Próxima
+              </Button>
+            </div>
+          )}
+
+    </>
+  );
+}

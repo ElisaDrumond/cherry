@@ -207,6 +207,12 @@ As fixtures usam UUIDs na faixa `f0040000-0000-4000-8000-*`, e-mails `example.in
 
 FND-05 acrescenta autenticação, sessão delegada com persistência cifrada, reautenticação, vinculação e autorização HTTP por proprietário. As FKs não substituem esses controles. Google Calendar OAuth, motores de recorrência/agendamento, processamento de outbox e criptografia de credenciais Calendar permanecem fora da implementação. A próxima issue só começa após revisão e aprovação da mantenedora.
 
+### Planos de ação — PLN-03, fundação backend
+
+A primeira etapa da issue #40 disponibiliza `/api/v1/projects/:projectId/plans` (GET/POST), `/api/v1/projects/:projectId/plans/order` (PATCH) e `/api/v1/plans/:id` (GET/PATCH), com autenticação, isolamento por proprietário, datas civis dia/mês, estados explícitos, ordenação e versão otimista. Projeto arquivado bloqueia mutações dos planos; arquivamento com impacto exige revisão da contagem de sessões. Contratos e decisões aprovadas em [API](docs/05-api-specification.md) e [ADR-014](docs/adr/014-planning-contracts.md).
+
+Para o banco local, confira `DATABASE_URL` e aplique a nova migration com `pnpm --filter @cherry/api db:deploy`; não use reset. Os testes `pnpm test:api`, `pnpm check` e `pnpm test:database` validam contratos, qualidade e integração; a suíte de banco cria infraestrutura descartável e não migra o banco de desenvolvimento. Requisitos de Node/pnpm/Docker e configuração de autenticação continuam os mesmos. Interface de planos, tarefas e demais módulos não são implementados nesta etapa. [Débitos técnicos](docs/technical-debt.md) permanecem preservados.
+
 ### Interface — FND-06
 
 O frontend tem uma implementação inicial do shell responsivo Cherry e tokens semânticos em `apps/web/src/shared/styles/styles.css`. Assets SVG vêm de `docs/brand`; fontes licenciadas são servidas localmente. A navegação da conta preserva os métodos de autenticação e sessões existentes. O [Design System](docs/07-design-system.md) registra o escopo, decisões e validações pendentes.
