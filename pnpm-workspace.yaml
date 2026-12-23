@@ -10,3 +10,5 @@ overrides:
   "@nestjs/cli>minimatch": 11.0.13
   # GHSA-7589-6fvf-x4pw; keep Prisma config on the patched Effect 3 line.
   "@prisma/config>effect": 3.22.1
+  # GHSA-f763-mv98-7rv9; use patched mysql2.
+  "mysql2": 3.25.0

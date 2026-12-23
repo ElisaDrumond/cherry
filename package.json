@@ -19,9 +19,13 @@
     "db:down": "docker compose down",
     "db:status": "docker compose ps",
     "db:studio": "pnpm --filter @cherry/api db:studio",
-    "test": "pnpm -r test",
+    "test": "pnpm -r run test",
+    "test:unit": "pnpm test",
+    "test:api": "pnpm --filter @cherry/api run test",
+    "test:web": "pnpm --filter @cherry/web run test",
     "test:database": "pnpm --filter @cherry/api test:database",
-    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm build && pnpm test"
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm build && pnpm test",
+    "check:all": "pnpm check && pnpm test:database"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

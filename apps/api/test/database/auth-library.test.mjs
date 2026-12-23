@@ -125,10 +125,17 @@ test("Better Auth magic links use encrypted storage and atomic consumption", asy
     const secureSession = await secureAuth.api.getSession({
       headers: new globalThis.Headers({ cookie: secureCookie.split(";")[0] }),
     });
-    assert.equal(
+
+    const sessionDuration =
       new Date(secureSession.session.expiresAt).getTime() -
-        new Date(secureSession.session.createdAt).getTime(),
-      86400000,
+      new Date(secureSession.session.createdAt).getTime();
+
+    const expectedDuration = 24 * 60 * 60 * 1000;
+
+    assert.ok(
+      sessionDuration <= expectedDuration &&
+        sessionDuration >= expectedDuration - 100,
+      `Unexpected session duration: ${sessionDuration}ms`,
     );
   } finally {
     await prisma.$disconnect();

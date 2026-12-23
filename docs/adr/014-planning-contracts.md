@@ -31,3 +31,7 @@ O modelo lógico/contratos estão documentados; sem alteração executável na P
 ## Aditivo — revisão PLN-01 (18/12/2026)
 
 Na revisão manual, a mantenedora solicitou a opção de excluir áreas, mantendo a edição de nome e cor, arquivamento e restauração. A decisão 3 passa a permitir exclusão física explícita de áreas sem projetos vinculados, ativas ou arquivadas, com confirmação na UI e verificação de versão/proprietário no servidor. Uma área vinculada a qualquer projeto continua protegida pela FK restritiva, sem exclusão em cascata e sem desassociação silenciosa. Arquivamento continua sendo o caminho reversível. Nenhuma migration nova é necessária.
+
+## Aditivo — revisão PLN-02 (23/12/2026)
+
+A mantenedora aprovou exclusão física explícita de projetos, inclusive com planos e tarefas vinculados. Arquivamento continua reversível e não remove filhos. Para excluir, a interface solicita confirmação simples se não houver planos e exige o título exato se houver. O servidor revalida proprietário, versão e presença de planos; dependências locais são removidas em transação, sem excluir a área nem tarefas Inbox independentes. Preservar FKs restritivas; não introduzir cascade de schema. A integração externa ainda exige definição de limpeza de eventos e outbox antes de sincronização real. Ver contrato PLN-02 na especificação da API. A decisão e os testes adicionados não substituem a validação de CI e homologação.
