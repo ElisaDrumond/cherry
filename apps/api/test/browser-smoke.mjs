@@ -186,7 +186,7 @@ try {
     evaluate(
       `Array.from(document.querySelectorAll('button')).find(button => button.textContent === ${JSON.stringify(label)}).click()`,
     );
-  async function areaAction(name, action) {
+  async function recordAction(name, action) {
     const trigger = JSON.stringify(`[aria-label="Opções de ${name}"]`);
     const item = JSON.stringify(`[aria-label="${action} ${name}"]`);
     await waitFor(
@@ -584,7 +584,7 @@ try {
   await waitFor(
     "document.activeElement?.getAttribute('aria-label') === 'Opções de Área de teste' && !document.querySelector('[role=menu]')",
   );
-  await areaAction("Área de teste", "Editar");
+  await recordAction("Área de teste", "Editar");
   await waitFor("Boolean(document.querySelector('dialog:modal #area-name'))");
   await waitFor("document.activeElement?.id === 'area-name'");
   await evaluate(
@@ -610,7 +610,7 @@ try {
   await waitFor(
     "document.querySelector('.cherry-areas-list')?.textContent.includes('Área atualizada')",
   );
-  await areaAction("Área atualizada", "Arquivar");
+  await recordAction("Área atualizada", "Arquivar");
   await waitFor(
     "document.querySelector('#planning-areas')?.textContent.includes('Nenhuma área')",
   );
@@ -624,7 +624,7 @@ try {
   await waitFor(
     "Boolean(document.querySelector('[aria-label=\"Opções de Área atualizada\"]'))",
   );
-  await areaAction("Área atualizada", "Restaurar");
+  await recordAction("Área atualizada", "Restaurar");
   await waitFor(
     "document.querySelector('#planning-areas')?.textContent.includes('Nenhuma área arquivada')",
   );
@@ -768,7 +768,7 @@ try {
   const deleteFilterTop = await evaluate(
     "document.querySelector('#area-filter').getBoundingClientRect().top",
   );
-  await areaAction("Segunda área", "Excluir");
+  await recordAction("Segunda área", "Excluir");
   await waitFor(
     "Boolean(document.querySelector('dialog:modal #area-delete-title'))",
   );
@@ -787,7 +787,7 @@ try {
     await evaluate("document.querySelectorAll('.cherry-area-record').length"),
     2,
   );
-  await areaAction("Segunda área", "Excluir");
+  await recordAction("Segunda área", "Excluir");
   await waitFor(
     "Boolean(document.querySelector('dialog:modal #area-delete-title'))",
   );
@@ -923,8 +923,7 @@ try {
   await evaluate(
     "document.querySelector('[aria-label=\"Ver projeto Projeto de teste\"]').click()",
   );
-  await waitFor("Boolean(document.querySelector('#edit-project-button'))");
-  await evaluate("document.querySelector('#edit-project-button').click()");
+  await recordAction("Projeto de teste", "Editar");
   await waitFor(
     "Boolean(document.querySelector('dialog:modal #project-name'))",
   );
@@ -947,17 +946,12 @@ try {
   await waitFor(
     "document.querySelector('.cherry-project-detail')?.textContent.includes('Área atualizada')",
   );
-  await waitFor(
-    "document.querySelector('#archive-project-button') && !document.querySelector('#archive-project-button').disabled",
-  );
-  await evaluate("document.querySelector('#archive-project-button').click()");
+  await recordAction("Projeto de teste", "Arquivar");
   await waitFor(
     "Boolean(document.querySelector('dialog:modal #project-transition-title'))",
   );
   await click("Arquivar projeto");
-  await waitFor("Boolean(document.querySelector('#restore-project-button'))");
-  await waitFor("!document.querySelector('#restore-project-button').disabled");
-  await evaluate("document.querySelector('#restore-project-button').click()");
+  await recordAction("Projeto de teste", "Restaurar");
   await waitFor("Boolean(document.querySelector('#restore-project-status'))");
   await evaluate(`
     (() => {
@@ -986,7 +980,7 @@ try {
   const beforeLinkedDelete = await evaluate(
     "document.querySelector('#area-filter').getBoundingClientRect().top",
   );
-  await areaAction("Área atualizada", "Excluir");
+  await recordAction("Área atualizada", "Excluir");
   await waitFor(
     "Boolean(document.querySelector('dialog:modal #area-delete-title'))",
   );
