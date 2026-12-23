@@ -46,7 +46,7 @@ test("Nest owns one connected Prisma provider and preserves health semantics", a
     const user = await prisma.user.create({
       data: {
         id: randomUUID(),
-        email: "nest-fixture@example.invalid",
+        email: `${randomUUID()}@example.invalid`,
         timezone: "America/Sao_Paulo",
         locale: "pt-BR",
       },
@@ -122,10 +122,19 @@ test("project deletion enforces ownership, version and linked plan confirmation"
     const prisma = app.get(PrismaService);
     const projects = app.get(ProjectsService);
     const owner = await prisma.user.create({
-      data: { email: `${randomUUID()}@example.invalid` },
+      data: {
+        email: `${randomUUID()}@example.invalid`,
+        timezone: "America/Sao_Paulo",
+        locale: "pt-BR",
+      },
     });
+
     const other = await prisma.user.create({
-      data: { email: `${randomUUID()}@example.invalid` },
+      data: {
+        email: `${randomUUID()}@example.invalid`,
+        timezone: "America/Sao_Paulo",
+        locale: "pt-BR",
+      },
     });
     const project = await prisma.project.create({
       data: { ownerId: owner.id, title: "Delete fixture" },
@@ -151,7 +160,7 @@ test("project deletion enforces ownership, version and linked plan confirmation"
     assert.ok(await prisma.task.findUnique({ where: { id: task.id } }));
     // Force a failure at the final delete, after descendants were removed.
     await prisma.$executeRawUnsafe(
-      "CREATE FUNCTION cherry_test_reject_project_delete() RETURNS trigger LANGUAGE plpgsql AS $ BEGIN RAISE EXCEPTION 'forced rollback'; END; $",
+      "CREATE FUNCTION cherry_test_reject_project_delete() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'forced rollback'; END; $$",
     );
     try {
       await prisma.$executeRawUnsafe(
@@ -179,9 +188,18 @@ test("project deletion enforces ownership, version and linked plan confirmation"
       ...input,
       confirmation: project.title,
     });
-    assert.equal(await prisma.task.findUnique({ where: { id: task.id } }), null);
-    assert.equal(await prisma.actionPlan.findUnique({ where: { id: plan.id } }), null);
-    assert.equal(await prisma.project.findUnique({ where: { id: project.id } }), null);
+    assert.equal(
+      await prisma.task.findUnique({ where: { id: task.id } }),
+      null,
+    );
+    assert.equal(
+      await prisma.actionPlan.findUnique({ where: { id: plan.id } }),
+      null,
+    );
+    assert.equal(
+      await prisma.project.findUnique({ where: { id: project.id } }),
+      null,
+    );
     const empty = await prisma.project.create({
       data: { ownerId: owner.id, title: "Empty fixture" },
     });
@@ -189,7 +207,10 @@ test("project deletion enforces ownership, version and linked plan confirmation"
       version: empty.version,
       confirmation: "",
     });
-    assert.equal(await prisma.project.findUnique({ where: { id: empty.id } }), null);
+    assert.equal(
+      await prisma.project.findUnique({ where: { id: empty.id } }),
+      null,
+    );
   } finally {
     await app.close();
   }
