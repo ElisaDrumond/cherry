@@ -1545,3 +1545,16 @@ body {
   margin-left: auto;
   color: var(--brand-700);
 }
+
+/* Planning overview: compact controls and grouped projects. */
+.cherry-project-group { margin-block: var(--space-3); }
+.cherry-project-group-title { font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; margin: 0 0 var(--space-2); }
+.cherry-project-toolbar { grid-template-columns: repeat(2, minmax(0, 240px)) auto; justify-content: start; }
+.cherry-project-plan-count { margin: 0; }
+.cherry-plan-record > .cherry-project-status { margin-inline-start: auto; }
+@media (max-width: 760px) {
+  .cherry-project-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 420px) {
+  .cherry-project-toolbar { grid-template-columns: 1fr; }
+}
