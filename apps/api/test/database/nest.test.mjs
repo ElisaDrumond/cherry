@@ -149,6 +149,32 @@ test("project deletion enforces ownership, version and linked plan confirmation"
       status: 409,
     });
     assert.ok(await prisma.task.findUnique({ where: { id: task.id } }));
+    // Force a failure at the final delete, after descendants were removed.
+    await prisma.$executeRawUnsafe(
+      "CREATE FUNCTION cherry_test_reject_project_delete() RETURNS trigger LANGUAGE plpgsql AS $ BEGIN RAISE EXCEPTION 'forced rollback'; END; $",
+    );
+    try {
+      await prisma.$executeRawUnsafe(
+        'CREATE TRIGGER cherry_test_reject_project_delete BEFORE DELETE ON "Project" FOR EACH ROW EXECUTE FUNCTION cherry_test_reject_project_delete()',
+      );
+      await assert.rejects(
+        projects.remove(owner.id, project.id, {
+          ...input,
+          confirmation: project.title,
+        }),
+        /forced rollback/,
+      );
+      assert.ok(await prisma.project.findUnique({ where: { id: project.id } }));
+      assert.ok(await prisma.actionPlan.findUnique({ where: { id: plan.id } }));
+      assert.ok(await prisma.task.findUnique({ where: { id: task.id } }));
+    } finally {
+      await prisma.$executeRawUnsafe(
+        'DROP TRIGGER IF EXISTS cherry_test_reject_project_delete ON "Project"',
+      );
+      await prisma.$executeRawUnsafe(
+        "DROP FUNCTION IF EXISTS cherry_test_reject_project_delete()",
+      );
+    }
     await projects.remove(owner.id, project.id, {
       ...input,
       confirmation: project.title,
