@@ -16,6 +16,7 @@ test("authentication client keeps credentials same-origin and validates private 
     return Response.json({
       id: "canonical-user",
       email: "fixture@example.invalid",
+      timezone: "America/Sao_Paulo",
       createdAt: "2026-12-17T10:00:00.000Z",
       firstLoginAt: "2026-12-17T10:00:01.000Z",
       lastLoginAt: "2026-12-17T11:00:00.000Z",
@@ -25,6 +26,7 @@ test("authentication client keeps credentials same-origin and validates private 
   assert.deepEqual(await profile(), {
     id: "canonical-user",
     email: "fixture@example.invalid",
+    timezone: "America/Sao_Paulo",
     createdAt: "2026-12-17T10:00:00.000Z",
     firstLoginAt: "2026-12-17T10:00:01.000Z",
     lastLoginAt: "2026-12-17T11:00:00.000Z",
@@ -50,5 +52,19 @@ test("authentication client keeps credentials same-origin and validates private 
     await assert.rejects(capabilities());
     await assert.rejects(methods());
     await assert.rejects(sessions());
+  }
+});
+
+test("profile falls back to UTC when the API timezone is missing or not a string", async (t) => {
+  const fetch = t.mock.method(globalThis, "fetch");
+  for (const timezone of [undefined, null, 42]) {
+    fetch.mock.mockImplementation(async () =>
+      Response.json({
+        id: "canonical-user",
+        email: "fixture@example.invalid",
+        timezone,
+      }),
+    );
+    assert.equal((await profile()).timezone, "UTC");
   }
 });
