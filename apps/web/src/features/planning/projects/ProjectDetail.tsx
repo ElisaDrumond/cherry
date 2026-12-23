@@ -43,6 +43,7 @@ export function ProjectDetailView({ state, timezone, busy, onSessionEnded, onNot
                   {actions(detail)}
                 </div>
                 <ProjectMetadata project={detail} />
+                <p className="cherry-muted cherry-project-plan-count">{detail.linkedPlans} {detail.linkedPlans === 1 ? "plano de ação vinculado" : "planos de ação vinculados"}</p>
               </div>
               {detail.objective && (
                 <div className="cherry-project-detail">
