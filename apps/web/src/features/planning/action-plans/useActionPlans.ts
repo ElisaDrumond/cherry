@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AuthError } from "../../../shared/api/http";
 import {
   createActionPlan,
+  deleteActionPlan,
   getActionPlan,
   listActionPlans,
   moveActionPlan,
@@ -158,6 +159,7 @@ export function useActionPlans(
             : createActionPlan(projectId, fields),
         plan ? "Plano atualizado." : "Plano criado.",
       ),
+    remove: (plan: ActionPlan) => mutate(() => deleteActionPlan(plan), "Plano excluído."),
     transition: (
       plan: ActionPlan,
       fields: Partial<ActionPlanFields> & { expectedFutureSessions?: number },
