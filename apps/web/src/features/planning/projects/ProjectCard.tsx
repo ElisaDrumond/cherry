@@ -73,7 +73,15 @@ export function ProjectCard({
       {project.objective && (
         <p className="cherry-project-objective">{project.objective}</p>
       )}
-      <ProjectMetadata project={project} />
+      <div className="cherry-project-card-summary">
+        <p className="cherry-muted">{project.area?.name ?? "Sem área"}{project.area?.archivedAt ? " (arquivada)" : ""}</p>
+        {project.priority && <ProjectPriorityTag value={project.priority} />}
+      </div>
+      <p className="cherry-project-card-period">
+        {project.startDate || project.dueDate
+          ? `${formatProjectDate(project.startDate)} — ${formatProjectDate(project.dueDate)}`
+          : "Sem período previsto"}
+      </p>
     </article>
   );
 }
