@@ -165,3 +165,8 @@ export async function moveActionPlan(
   if (!record(value) || value.reordered !== true)
     throw new Error("Não foi possível confirmar a ordem dos planos.");
 }
+
+export async function deleteActionPlan(plan: ActionPlan) {
+  const value = await request(`/plans/${encodeURIComponent(plan.id)}?version=${plan.version}`, "DELETE");
+  if (!record(value) || value.deleted !== true) throw new Error("Não foi possível confirmar a exclusão.");
+}
