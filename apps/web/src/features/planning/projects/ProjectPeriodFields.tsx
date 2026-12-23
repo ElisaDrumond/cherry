@@ -287,8 +287,14 @@ export function ProjectPeriodFields({
           <Calendar
             key={active}
             value={active === "start" ? start : due}
-            today={today}
-            restrictPast={active === "start"}
+            today={
+              active === "due" && start && start > today
+                ? start.length === 7
+                  ? `${start}-01`
+                  : start
+                : today
+            }
+            restrictPast={true}
             label={active === "start" ? "Início previsto" : "Término previsto"}
             disabled={disabled}
             onSelect={(value) => {
