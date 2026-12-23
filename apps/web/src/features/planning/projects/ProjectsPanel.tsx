@@ -470,16 +470,20 @@ export function ProjectsPanel({
             O projeto {modal.project.title} e todos os registros vinculados
             serão excluídos permanentemente. Essa ação não poderá ser desfeita.
           </p>
-          <label htmlFor="project-delete-confirmation">
-            Digite {modal.project.title} para confirmar.
-          </label>
-          <input
-            id="project-delete-confirmation"
-            className="cherry-input"
-            value={confirmation}
-            disabled={state.pending}
-            onChange={(event) => setConfirmation(event.target.value)}
-          />
+          {modal.project.linkedPlans > 0 && (
+            <>
+              <label htmlFor="project-delete-confirmation">
+                Digite {modal.project.title} para confirmar.
+              </label>
+              <input
+                id="project-delete-confirmation"
+                className="cherry-input"
+                value={confirmation}
+                disabled={state.pending}
+                onChange={(event) => setConfirmation(event.target.value)}
+              />
+            </>
+          )}
           <div className="cherry-modal-actions">
             <Button
               data-dialog-initial-focus
@@ -491,7 +495,10 @@ export function ProjectsPanel({
             </Button>
             <Button
               busy={state.pending}
-              disabled={confirmation !== modal.project.title}
+              disabled={
+                modal.project.linkedPlans > 0 &&
+                confirmation !== modal.project.title
+              }
               onClick={() => {
                 void state
                   .remove(modal.project, confirmation)

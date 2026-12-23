@@ -48,7 +48,10 @@ export type Project = {
   version: number;
 };
 
-export type ProjectDetail = Project & { futureSessions: number };
+export type ProjectDetail = Project & {
+  futureSessions: number;
+  linkedPlans: number;
+};
 export type ProjectPage = { items: Project[]; nextCursor: string | null };
 export type ProjectFields = {
   title: string;
@@ -177,10 +180,17 @@ export async function getProject(id: string): Promise<ProjectDetail> {
     !record(value) ||
     typeof value.futureSessions !== "number" ||
     !Number.isInteger(value.futureSessions) ||
-    value.futureSessions < 0
+    value.futureSessions < 0 ||
+    typeof value.linkedPlans !== "number" ||
+    !Number.isInteger(value.linkedPlans) ||
+    value.linkedPlans < 0
   )
     throw new Error("Não foi possível ler o detalhe do projeto.");
-  return { ...readProject(value), futureSessions: value.futureSessions };
+  return {
+    ...readProject(value),
+    futureSessions: value.futureSessions,
+    linkedPlans: value.linkedPlans,
+  };
 }
 
 export async function createProject(fields: ProjectFields) {

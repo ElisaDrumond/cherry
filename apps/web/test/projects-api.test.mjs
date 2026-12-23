@@ -37,7 +37,7 @@ test("project client preserves dates, uses explicit filters and versioned mutati
     nextCursor: null,
   });
   fetch.mock.mockImplementation(async () =>
-    Response.json({ ...project, futureSessions: 2 }),
+    Response.json({ ...project, futureSessions: 2, linkedPlans: 0 }),
   );
   assert.equal((await getProject(project.id)).futureSessions, 2);
   fetch.mock.mockImplementation(async (url, options) => {

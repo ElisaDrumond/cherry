@@ -179,6 +179,9 @@ export class ProjectsService {
     return {
       ...dto(row),
       futureSessions: await this.futureSessions(this.prisma, ownerId, id),
+      linkedPlans: await this.prisma.actionPlan.count({
+        where: { ownerId, projectId: id },
+      }),
     };
   }
 
@@ -194,9 +197,13 @@ export class ProjectsService {
         select: { title: true, version: true },
       });
       if (!current) throw new NotFoundException();
+      const linkedPlans = await tx.actionPlan.count({
+        where: { ownerId, projectId: id },
+      });
       if (
         current.version !== input.version ||
-        current.title !== input.confirmation
+        (input.confirmation !== current.title &&
+          (linkedPlans > 0 || input.confirmation !== ""))
       )
         throw new ConflictException();
       const task = { actionPlan: { projectId: id } };
