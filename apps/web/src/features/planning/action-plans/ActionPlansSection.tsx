@@ -46,7 +46,7 @@ export function ActionPlansSection({
   function close() {
     setModal(null);
   }
-  async function open(plan: ActionPlan, kind: "view" | "edit" | "transition") {
+  async function open(plan: ActionPlan, kind: "view" | "edit" | "transition" | "delete") {
     focusTarget.current =
       kind === "view" ? `plan-open-${plan.id}` : `plan-menu-trigger-${plan.id}`;
     const current = await state.loadForAction(plan.id);
@@ -71,6 +71,10 @@ export function ActionPlansSection({
   }
   async function transition() {
     if (readOnly || !modal) return;
+    if (modal.kind === "delete") {
+      if (await state.remove(modal.plan)) close();
+      return;
+    }
     if (
       modal.kind === "archive" &&
       (await state.transition(modal.plan, {
