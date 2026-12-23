@@ -916,7 +916,7 @@ body {
   flex: 1 1 120px;
 }
 
-.cherry-area-record > .cherry-area-menu {
+.cherry-area-menu {
   position: relative;
   flex: 0 0 auto;
 }
@@ -955,6 +955,9 @@ body {
 
   .cherry-area-record:hover .cherry-area-menu-trigger,
   .cherry-area-record:focus-within .cherry-area-menu-trigger,
+  .cherry-project-card:hover .cherry-area-menu-trigger,
+  .cherry-project-card:focus-within .cherry-area-menu-trigger,
+  .cherry-project-detail .cherry-area-menu-trigger,
   .cherry-area-menu-trigger[aria-expanded="true"] {
     opacity: 1;
   }
