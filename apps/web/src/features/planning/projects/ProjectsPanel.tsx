@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../shared/ui/Button";
 import { Modal } from "../../../shared/ui/Modal";
 import { Snackbar } from "../../../shared/ui/Snackbar";
+import { ProjectActionsMenu } from "./ProjectActionsMenu";
 import { ProjectForm } from "./ProjectForm";
 import { ProjectPriorityTag } from "./ProjectPriority";
 import {
@@ -66,9 +67,11 @@ function ProjectStatusLabel({ project }: { project: Project }) {
 function ProjectCard({
   project,
   onOpen,
+  actions,
 }: {
   project: Project;
   onOpen: () => void;
+  actions: React.ReactNode;
 }) {
   return (
     <article className="cherry-project-card">
@@ -89,6 +92,7 @@ function ProjectCard({
           </button>
         </h2>
         <ProjectStatusLabel project={project} />
+        {actions}
       </div>
       {project.objective && (
         <p className="cherry-project-objective">{project.objective}</p>
@@ -139,6 +143,35 @@ export function ProjectsPanel({
     setRestoreStatus("");
     setConfirmation("");
     setModal(value);
+  }
+
+  async function openAction(
+    project: Project,
+    kind: "edit" | "archive" | "restore" | "delete",
+  ) {
+    const latest = await state.loadForAction(project.id);
+    if (latest)
+      openModal(
+        { kind, project: latest },
+        `project-menu-trigger-${project.id}`,
+      );
+  }
+
+  function actions(project: Project) {
+    return (
+      <ProjectActionsMenu
+        project={project}
+        disabled={disabled}
+        onEdit={() => void openAction(project, "edit")}
+        onArchive={() =>
+          void openAction(
+            project,
+            project.status === "ARCHIVED" ? "restore" : "archive",
+          )
+        }
+        onDelete={() => void openAction(project, "delete")}
+      />
+    );
   }
 
   function closeModal() {
@@ -270,63 +303,7 @@ export function ProjectsPanel({
                     />
                     <ProjectStatusLabel project={detail} />
                   </div>
-                  <div className="cherry-project-header-actions">
-                    <Button
-                      id="edit-project-button"
-                      variant="secondary"
-                      disabled={disabled}
-                      onClick={() =>
-                        openModal(
-                          { kind: "edit", project: detail },
-                          "edit-project-button",
-                        )
-                      }
-                    >
-                      Editar
-                    </Button>
-                    {detail.status === "ARCHIVED" ? (
-                      <Button
-                        id="restore-project-button"
-                        variant="secondary"
-                        disabled={disabled}
-                        onClick={() =>
-                          openModal(
-                            { kind: "restore", project: detail },
-                            "restore-project-button",
-                          )
-                        }
-                      >
-                        Restaurar
-                      </Button>
-                    ) : (
-                      <Button
-                        id="archive-project-button"
-                        variant="secondary"
-                        disabled={disabled}
-                        onClick={() =>
-                          openModal(
-                            { kind: "archive", project: detail },
-                            "archive-project-button",
-                          )
-                        }
-                      >
-                        Arquivar
-                      </Button>
-                    )}
-                    <Button
-                      id="delete-project-button"
-                      variant="secondary"
-                      disabled={disabled}
-                      onClick={() =>
-                        openModal(
-                          { kind: "delete", project: detail },
-                          "delete-project-button",
-                        )
-                      }
-                    >
-                      Excluir
-                    </Button>
-                  </div>
+                  {actions(detail)}
                 </div>
                 <ProjectMetadata project={detail} />
               </div>
@@ -430,6 +407,7 @@ export function ProjectsPanel({
                   key={project.id}
                   project={project}
                   onOpen={() => selectProject(project.id)}
+                  actions={actions(project)}
                 />
               ))}
             </div>

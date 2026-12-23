@@ -167,6 +167,25 @@ export function useProjects(
     error,
     clearError,
     reload,
+    loadForAction: async (id: string) => {
+      if (locked.current) return null;
+      locked.current = true;
+      setPending(true);
+      setError("");
+      try {
+        const project = await getProject(id);
+        return mounted.current ? project : null;
+      } catch (error) {
+        if (!mounted.current) return null;
+        if (error instanceof AuthError && error.status === 401)
+          onSessionEnded();
+        else setError("Não foi possível carregar este projeto.");
+        return null;
+      } finally {
+        locked.current = false;
+        if (mounted.current) setPending(false);
+      }
+    },
     select: (id: string | null) => {
       setError("");
       setSelectedId(id);
