@@ -14,7 +14,6 @@ export function ProjectsPanel({
   timezone,
   onSessionEnded,
   onNotice,
-  onManageAreas,
 }: {
   timezone: string;
   onSessionEnded: () => void;
@@ -155,9 +154,6 @@ export function ProjectsPanel({
         </div>
         {!isDetail && (
           <div className="cherry-project-header-actions">
-            <Button variant="secondary" onClick={onManageAreas}>
-              Gerenciar áreas
-            </Button>
             <Button
               id="new-project-button"
               disabled={disabled || Boolean(state.loadError)}
