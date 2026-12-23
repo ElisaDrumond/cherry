@@ -123,12 +123,14 @@ export function Layout({
       </aside>
       <main id="main-content" tabIndex={-1} className="cherry-main">
         <div className="cherry-content">{children}</div>
-        <p
-          role="status"
-          className={`cherry-health cherry-health--${connection}`}
-        >
-          {connectionMessage}
-        </p>
+        {connection !== "connected" && (
+          <p
+            role="status"
+            className={`cherry-health cherry-health--${connection}`}
+          >
+            {connectionMessage}
+          </p>
+        )}
       </main>
     </div>
   );
