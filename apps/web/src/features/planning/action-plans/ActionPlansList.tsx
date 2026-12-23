@@ -17,7 +17,7 @@ export function ActionPlansList({
   disabled: boolean;
   mutationDisabled: boolean;
   focusTarget: RefObject<string | null>;
-  open: (plan: ActionPlan, kind: "view" | "edit" | "transition") => Promise<void>;
+  open: (plan: ActionPlan, kind: "view" | "edit" | "transition" | "delete") => Promise<void>;
 }) {
   const drag = useRef<{ id: string; pointer: number } | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
@@ -179,6 +179,7 @@ export function ActionPlansList({
                 disabled={mutationDisabled}
                 onEdit={() => void open(plan, "edit")}
                 onArchive={() => void open(plan, "transition")}
+                onDelete={() => void open(plan, "delete")}
               />
             )}
           </li>
