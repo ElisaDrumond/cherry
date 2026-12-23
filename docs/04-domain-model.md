@@ -1,5 +1,11 @@
 # 04 — Domain Model
 
+## Evolução física de planos de ação — PLN-03
+
+A migration incremental `20261223000100_action_plan_planning` acrescenta `startDate`, `startPrecision` e `duePrecision` a ActionPlan, reutilizando CivilDatePrecision e PlanningStatus da PLN-02. Prazos existentes permanecem inalterados com precisão DAY; início desconhecido permanece null. Checks SQL garantem pareamento de data/precisão e âncora mensal no primeiro dia. Índice `(ownerId, projectId, position, id)` atende à listagem ordenada no projeto. Permanecem as FKs compostas e restritivas, identidade, posições, versões e vínculos históricos.
+
+Validação da evolução usa banco descartável com registros legados, comparação de snapshots, banco vazio, seed idempotente e verificação de drift. Reversão operacional deve priorizar forward-fix por nova migration, sem remover precisão ou reescrever migrations aplicadas; nenhuma down migration destrutiva é introduzida.
+
 Estado: modelo lógico refinado na PLN-00 (contratos aprovados como baseline, não implementados); schema físico inicial implementado na FND-04 e evoluído na Foundation, com limites e diferenças registrados abaixo. Nenhuma migration de Planning nesta revisão. Nomenclatura de código em inglês.
 
 ## Modelo lógico

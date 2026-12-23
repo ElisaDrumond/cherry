@@ -174,22 +174,26 @@ model Project {
 }
 
 model ActionPlan {
-  id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  ownerId     String         @db.Uuid
-  projectId   String         @db.Uuid
-  title       String
-  description String?
-  dueDate     DateTime?      @db.Date
-  position    Int            @default(0)
-  status      PlanningStatus @default(ACTIVE)
-  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime       @default(now()) @updatedAt @db.Timestamptz(3)
-  version     Int            @default(1)
-  project     Project        @relation(fields: [ownerId, projectId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
-  tasks       Task[]
+  id             String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId        String              @db.Uuid
+  projectId      String              @db.Uuid
+  title          String
+  description    String?
+  startDate      DateTime?           @db.Date
+  startPrecision CivilDatePrecision?
+  dueDate        DateTime?           @db.Date
+  duePrecision   CivilDatePrecision?
+  position       Int                 @default(0)
+  status         PlanningStatus      @default(ACTIVE)
+  createdAt      DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime            @default(now()) @updatedAt @db.Timestamptz(3)
+  version        Int                 @default(1)
+  project        Project             @relation(fields: [ownerId, projectId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
+  tasks          Task[]
 
   @@unique([ownerId, id])
   @@index([ownerId, projectId])
+  @@index([ownerId, projectId, position, id])
 }
 
 model Task {
