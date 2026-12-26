@@ -125,7 +125,7 @@ Decisão sobre cada proposta e autorização, ou não, da Fase 3. Aprovar uma pr
 ## Fase 3: Proteção antes da refatoração
 
 Testes de caracterização, sem alterar produção:
-- **`useAreas`, `useProjects`, `useActionPlans`:** mutação simultânea, 400, 401, 404, 409 e erro genérico com as mensagens de cada um, resposta antiga descartada, paginação e `moveAdjacent` entre páginas.
+- **`useAreas`, `useProjects`, `useActionPlans`:** mutação simultânea, 400, 401, 404, 409 e erro genérico com as mensagens de cada um, resposta antiga descartada, paginação, `moveAdjacent` entre páginas e saída da tela durante a operação (ver TD-006).
 - **Datas:** fixar as diferenças atuais. O leitor de Projetos aceita `2027-13`; o de Planos rejeita. O formulário de Projetos impede novo início no passado; o de Planos permite.
 - **Menus:** setas, Home/End, Escape com retorno do foco e clique externo.
 
