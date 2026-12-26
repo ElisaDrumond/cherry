@@ -36,9 +36,21 @@ export async function verifyActionPlans({
     await waitFor("document.activeElement?.id === 'plan-name'");
     await command("Input.insertText", { text: name });
   }
+  // Values travel as protocol arguments, never as part of the evaluated code.
   async function select(id, value) {
-    await evaluate(
-      `(() => { const field = document.getElementById(${JSON.stringify(id)}); field.value = ${JSON.stringify(value)}; field.dispatchEvent(new Event('change', { bubbles: true })); })()`,
+    const page = await command("Runtime.evaluate", {
+      expression: "globalThis",
+    });
+    const result = await command("Runtime.callFunctionOn", {
+      objectId: page.result.objectId,
+      functionDeclaration:
+        "function (id, value) { const field = document.getElementById(id); field.value = value; field.dispatchEvent(new Event('change', { bubbles: true })); }",
+      arguments: [{ value: id }, { value }],
+    });
+    assert.equal(
+      result.exceptionDetails,
+      undefined,
+      "Browser selection failed",
     );
   }
   const titles = () =>
