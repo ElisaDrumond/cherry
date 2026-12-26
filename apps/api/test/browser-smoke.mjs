@@ -19,6 +19,7 @@ import {
   AuthService,
 } from "../dist/auth/auth.service.js";
 import { readAuthConfig } from "../dist/auth/auth.config.js";
+import { verifyActionPlans } from "./action-plans-browser.mjs";
 
 if (process.env.CHERRY_DATABASE_TESTS !== "isolated")
   throw new Error(
@@ -182,10 +183,15 @@ try {
     }
     throw new Error(`Browser condition failed: ${expression}`);
   }
-  const click = (label) =>
-    evaluate(
-      `Array.from(document.querySelectorAll('button')).find(button => button.textContent === ${JSON.stringify(label)}).click()`,
-    );
+  // Decorative content is hidden from assistive technology and from these labels.
+  const visibleLabel =
+    "(element => { const copy = element.cloneNode(true); copy.querySelectorAll('[aria-hidden=true]').forEach(item => item.remove()); return copy.textContent; })";
+  // A disabled button ignores clicks, so wait for pending operations first.
+  async function click(label) {
+    const button = `Array.from(document.querySelectorAll('button')).find(button => ${visibleLabel}(button) === ${JSON.stringify(label)})`;
+    await waitFor(`${button}?.disabled === false`);
+    await evaluate(`${button}.click()`);
+  }
   async function recordAction(name, action) {
     const trigger = JSON.stringify(`[aria-label="Opções de ${name}"]`);
     const item = JSON.stringify(`[aria-label="${action} ${name}"]`);
@@ -418,7 +424,7 @@ try {
   await waitFor("Boolean(document.querySelector('#planning-projects'))");
   assert.equal(
     await evaluate(
-      "document.querySelector('nav [aria-current=page]').textContent",
+      `${visibleLabel}(document.querySelector('nav [aria-current=page]'))`,
     ),
     "Projetos",
   );
@@ -947,6 +953,33 @@ try {
     "document.querySelector('.cherry-project-detail')?.textContent.includes('Área atualizada')",
   );
   await recordAction("Projeto de teste", "Arquivar");
+  // Close the project action and run the plan journey while the project is writable.
+  await waitFor("Boolean(document.querySelector('#project-transition-title'))");
+  await click("Cancelar");
+  await verifyActionPlans({
+    command,
+    evaluate,
+    waitFor,
+    click,
+    recordAction,
+    prisma: app.get(AuthService).prisma,
+    reauthenticate: async () => {
+      await click("Entrar novamente");
+      await requestLink();
+      await command("Page.navigate", { url: deliveries.at(-1) });
+      await waitFor(
+        "Array.from(document.querySelectorAll('button')).some(button => button.textContent === 'Confirmar entrada' && !button.disabled)",
+      );
+      await click("Confirmar entrada");
+      await waitFor(
+        "Boolean(document.querySelector('[aria-label=\"Ver projeto Projeto de teste\"]'))",
+      );
+      await evaluate(
+        "document.querySelector('[aria-label=\"Ver projeto Projeto de teste\"]').click()",
+      );
+    },
+  });
+  await recordAction("Projeto de teste", "Arquivar");
   await waitFor(
     "Boolean(document.querySelector('dialog:modal #project-transition-title'))",
   );
@@ -964,7 +997,7 @@ try {
   await waitFor(
     "document.querySelector('.cherry-project-status')?.textContent === 'Pausado'",
   );
-  await click("Voltar a projetos");
+  await evaluate("document.querySelector('.cherry-project-back').click()");
   await waitFor(
     "document.querySelector('.cherry-project-card')?.textContent.includes('Projeto de teste')",
   );

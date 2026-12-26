@@ -35,3 +35,11 @@ Na revisão manual, a mantenedora solicitou a opção de excluir áreas, mantend
 ## Aditivo — revisão PLN-02 (23/12/2026)
 
 A mantenedora aprovou exclusão física explícita de projetos, inclusive com planos e tarefas vinculados. Arquivamento continua reversível e não remove filhos. Para excluir, a interface solicita confirmação simples se não houver planos e exige o título exato se houver. O servidor revalida proprietário, versão e presença de planos; dependências locais são removidas em transação, sem excluir a área nem tarefas Inbox independentes. Preservar FKs restritivas; não introduzir cascade de schema. A integração externa ainda exige definição de limpeza de eventos e outbox antes de sincronização real. Ver contrato PLN-02 na especificação da API. A decisão e os testes adicionados não substituem a validação de CI e homologação.
+
+## Aditivo — fundação backend PLN-03 (23/12/2026)
+
+Decisões aprovadas pela mantenedora durante esta implementação: ordenar planos como Áreas (posição calculada no servidor, novos/restaurados no fim, before/after com versões de origem/destino); bloquear todas as mutações de planos enquanto o projeto estiver arquivado, preservando consultas; reutilizar a política de revisão/expectedFutureSessions de Projetos ao arquivar plano, sem modificar filhos. O DTO consumidor de avisos por divergência de períodos permanece adiado. Datas civis/validação e estados já aprovados permanecem; a restrição de início passado da revisão de Projetos não foi generalizada para planos. Nenhum módulo de tarefas, calendário, recorrência ou Cleo e nenhuma interface visual são entregues nesta etapa. A issue #40 permanece parcialmente atendida até a jornada visual e seus testes.
+
+## Aditivo — exclusão de planos PLN-03 (26/12/2026)
+
+A mantenedora aprovou a exclusão física explícita de planos de ação sem tarefas vinculadas, formalizando o comportamento implementado durante a PLN-03. A interface pede confirmação nominal; o servidor revalida proprietário, versão, projeto não arquivado e ausência de tarefas na mesma transação. Plano com tarefas retorna 409 e só pode ser arquivado: não há cascata nem desvinculação silenciosa. Preservar FKs restritivas; nenhuma migration é necessária. Arquivamento continua sendo o caminho reversível. A exclusão do projeto inteiro mantém a regra própria da revisão PLN-02.

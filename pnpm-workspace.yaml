@@ -12,3 +12,5 @@ overrides:
   "@prisma/config>effect": 3.22.1
   # GHSA-f763-mv98-7rv9; use patched mysql2.
   "mysql2": 3.25.0
+  # Optional peer used only by its test helpers; keep Vitest out of the API runtime tree.
+  "better-auth>vitest": "-"

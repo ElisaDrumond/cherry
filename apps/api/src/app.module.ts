@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { HealthController } from "./health.controller";
 import { AreasModule } from "./planning/areas/areas.module";
 import { ProjectsModule } from "./planning/projects/projects.module";
+import { ActionPlansModule } from "./planning/action-plans/action-plans.module";
 import { DatabaseModule } from "./database/database.module";
 import { AuthModule } from "./auth/auth.module";
 import { CalendarPocModule } from "./calendar/calendar-poc.module";
@@ -13,6 +14,7 @@ import { CalendarPocModule } from "./calendar/calendar-poc.module";
     CalendarPocModule,
     AreasModule,
     ProjectsModule,
+    ActionPlansModule,
   ],
   controllers: [HealthController],
 })

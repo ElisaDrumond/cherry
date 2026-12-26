@@ -167,6 +167,18 @@ export function useProjects(
     error,
     clearError,
     reload,
+    refreshDetail: async () => {
+      if (!selectedId) return null;
+      const project = await getProject(selectedId);
+      // Another project or revision may have loaded while this one was pending.
+      if (mounted.current)
+        setDetail((loaded) =>
+          loaded?.key === detailKey
+            ? { key: detailKey, detail: project, error: "" }
+            : loaded,
+        );
+      return project;
+    },
     loadForAction: async (id: string) => {
       if (locked.current) return null;
       locked.current = true;

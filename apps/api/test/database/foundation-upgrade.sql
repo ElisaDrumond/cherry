@@ -15,8 +15,8 @@ INSERT INTO "Area" (id, "ownerId", name) VALUES
 INSERT INTO "Project" (id, "ownerId", "areaId", title, "startDate") VALUES
   ('f0040000-0000-4000-8000-000000000005', 'f0040000-0000-4000-8000-000000000001', 'f0040000-0000-4000-8000-000000000004', 'Preserve existing project', '2027-01-15');
 
-INSERT INTO "ActionPlan" (id, "ownerId", "projectId", title) VALUES
-  ('f0040000-0000-4000-8000-000000000006', 'f0040000-0000-4000-8000-000000000001', 'f0040000-0000-4000-8000-000000000005', 'Preserve existing plan');
+INSERT INTO "ActionPlan" (id, "ownerId", "projectId", title, "dueDate") VALUES
+  ('f0040000-0000-4000-8000-000000000006', 'f0040000-0000-4000-8000-000000000001', 'f0040000-0000-4000-8000-000000000005', 'Preserve existing plan', '2027-02-15');
 
 INSERT INTO "Task" (id, "ownerId", "actionPlanId", title, "estimateMinutes") VALUES
   ('f0040000-0000-4000-8000-000000000007', 'f0040000-0000-4000-8000-000000000001', 'f0040000-0000-4000-8000-000000000006', 'Preserve existing task', 30);

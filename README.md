@@ -25,6 +25,7 @@ Cherry é um planejador pessoal que transforma projetos em planos de ação, tar
 | [13 — Cleo](docs/13-cleo-voice.md)                             | Identidade verbal da assistente                   |
 | [Brand assets](docs/brand/README.md)                           | Identidade e arquivos vetoriais                   |
 | [ADRs](docs/adr/README.md)                                     | Registro de decisões e pendências                 |
+| [Refatoração do frontend](docs/frontend-refactoring-plan.md)   | Fases, regras e pontos de parada                  |
 
 ## Estado das decisões
 
@@ -155,7 +156,7 @@ Depois do build, `pnpm --filter @cherry/api start` executa a API compilada e `pn
 
 O TypeScript compartilhado permanece strict. A web usa ESM, JSX e resolução Bundler; a API usa NodeNext com CommonJS emitido pelo tipo padrão do pacote e decorators/metadata do NestJS. Não foram introduzidos aliases ou pacotes compartilhados sem consumidor.
 
-Os testes usam o runner nativo do Node 24, sem dependências adicionais de testes. O teste do cliente importa TypeScript com type stripping; a API é testada após compilação para preservar decorators. A FND-09 integrou `pnpm check`, testes de PostgreSQL/HTTP e smoke de navegador ao CI obrigatório; CodeQL também está ativo. Não há infraestrutura de produção ou deploy automático. Ver [Engineering Standards](docs/12-engineering-standards.md) e [Testes](docs/09-testing-strategy.md).
+Os testes usam o runner nativo do Node 24. A exceção são os hooks React, em `apps/web/src/**/*.test.ts(x)`, executados com Vitest, Testing Library e jsdom como dependências de desenvolvimento da web. Os testes dos clientes importam TypeScript com type stripping; a API é testada após compilação para preservar decorators. A FND-09 integrou `pnpm check`, testes de PostgreSQL/HTTP e smoke de navegador ao CI obrigatório; CodeQL também está ativo. Não há infraestrutura de produção ou deploy automático. Ver [Engineering Standards](docs/12-engineering-standards.md) e [Testes](docs/09-testing-strategy.md).
 
 O Prettier preserva a documentação histórica em `docs/`, `AGENTS.md`, os assets aprovados e o lockfile gerado, conforme a FND-02. Os arquivos das aplicações e o README entram nas verificações por padrão.
 
@@ -168,8 +169,9 @@ O Prettier preserva a documentação histórica em `docs/`, `AGENTS.md`, os asse
 | API                 | NestJS common/core/platform-express 12.7.2; CLI 12.0.15; reflect-metadata 0.2.2; RxJS 7.8.2                                            |
 | Tipos               | @types/node 24.19.5; @types/react 19.3.4; @types/react-dom 19.3.0                                                                      |
 | Qualidade           | TypeScript 6.0.3; ESLint 10.17.0; @eslint/js 10.0.1; Prettier 3.10.3; typescript-eslint 8.76.0; React Hooks 7.1.1; React Refresh 0.5.8 |
+| Testes de hooks     | Vitest 5.1.2; Testing Library React 16.3.3 / DOM 10.4.2; jsdom 31.0.1                                                                  |
 
-Todas as dependências diretas estão fixadas e o lockfile registra as transitivas. TypeScript 6 e ESLint 10 foram preservados, sem downgrade. Os peers estritos e engines continuam habilitados. A CLI Nest 12.0.15 fixa minimatch 11.0.9, afetado pelo [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w); um override restrito a `@nestjs/cli>minimatch` aplica 11.0.13. Remova-o quando a CLI adotar um patch corrigido e a auditoria continuar limpa.
+Todas as dependências diretas estão fixadas e o lockfile registra as transitivas. TypeScript 6 e ESLint 10 foram preservados, sem downgrade. Os peers estritos e engines continuam habilitados. A CLI Nest 12.0.15 fixa minimatch 11.0.9, afetado pelo [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w); um override restrito a `@nestjs/cli>minimatch` aplica 11.0.13. Remova-o quando a CLI adotar um patch corrigido e a auditoria continuar limpa. O override `better-auth>vitest` mantém o Vitest fora da árvore de produção da API; ver [Testes](docs/09-testing-strategy.md).
 
 Referências oficiais: [React com Vite](https://react.dev/learn/build-a-react-app-from-scratch), [Vite 8](https://vite.dev/blog/announcing-vite8.html), [Tailwind com Vite](https://tailwindcss.com/docs/installation/using-vite), [NestJS](https://docs.nestjs.com/first-steps), [TypeScript](https://www.typescriptlang.org/tsconfig/), [ESLint flat config](https://eslint.org/docs/latest/use/configure/configuration-files), [PostgreSQL 18.7](https://www.postgresql.org/docs/18/release-18-7.html), [imagem PostgreSQL](https://hub.docker.com/_/postgres) e [compatibilidade Prisma 7](https://docs.prisma.io/docs/orm/v7/reference/supported-databases).
 
@@ -206,6 +208,12 @@ As fixtures usam UUIDs na faixa `f0040000-0000-4000-8000-*`, e-mails `example.in
 `pnpm test:database` exige Docker disponível e a imagem `postgres:18.7-bookworm` (pode ser obtida com `docker pull postgres:18.7-bookworm`). O runner usa container com nome aleatório, porta dinâmica vinculada ao loopback e dados em tmpfs. Ele substitui `DATABASE_URL` apenas nos subprocessos de teste e remove somente o container que criou, inclusive em falhas. Não usa o banco ou volume de desenvolvimento, não executa reset e não depende de variáveis de teste apontando para um banco existente. `pnpm check` continua sem depender de infraestrutura; execute também `pnpm test:database` para validar persistência.
 
 FND-05 acrescenta autenticação, sessão delegada com persistência cifrada, reautenticação, vinculação e autorização HTTP por proprietário. As FKs não substituem esses controles. Google Calendar OAuth, motores de recorrência/agendamento, processamento de outbox e criptografia de credenciais Calendar permanecem fora da implementação. A próxima issue só começa após revisão e aprovação da mantenedora.
+
+### Planos de ação — PLN-03, fundação backend
+
+A primeira etapa da issue #40 disponibiliza `/api/v1/projects/:projectId/plans` (GET/POST), `/api/v1/projects/:projectId/plans/order` (PATCH) e `/api/v1/plans/:id` (GET/PATCH/DELETE), com autenticação, isolamento por proprietário, datas civis dia/mês, estados explícitos, ordenação e versão otimista. Projeto arquivado bloqueia mutações dos planos; arquivamento com impacto exige revisão da contagem de sessões. Contratos e decisões aprovadas em [API](docs/05-api-specification.md) e [ADR-014](docs/adr/014-planning-contracts.md).
+
+Para o banco local, confira `DATABASE_URL` e aplique a nova migration com `pnpm --filter @cherry/api db:deploy`; não use reset. Os testes `pnpm test:api`, `pnpm check` e `pnpm test:database` validam contratos, qualidade e integração; a suíte de banco cria infraestrutura descartável e não migra o banco de desenvolvimento. Requisitos de Node/pnpm/Docker e configuração de autenticação continuam os mesmos. Interface de planos, tarefas e demais módulos não são implementados nesta etapa. [Débitos técnicos](docs/technical-debt.md) permanecem preservados.
 
 ### Interface — FND-06
 

@@ -36,6 +36,7 @@ function Calendar({
   restrictPast,
   onSelect,
   disabled,
+  id,
 }: {
   value: string | null;
   label: string;
@@ -43,6 +44,7 @@ function Calendar({
   restrictPast: boolean;
   onSelect: (value: string | null) => void;
   disabled: boolean;
+  id: string;
 }) {
   const [view, setView] = useState(() =>
     initialCalendarMonth(
@@ -76,7 +78,7 @@ function Calendar({
     <fieldset
       className="cherry-project-calendar"
       disabled={disabled}
-      id="project-calendar"
+      id={id}
       data-calendar-year={view.year}
       data-calendar-month={view.month}
     >
@@ -197,11 +199,15 @@ export function ProjectPeriodFields({
   due,
   onChange,
   disabled,
+  restrictPast = true,
+  prefix = "project",
 }: {
   today: string;
   start: string | null;
   due: string | null;
   disabled: boolean;
+  restrictPast?: boolean;
+  prefix?: string;
   onChange: (field: Field, value: string | null) => void;
 }) {
   const [active, setActive] = useState<Field | null>(null);
@@ -220,7 +226,7 @@ export function ProjectPeriodFields({
   function close(field: Field) {
     setActive(null);
     root.current
-      ?.querySelector<HTMLButtonElement>(`#project-${field}`)
+      ?.querySelector<HTMLButtonElement>(`#${prefix}-${field}`)
       ?.focus();
   }
 
@@ -249,15 +255,15 @@ export function ProjectPeriodFields({
           const display = value ? formatProjectDate(value) : "Sem previsão";
           return (
             <div className="cherry-area-field" key={field}>
-              <label htmlFor={`project-${field}`}>{label}</label>
+              <label htmlFor={`${prefix}-${field}`}>{label}</label>
               <button
                 type="button"
-                id={`project-${field}`}
+                id={`${prefix}-${field}`}
                 className="cherry-input cherry-project-date-trigger"
                 aria-label={`${label}: ${display}`}
                 aria-expanded={active === field}
                 aria-controls={
-                  active === field ? "project-calendar" : undefined
+                  active === field ? `${prefix}-calendar` : undefined
                 }
                 disabled={disabled}
                 onClick={() => setActive(active === field ? null : field)}
@@ -285,6 +291,7 @@ export function ProjectPeriodFields({
       {active && (
         <div className="cherry-calendar-position" data-field={active}>
           <Calendar
+            id={`${prefix}-calendar`}
             key={active}
             value={active === "start" ? start : due}
             today={
@@ -294,7 +301,7 @@ export function ProjectPeriodFields({
                   : start
                 : today
             }
-            restrictPast={true}
+            restrictPast={restrictPast}
             label={active === "start" ? "Início previsto" : "Término previsto"}
             disabled={disabled}
             onSelect={(value) => {
