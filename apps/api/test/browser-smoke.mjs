@@ -1017,6 +1017,20 @@ try {
     mobile: false,
   });
   await waitFor("innerWidth === 1200");
+  // A 1366x768 laptop leaves about 625px for the page; the menu must fit.
+  await command("Emulation.setDeviceMetricsOverride", {
+    width: 1366,
+    height: 625,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await waitFor("innerWidth === 1366 && innerHeight === 625");
+  assert.equal(
+    await evaluate(
+      "(() => { const sidebar = document.querySelector('.cherry-sidebar'); return sidebar.scrollHeight <= sidebar.clientHeight; })()",
+    ),
+    true,
+  );
   await click("Áreas");
   await waitFor("Boolean(document.querySelector('.cherry-area-record'))");
   const beforeLinkedDelete = await evaluate(
