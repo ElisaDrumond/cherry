@@ -20,6 +20,7 @@ export function useActionPlans(
   onSessionEnded: () => void,
   onNotice: (message: string) => void,
   refreshProject: () => Promise<ProjectDetail | null>,
+  onProjectStale: () => void,
 ) {
   const [filter, setFilter] = useState<ProjectFilter>("current");
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
@@ -89,6 +90,17 @@ export function useActionPlans(
         onSessionEnded();
     }
   }
+  // The change is already confirmed here: a failed refresh is not a failed change.
+  async function refreshAfterChange(): Promise<"fresh" | "stale" | "ended"> {
+    try {
+      await refreshProject();
+      return "fresh";
+    } catch (error) {
+      return error instanceof AuthError && error.status === 401
+        ? "ended"
+        : "stale";
+    }
+  }
   async function mutate(action: () => Promise<unknown>, notice: string) {
     if (lock.current) return false;
     lock.current = true;
@@ -99,10 +111,21 @@ export function useActionPlans(
       const project = await refreshProject();
       if (!project || project.status === "ARCHIVED") throw new AuthError(409);
       await action();
-      await refreshProject();
+      const outcome = await refreshAfterChange();
       if (!mounted.current) return false;
+      if (outcome === "ended") {
+        onSessionEnded();
+        return true;
+      }
       reload();
-      onNotice(notice);
+      if (outcome === "stale") {
+        onNotice(
+          `${notice.replace(/\.$/, "")}, mas não foi possível atualizar a tela. Recarregando os dados do projeto.`,
+        );
+        onProjectStale();
+      } else {
+        onNotice(notice);
+      }
       return true;
     } catch (error) {
       await failure(error);

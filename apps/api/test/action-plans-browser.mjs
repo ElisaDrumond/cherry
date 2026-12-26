@@ -388,6 +388,45 @@ export async function verifyActionPlans({
   assert.equal(await prisma.task.count({ where: { id: task.id } }), 1);
   await click("Cancelar");
   await listReady();
+  // A saved plan stays saved when only the following project refresh fails.
+  await create("Plano confirmado");
+  await evaluate(
+    `window.plansOriginalFetch = window.fetch; window.plansSaved = false; window.fetch = async (input, options) => { const method = options?.method ?? 'GET'; if (window.plansSaved && method === 'GET' && String(input).endsWith('/projects/${project.id}')) throw new TypeError('Controlled refresh failure'); const response = await window.plansOriginalFetch(input, options); if (method === 'POST' && String(input).endsWith('/plans')) window.plansSaved = response.ok; return response; };`,
+  );
+  await click("Salvar plano");
+  await waitFor(
+    "Array.from(document.querySelectorAll('.cherry-snackbar[data-visible]')).some(item => item.textContent.includes('Plano criado, mas não foi possível atualizar a tela.'))",
+  );
+  await waitFor(
+    "Array.from(document.querySelectorAll('#planning-projects [role=alert]')).some(item => item.textContent.includes('Não foi possível carregar este projeto.'))",
+  );
+  assert.equal(
+    await evaluate(
+      "Boolean(document.querySelector('dialog:modal, #project-action-plans'))",
+    ),
+    false,
+  );
+  await evaluate(
+    "window.fetch = window.plansOriginalFetch; delete window.plansOriginalFetch; delete window.plansSaved",
+  );
+  await click("Tentar novamente");
+  await listReady();
+  assert.deepEqual(await titles(), [
+    "Segunda etapa",
+    "Plano de estudo",
+    "Plano confirmado",
+  ]);
+  assert.equal(
+    await prisma.actionPlan.count({
+      where: { projectId: project.id, title: "Plano confirmado" },
+    }),
+    1,
+  );
+  await recordAction("Plano confirmado", "Excluir");
+  await waitFor("Boolean(document.querySelector('#plan-delete-title'))");
+  await click("Excluir plano");
+  await waitFor("!document.querySelector('dialog:modal')");
+  await listReady();
   // Pagination and keyboard movement across page boundaries use the same versions.
   const max = await prisma.actionPlan.aggregate({
     where: { projectId: project.id },

@@ -15,6 +15,7 @@ export function ActionPlansSection({
   onSessionEnded,
   onNotice,
   refreshProject,
+  onProjectStale,
 }: {
   project: ProjectDetail;
   timezone: string;
@@ -22,12 +23,14 @@ export function ActionPlansSection({
   onSessionEnded: () => void;
   onNotice: (message: string) => void;
   refreshProject: () => Promise<ProjectDetail | null>;
+  onProjectStale: () => void;
 }) {
   const state = useActionPlans(
     project.id,
     onSessionEnded,
     onNotice,
     refreshProject,
+    onProjectStale,
   );
   const [modal, setModal] = useState<PlanModal | null>(null);
   const [restoreStatus, setRestoreStatus] = useState<ProjectStatus | "">("");

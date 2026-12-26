@@ -77,6 +77,7 @@ export function ProjectDetailView({
             onSessionEnded={onSessionEnded}
             onNotice={onNotice}
             refreshProject={state.refreshDetail}
+            onProjectStale={state.reload}
           />
         </>
       )}
