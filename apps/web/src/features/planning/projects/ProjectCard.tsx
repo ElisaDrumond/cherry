@@ -74,7 +74,10 @@ export function ProjectCard({
         <p className="cherry-project-objective">{project.objective}</p>
       )}
       <div className="cherry-project-card-summary">
-        <p className="cherry-muted">{project.area?.name ?? "Sem área"}{project.area?.archivedAt ? " (arquivada)" : ""}</p>
+        <p className="cherry-muted">
+          {project.area?.name ?? "Sem área"}
+          {project.area?.archivedAt ? " (arquivada)" : ""}
+        </p>
         {project.priority && <ProjectPriorityTag value={project.priority} />}
       </div>
       <p className="cherry-project-card-period">
@@ -85,4 +88,3 @@ export function ProjectCard({
     </article>
   );
 }
-

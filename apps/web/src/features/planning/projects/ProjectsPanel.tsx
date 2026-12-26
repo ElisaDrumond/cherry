@@ -137,10 +137,21 @@ export function ProjectsPanel({
       className={`cherry-stack cherry-projects${isDetail ? " cherry-projects--detail" : ""}`}
       aria-labelledby="planning-projects-title"
     >
-      {isDetail && <button type="button" className="cherry-project-back" disabled={state.pending} onClick={back}>← Projetos</button>}
+      {isDetail && (
+        <button
+          type="button"
+          className="cherry-project-back"
+          disabled={state.pending}
+          onClick={back}
+        >
+          ← Projetos
+        </button>
+      )}
       <div className="cherry-account-header">
         <div>
-          {!isDetail && <p className="cherry-eyebrow cherry-muted">Planejamento</p>}
+          {!isDetail && (
+            <p className="cherry-eyebrow cherry-muted">Planejamento</p>
+          )}
           <h1
             ref={title}
             id="planning-projects-title"
@@ -166,7 +177,6 @@ export function ProjectsPanel({
             </Button>
           </div>
         )}
-
       </div>
 
       {!modal && state.error && (
@@ -178,16 +188,40 @@ export function ProjectsPanel({
       )}
 
       {isDetail ? (
-        <ProjectDetailView state={state} timezone={timezone} busy={state.pending || modal !== null} onSessionEnded={onSessionEnded} onNotice={onNotice} actions={actions} />
+        <ProjectDetailView
+          state={state}
+          timezone={timezone}
+          busy={state.pending || modal !== null}
+          onSessionEnded={onSessionEnded}
+          onNotice={onNotice}
+          actions={actions}
+        />
       ) : (
         <>
           <ProjectsToolbar state={state} view={view} setView={setView} />
 
-          <ProjectsList state={state} view={view} disabled={disabled} selectProject={selectProject} actions={actions} />
+          <ProjectsList
+            state={state}
+            view={view}
+            disabled={disabled}
+            selectProject={selectProject}
+            actions={actions}
+          />
         </>
       )}
 
-      <ProjectDialogs modal={modal} state={state} timezone={timezone} confirmation={confirmation} setConfirmation={setConfirmation} restoreStatus={restoreStatus} setRestoreStatus={setRestoreStatus} closeModal={closeModal} save={save} transition={transition} />
+      <ProjectDialogs
+        modal={modal}
+        state={state}
+        timezone={timezone}
+        confirmation={confirmation}
+        setConfirmation={setConfirmation}
+        restoreStatus={restoreStatus}
+        setRestoreStatus={setRestoreStatus}
+        closeModal={closeModal}
+        save={save}
+        transition={transition}
+      />
     </section>
   );
 }

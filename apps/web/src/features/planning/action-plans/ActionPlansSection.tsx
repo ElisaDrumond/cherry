@@ -49,7 +49,10 @@ export function ActionPlansSection({
   function requestFocus(id: string) {
     focusTarget.current = id;
   }
-  async function open(plan: ActionPlan, kind: "view" | "edit" | "transition" | "delete") {
+  async function open(
+    plan: ActionPlan,
+    kind: "view" | "edit" | "transition" | "delete",
+  ) {
     focusTarget.current =
       kind === "view" ? `plan-open-${plan.id}` : `plan-menu-trigger-${plan.id}`;
     const current = await state.loadForAction(plan.id);

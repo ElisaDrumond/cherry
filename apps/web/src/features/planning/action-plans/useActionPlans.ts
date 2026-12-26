@@ -159,7 +159,8 @@ export function useActionPlans(
             : createActionPlan(projectId, fields),
         plan ? "Plano atualizado." : "Plano criado.",
       ),
-    remove: (plan: ActionPlan) => mutate(() => deleteActionPlan(plan), "Plano excluído."),
+    remove: (plan: ActionPlan) =>
+      mutate(() => deleteActionPlan(plan), "Plano excluído."),
     transition: (
       plan: ActionPlan,
       fields: Partial<ActionPlanFields> & { expectedFutureSessions?: number },
@@ -191,7 +192,8 @@ export function useActionPlans(
           target = (
             await listActionPlans(projectId, "current", current.page.nextCursor)
           ).items[0];
-        if (!target) throw new Error("O destino mudou. Atualize a lista de planos.");
+        if (!target)
+          throw new Error("O destino mudou. Atualize a lista de planos.");
         await moveActionPlan(plan, target, offset === -1 ? "before" : "after");
       }, "Ordem dos planos atualizada."),
   };

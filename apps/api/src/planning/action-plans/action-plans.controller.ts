@@ -70,9 +70,19 @@ export class ActionPlansController {
   }
 
   @Delete("plans/:id")
-  remove(@Req() request: AuthenticatedRequest, @Param("id") id: string, @Query("version") raw: string) {
+  remove(
+    @Req() request: AuthenticatedRequest,
+    @Param("id") id: string,
+    @Query("version") raw: string,
+  ) {
     const version = Number(raw);
-    if (typeof raw !== "string" || !/^\d+$/.test(raw) || !Number.isInteger(version) || version < 1 || version > 2147483647)
+    if (
+      typeof raw !== "string" ||
+      !/^\d+$/.test(raw) ||
+      !Number.isInteger(version) ||
+      version < 1 ||
+      version > 2147483647
+    )
       throw new BadRequestException("Versão inválida.");
     return this.plans.remove(request.userId, actionPlanId(id), version);
   }

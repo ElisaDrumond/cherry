@@ -10,14 +10,22 @@ import { Period } from "./ActionPlanPeriod";
 type Drop = { id: string; placement: "before" | "after" };
 
 export function ActionPlansList({
-  state, readOnly, disabled, mutationDisabled, requestFocus, open,
+  state,
+  readOnly,
+  disabled,
+  mutationDisabled,
+  requestFocus,
+  open,
 }: {
   state: ReturnType<typeof useActionPlans>;
   readOnly: boolean;
   disabled: boolean;
   mutationDisabled: boolean;
   requestFocus: (id: string) => void;
-  open: (plan: ActionPlan, kind: "view" | "edit" | "transition" | "delete") => Promise<void>;
+  open: (
+    plan: ActionPlan,
+    kind: "view" | "edit" | "transition" | "delete",
+  ) => Promise<void>;
 }) {
   const drag = useRef<{ id: string; pointer: number } | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
@@ -94,12 +102,9 @@ export function ActionPlansList({
         </p>
       )}
       {canMove && items.length > 0 && (
-        <p
-          id="plan-order-help"
-          className="cherry-muted cherry-area-order-help"
-        >
-          Arraste pela alça para organizar. No teclado, use as setas para cima
-          e para baixo.
+        <p id="plan-order-help" className="cherry-muted cherry-area-order-help">
+          Arraste pela alça para organizar. No teclado, use as setas para cima e
+          para baixo.
         </p>
       )}
       <ul className="cherry-areas-list cherry-plans-list">

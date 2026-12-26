@@ -3,7 +3,11 @@ import { Modal } from "../../../shared/ui/Modal";
 import { Snackbar } from "../../../shared/ui/Snackbar";
 import { ProjectForm } from "./ProjectForm";
 import { PROJECT_STATUSES, STATUS_LABELS } from "./projects-api";
-import type { ProjectDetail, ProjectFields, ProjectStatus } from "./projects-api";
+import type {
+  ProjectDetail,
+  ProjectFields,
+  ProjectStatus,
+} from "./projects-api";
 import type { useProjects } from "./useProjects";
 
 export type ProjectModal =
@@ -13,8 +17,18 @@ export type ProjectModal =
   | { kind: "restore"; project: ProjectDetail }
   | { kind: "delete"; project: ProjectDetail };
 
-
-export function ProjectDialogs({ modal, state, timezone, confirmation, setConfirmation, restoreStatus, setRestoreStatus, closeModal, save, transition }: {
+export function ProjectDialogs({
+  modal,
+  state,
+  timezone,
+  confirmation,
+  setConfirmation,
+  restoreStatus,
+  setRestoreStatus,
+  closeModal,
+  save,
+  transition,
+}: {
   modal: ProjectModal | null;
   state: ReturnType<typeof useProjects>;
   timezone: string;
@@ -172,7 +186,6 @@ export function ProjectDialogs({ modal, state, timezone, confirmation, setConfir
           </div>
         </Modal>
       )}
-
     </>
   );
 }

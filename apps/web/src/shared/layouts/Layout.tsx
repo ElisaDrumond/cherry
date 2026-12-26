@@ -4,7 +4,10 @@ import logoInverse from "../../../../../docs/brand/logo-inverse.svg";
 export type WorkspaceView =
   "projects" | "areas" | "overview" | "methods" | "devices";
 
-const navigation: { label: string; items: { id: string; label: string; icon: string; disabled?: boolean }[] }[] = [
+const navigation: {
+  label: string;
+  items: { id: string; label: string; icon: string; disabled?: boolean }[];
+}[] = [
   {
     label: "Planejamento",
     items: [
@@ -13,8 +16,14 @@ const navigation: { label: string; items: { id: string; label: string; icon: str
       { id: "timeline", label: "Linha do tempo", icon: "☷", disabled: true },
     ],
   },
-  { label: "Execução", items: [{ id: "calendar", label: "Calendário", icon: "▦", disabled: true }] },
-  { label: "Assistente", items: [{ id: "cleo", label: "Cleo", icon: "✧", disabled: true }] },
+  {
+    label: "Execução",
+    items: [{ id: "calendar", label: "Calendário", icon: "▦", disabled: true }],
+  },
+  {
+    label: "Assistente",
+    items: [{ id: "cleo", label: "Cleo", icon: "✧", disabled: true }],
+  },
   {
     label: "Minha conta",
     items: [
@@ -73,14 +82,19 @@ export function Layout({
                   const item = group.items.find(
                     (item) => item.id === event.target.value,
                   );
-                  if (item && !item.disabled) onNavigate?.(item.id as WorkspaceView);
+                  if (item && !item.disabled)
+                    onNavigate?.(item.id as WorkspaceView);
                 }
               }}
             >
               {navigation.map((group) => (
                 <optgroup key={group.label} label={group.label}>
                   {group.items.map((item) => (
-                    <option key={item.id} value={item.id} disabled={item.disabled}>
+                    <option
+                      key={item.id}
+                      value={item.id}
+                      disabled={item.disabled}
+                    >
                       {item.label}
                     </option>
                   ))}
@@ -98,9 +112,14 @@ export function Layout({
                       aria-current={view === item.id ? "page" : undefined}
                       disabled={item.disabled}
                       title={item.disabled ? "Em breve" : undefined}
-                      onClick={() => { if (!item.disabled) onNavigate?.(item.id as WorkspaceView); }}
+                      onClick={() => {
+                        if (!item.disabled)
+                          onNavigate?.(item.id as WorkspaceView);
+                      }}
                     >
-                      <span className="cherry-nav-icon" aria-hidden="true">{item.icon}</span>
+                      <span className="cherry-nav-icon" aria-hidden="true">
+                        {item.icon}
+                      </span>
                       {item.label}
                     </button>
                   ))}

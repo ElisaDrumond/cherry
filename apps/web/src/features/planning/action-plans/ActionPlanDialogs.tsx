@@ -10,10 +10,22 @@ import type { useActionPlans } from "./useActionPlans";
 
 export type PlanModal =
   | { kind: "create" }
-  | { kind: "view" | "edit" | "archive" | "restore" | "delete"; plan: ActionPlanDetail };
+  | {
+      kind: "view" | "edit" | "archive" | "restore" | "delete";
+      plan: ActionPlanDetail;
+    };
 
 export function ActionPlanDialogs({
-  modal, setModal, restoreStatus, setRestoreStatus, state, readOnly, timezone, close, save, transition,
+  modal,
+  setModal,
+  restoreStatus,
+  setRestoreStatus,
+  state,
+  readOnly,
+  timezone,
+  close,
+  save,
+  transition,
 }: {
   modal: PlanModal | null;
   setModal: (modal: PlanModal | null) => void;
@@ -63,12 +75,37 @@ export function ActionPlanDialogs({
         </Modal>
       )}
       {modal?.kind === "delete" && (
-        <Modal title={`Excluir ${modal.plan.title}?`} titleId="plan-delete-title" pending={state.pending} onCancel={close}>
-          <Snackbar tone="error" message={state.error} onDismiss={state.clearError} />
-          <p>Esta ação é definitiva. Planos com tarefas vinculadas não podem ser excluídos; arquive-os para preservar o histórico.</p>
+        <Modal
+          title={`Excluir ${modal.plan.title}?`}
+          titleId="plan-delete-title"
+          pending={state.pending}
+          onCancel={close}
+        >
+          <Snackbar
+            tone="error"
+            message={state.error}
+            onDismiss={state.clearError}
+          />
+          <p>
+            Esta ação é definitiva. Planos com tarefas vinculadas não podem ser
+            excluídos; arquive-os para preservar o histórico.
+          </p>
           <div className="cherry-modal-actions">
-            <Button data-dialog-initial-focus variant="secondary" disabled={state.pending} onClick={close}>Cancelar</Button>
-            <Button busy={state.pending} disabled={readOnly} onClick={() => void transition()}>Excluir plano</Button>
+            <Button
+              data-dialog-initial-focus
+              variant="secondary"
+              disabled={state.pending}
+              onClick={close}
+            >
+              Cancelar
+            </Button>
+            <Button
+              busy={state.pending}
+              disabled={readOnly}
+              onClick={() => void transition()}
+            >
+              Excluir plano
+            </Button>
           </div>
         </Modal>
       )}
