@@ -6,6 +6,7 @@ import {
   createActionPlan,
   updateActionPlan,
   moveActionPlan,
+  deleteActionPlan,
 } from "../src/features/planning/action-plans/action-plans-api.ts";
 import { AuthError } from "../src/shared/api/http.ts";
 
@@ -82,6 +83,28 @@ test("plan client preserves civil precision, pagination and versioned writes", a
   );
   await assert.rejects(moveActionPlan(plan, plan, "before"));
   assert.equal(calls.length, count);
+});
+
+test("plan deletion sends its version and requires confirmation from the API", async (t) => {
+  const fetch = t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(url, "/api/v1/plans/plan-a?version=3");
+    assert.equal(options.method, "DELETE");
+    assert.equal(options.body, undefined);
+    return Response.json({ deleted: true });
+  });
+  await deleteActionPlan(plan);
+  assert.equal(fetch.mock.callCount(), 1);
+  for (const value of [null, {}, { deleted: false }, { deleted: "true" }]) {
+    fetch.mock.mockImplementation(async () => Response.json(value));
+    await assert.rejects(deleteActionPlan(plan));
+  }
+  fetch.mock.mockImplementation(
+    async () => new Response(null, { status: 409 }),
+  );
+  await assert.rejects(
+    deleteActionPlan(plan),
+    (error) => error instanceof AuthError && error.status === 409,
+  );
 });
 
 test("plan client rejects malformed or misplaced records and preserves authentication errors", async (t) => {

@@ -222,7 +222,7 @@ export async function verifyActionPlans({
     await evaluate(
       "Array.from(document.querySelectorAll('[id^=plan-menu-] [role=menuitem]')).some(item => item.textContent === 'Excluir')",
     ),
-    false,
+    true,
   );
   await command("Input.dispatchKeyEvent", {
     type: "keyDown",
@@ -351,6 +351,43 @@ export async function verifyActionPlans({
     ),
     "Pausado",
   );
+  // Deletion is explicit, cancellable and never removes a plan with tasks.
+  await create("Plano descartável");
+  await click("Salvar plano");
+  await listReady();
+  const disposable = await prisma.actionPlan.findFirstOrThrow({
+    where: { projectId: project.id, title: "Plano descartável" },
+  });
+  await recordAction("Plano descartável", "Excluir");
+  await waitFor(
+    "document.querySelector('dialog:modal #plan-delete-title')?.textContent === 'Excluir Plano descartável?'",
+  );
+  await click("Cancelar");
+  await waitFor("!document.querySelector('dialog:modal')");
+  assert.equal(
+    await prisma.actionPlan.count({ where: { id: disposable.id } }),
+    1,
+  );
+  await recordAction("Plano descartável", "Excluir");
+  await waitFor("Boolean(document.querySelector('#plan-delete-title'))");
+  await click("Excluir plano");
+  await waitFor("!document.querySelector('dialog:modal')");
+  await listReady();
+  assert.deepEqual(await titles(), ["Segunda etapa", "Plano de estudo"]);
+  assert.equal(
+    await prisma.actionPlan.count({ where: { id: disposable.id } }),
+    0,
+  );
+  await recordAction("Plano de estudo", "Excluir");
+  await waitFor("Boolean(document.querySelector('#plan-delete-title'))");
+  await click("Excluir plano");
+  await waitFor(
+    "Boolean(document.querySelector('dialog:modal [role=alert]')?.textContent)",
+  );
+  assert.equal(await prisma.actionPlan.count({ where: { id: plan.id } }), 1);
+  assert.equal(await prisma.task.count({ where: { id: task.id } }), 1);
+  await click("Cancelar");
+  await listReady();
   // Pagination and keyboard movement across page boundaries use the same versions.
   const max = await prisma.actionPlan.aggregate({
     where: { projectId: project.id },

@@ -637,6 +637,69 @@ test("action plan HTTP foundation enforces ownership, explicit state and concurr
   );
 
   await t.test(
+    "plan deletion requires ownership, current version, active parent and no linked tasks",
+    async () => {
+      const parent = await post("/projects", { title: "Plan deletion" });
+      const create = (title) => post(`/projects/${parent.id}/plans`, { title });
+      const remove = async (id, query, cookie = alice.cookie) =>
+        (await call(`/plans/${id}${query}`, "DELETE", cookie)).status;
+      const exists = (id) => prisma.actionPlan.count({ where: { id } });
+      const target = await create("Disposable");
+      const current = `?version=${target.version}`;
+
+      for (const query of ["", "?version=", "?version=0", "?version=1.5"])
+        assert.equal(await remove(target.id, query), 400);
+      assert.equal(await remove("not-a-uuid", current), 400);
+      assert.equal(await remove(target.id, current, ""), 401);
+      assert.equal(await remove(target.id, current, bob.cookie), 404);
+      assert.equal(await remove(randomUUID(), current), 404);
+      assert.equal(
+        await remove(target.id, `?version=${target.version + 1}`),
+        409,
+      );
+      assert.equal(await exists(target.id), 1);
+
+      const linked = await create("With history");
+      const task = await prisma.task.create({
+        data: {
+          ownerId: alice.id,
+          actionPlanId: linked.id,
+          title: "Linked task",
+        },
+      });
+      assert.equal(await remove(linked.id, `?version=${linked.version}`), 409);
+      assert.equal(await exists(linked.id), 1);
+      assert.deepEqual(
+        await prisma.task.findUniqueOrThrow({ where: { id: task.id } }),
+        task,
+      );
+
+      const response = await call(
+        `/plans/${target.id}${current}`,
+        "DELETE",
+        alice.cookie,
+      );
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), { deleted: true });
+      assert.equal(await exists(target.id), 0);
+      assert.equal(await remove(target.id, current), 404);
+
+      const frozen = await create("Frozen by project");
+      assert.equal(
+        (
+          await call(`/projects/${parent.id}`, "PATCH", alice.cookie, {
+            version: parent.version,
+            status: "ARCHIVED",
+          })
+        ).status,
+        200,
+      );
+      assert.equal(await remove(frozen.id, `?version=${frozen.version}`), 409);
+      assert.equal(await exists(frozen.id), 1);
+    },
+  );
+
+  await t.test(
     "project deletion and plan edits share a lock and leave no orphan",
     async () => {
       const parent = await post("/projects", { title: "Parent deletion race" });
