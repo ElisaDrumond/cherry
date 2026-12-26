@@ -684,6 +684,24 @@ test("action plan HTTP foundation enforces ownership, explicit state and concurr
       assert.equal(await exists(target.id), 0);
       assert.equal(await remove(target.id, current), 404);
 
+      const archived = await create("Archived");
+      const sibling = await create("Untouched sibling");
+      const siblings = () =>
+        prisma.actionPlan.findMany({
+          where: { id: { in: [linked.id, sibling.id] } },
+          orderBy: { id: "asc" },
+        });
+      const archive = await patch(archived.id, {
+        version: archived.version,
+        status: "ARCHIVED",
+      });
+      assert.equal(archive.status, 200);
+      const { version } = await archive.json();
+      const before = await siblings();
+      assert.equal(await remove(archived.id, `?version=${version}`), 200);
+      assert.equal(await exists(archived.id), 0);
+      assert.deepEqual(await siblings(), before);
+
       const frozen = await create("Frozen by project");
       assert.equal(
         (
