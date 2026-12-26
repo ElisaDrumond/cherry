@@ -46,6 +46,9 @@ export function ActionPlansSection({
   function close() {
     setModal(null);
   }
+  function requestFocus(id: string) {
+    focusTarget.current = id;
+  }
   async function open(plan: ActionPlan, kind: "view" | "edit" | "transition" | "delete") {
     focusTarget.current =
       kind === "view" ? `plan-open-${plan.id}` : `plan-menu-trigger-${plan.id}`;
@@ -153,7 +156,7 @@ export function ActionPlansSection({
         readOnly={readOnly}
         disabled={disabled}
         mutationDisabled={mutationDisabled}
-        focusTarget={focusTarget}
+        requestFocus={requestFocus}
         open={open}
       />
       <ActionPlanDialogs

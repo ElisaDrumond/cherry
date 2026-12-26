@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import type { PointerEvent, RefObject } from "react";
+import type { PointerEvent } from "react";
 import { Button } from "../../../shared/ui/Button";
 import { PlanningActionsMenu } from "../PlanningActionsMenu";
 import { STATUS_LABELS } from "../projects/projects-api";
@@ -10,13 +10,13 @@ import { Period } from "./ActionPlanPeriod";
 type Drop = { id: string; placement: "before" | "after" };
 
 export function ActionPlansList({
-  state, readOnly, disabled, mutationDisabled, focusTarget, open,
+  state, readOnly, disabled, mutationDisabled, requestFocus, open,
 }: {
   state: ReturnType<typeof useActionPlans>;
   readOnly: boolean;
   disabled: boolean;
   mutationDisabled: boolean;
-  focusTarget: RefObject<string | null>;
+  requestFocus: (id: string) => void;
   open: (plan: ActionPlan, kind: "view" | "edit" | "transition" | "delete") => Promise<void>;
 }) {
   const drag = useRef<{ id: string; pointer: number } | null>(null);
@@ -62,7 +62,7 @@ export function ActionPlansList({
     const other = items.find((item) => item.id === target?.id);
     resetDrag();
     if (source && target && other && !mutationDisabled) {
-      focusTarget.current = `plan-handle-${source.id}`;
+      requestFocus(`plan-handle-${source.id}`);
       void state.move(source, other, target.placement);
     }
   }
@@ -144,7 +144,7 @@ export function ActionPlansList({
                       !state.page?.nextCursor)
                   )
                     return;
-                  focusTarget.current = `plan-handle-${plan.id}`;
+                  requestFocus(`plan-handle-${plan.id}`);
                   void state.moveAdjacent(
                     plan,
                     event.key === "ArrowUp" ? -1 : 1,
