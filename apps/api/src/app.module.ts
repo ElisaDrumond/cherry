@@ -3,6 +3,7 @@ import { HealthController } from "./health.controller";
 import { AreasModule } from "./planning/areas/areas.module";
 import { ProjectsModule } from "./planning/projects/projects.module";
 import { ActionPlansModule } from "./planning/action-plans/action-plans.module";
+import { TasksModule } from "./planning/tasks/tasks.module";
 import { DatabaseModule } from "./database/database.module";
 import { AuthModule } from "./auth/auth.module";
 import { CalendarPocModule } from "./calendar/calendar-poc.module";
@@ -15,6 +16,7 @@ import { CalendarPocModule } from "./calendar/calendar-poc.module";
     AreasModule,
     ProjectsModule,
     ActionPlansModule,
+    TasksModule,
   ],
   controllers: [HealthController],
 })

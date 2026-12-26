@@ -43,7 +43,7 @@ E-mail sintaticamente inválido/token malformado/UUID inválido retorna 400 (pro
 | GET/POST | /projects/{id}/plans | Listar/criar planos |
 | GET/PATCH/DELETE | /plans/{id} | Detalhe/editar/transicionar status e excluir sem tarefas vinculadas |
 | GET/POST | /tasks | Listar/criar tarefas; `actionPlanId=null` representa Inbox |
-| GET/PATCH/DELETE | /tasks/{id} | Detalhe/editar/arquivar tarefa |
+| GET/PATCH | /tasks/{id} | Detalhe, edição, checklist e arquivamento/restauração; sem exclusão física |
 | PUT | /tasks/{id}/recurrence | Definir regra com escopo de mudança |
 | GET | /occurrences | Filtrar por intervalo, projeto, status |
 | PATCH | /occurrences/{id} | Alterar status, data ou exceção da ocorrência |
@@ -122,9 +122,24 @@ Escritas de planos usam o mesmo lock transacional por proprietário de Projetos/
 
 Contrato de tarefa preserva actionPlanId opcional (Inbox), estimateMinutes inteiro positivo ou null, priority opcional independente, prazo civil. Checklist por ocorrência e ocorrência única single criada atomicamente com tarefa; DTOs e alterações de série definidos nas issues correspondentes. Estado, conclusão, reabertura/cancelamento e histórico são distintos de agenda. PLN-09 retorna agregado de estimativas conhecidas, contagem sem estimativa e restante por projeto/plano com intervalo explícito quando houver recorrência; métricas sem dados não inventam zero completo. Estimativas não são o tempo agendado/realizado. Não antecipar API de bloco de foco.
 
+### Tarefas, checklist e ocorrência única — PLN-04
+
+| Método | Rota /api/v1 | Contrato |
+| --- | --- | --- |
+| GET | /tasks | query `actionPlanId` obrigatório (UUID ou `null` para Inbox), state=active (padrão)/archived/all, limit 25/100 e cursor vinculado ao plano e ao filtro; 200 `{items,nextCursor}`, mais recentes primeiro |
+| POST | /tasks | `{title,actionPlanId?,notes?,dueDate?,priority?,estimateMinutes?,checklist?}`; 201 com TaskDto |
+| GET | /tasks/:id | TaskDto e `futureSessions` para revisão de impacto |
+| PATCH | /tasks/:id | `{version,title?,notes?,dueDate?,priority?,estimateMinutes?,checklist?,archived?,expectedFutureSessions?}`; 200 com TaskDto, incremento de versão |
+
+TaskDto: id, actionPlanId, title, notes, dueDate (YYYY-MM-DD ou null), priority, estimateMinutes, archivedAt, checklist (`[{id,label,position}]`), occurrence (`{id,status,dueDate,completedAt,version}` da ocorrência `single`, ou null em tarefa recorrente), createdAt, updatedAt e version. Não expõe ownerId. Título até 120, notas até 10000, estimativa inteira positiva; checklist até 50 itens de 200 caracteres. Prazo aceita somente dia exato.
+
+Criação grava tarefa, ocorrência `single` e checklist na mesma transação; falha reverte tudo. Editar preserva os identificadores. Alterar o prazo atualiza a ocorrência `single` enquanto TODO ou IN_PROGRESS; ocorrência concluída ou cancelada mantém o próprio prazo. No PATCH, `checklist` é a lista completa na ordem desejada: item com `id` é mantido, sem `id` é criado e ausente é removido; `id` de outra tarefa retorna 404. Item marcado em alguma ocorrência não pode ser removido: 409 com `message: "CHECKLIST_ITEM_HAS_HISTORY"`, sem alteração parcial.
+
+Arquivar (`archived: true`) segue a política de Projetos e Planos: com sessões futuras ou em andamento exige `expectedFutureSessions` igual à contagem atual; ocorrência, checklist e sessões ficam intactos. `archived: false` restaura. Plano ou projeto arquivado permite consultas e bloqueia criação e alteração de suas tarefas com 409. Mudança de plano, recorrência, estado e marcação do checklist não são aceitos nestas rotas (400) e pertencem às issues PLN-05 a PLN-08. Escritas usam o lock transacional por proprietário de Planning e a versão da tarefa. O POST não deve ser repetido automaticamente; o cabeçalho `Idempotency-Key` do exemplo abaixo ainda não é aceito (ver TD-004).
+
 ## Exemplo — criar tarefa
 
-`POST /api/v1/tasks` com `Idempotency-Key` em operações de criação sensíveis a repetição.
+`POST /api/v1/tasks` com `Idempotency-Key` em operações de criação sensíveis a repetição. Exemplo da direção futura: `Idempotency-Key` depende da TD-004 e `recurrence` da PLN-06.
 
 ```json
 {
