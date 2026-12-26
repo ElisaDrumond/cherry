@@ -382,7 +382,7 @@ export async function verifyActionPlans({
   await waitFor("Boolean(document.querySelector('#plan-delete-title'))");
   await click("Excluir plano");
   await waitFor(
-    "Boolean(document.querySelector('dialog:modal [role=alert]')?.textContent)",
+    "document.querySelector('dialog:modal [role=alert]')?.textContent.includes('mudou')",
   );
   assert.equal(await prisma.actionPlan.count({ where: { id: plan.id } }), 1);
   assert.equal(await prisma.task.count({ where: { id: task.id } }), 1);
@@ -400,6 +400,7 @@ export async function verifyActionPlans({
   await waitFor(
     "Array.from(document.querySelectorAll('#planning-projects [role=alert]')).some(item => item.textContent.includes('Não foi possível carregar este projeto.'))",
   );
+  await waitFor("document.activeElement?.id === 'planning-projects-title'");
   assert.equal(
     await evaluate(
       "Boolean(document.querySelector('dialog:modal, #project-action-plans'))",

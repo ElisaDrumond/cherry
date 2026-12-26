@@ -97,6 +97,12 @@ export function ProjectsPanel({
     window.scrollTo(0, 0);
   }
 
+  // Reloading unmounts the plans, so keyboard focus returns to the title.
+  function reloadStaleProject() {
+    focusTarget.current = "planning-projects-title";
+    state.reload();
+  }
+
   async function save(fields: ProjectFields) {
     if (
       await state.save(
@@ -194,6 +200,7 @@ export function ProjectsPanel({
           busy={state.pending || modal !== null}
           onSessionEnded={onSessionEnded}
           onNotice={onNotice}
+          onProjectStale={reloadStaleProject}
           actions={actions}
         />
       ) : (

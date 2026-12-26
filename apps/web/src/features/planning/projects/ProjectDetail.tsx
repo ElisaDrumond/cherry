@@ -10,6 +10,7 @@ export function ProjectDetailView({
   busy,
   onSessionEnded,
   onNotice,
+  onProjectStale,
   actions,
 }: {
   state: ReturnType<typeof useProjects>;
@@ -17,6 +18,7 @@ export function ProjectDetailView({
   busy: boolean;
   onSessionEnded: () => void;
   onNotice: (message: string) => void;
+  onProjectStale: () => void;
   actions: (project: Project) => React.ReactNode;
 }) {
   const detail = state.detail;
@@ -77,7 +79,7 @@ export function ProjectDetailView({
             onSessionEnded={onSessionEnded}
             onNotice={onNotice}
             refreshProject={state.refreshDetail}
-            onProjectStale={state.reload}
+            onProjectStale={onProjectStale}
           />
         </>
       )}

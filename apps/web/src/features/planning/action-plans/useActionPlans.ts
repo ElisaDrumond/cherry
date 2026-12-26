@@ -93,8 +93,7 @@ export function useActionPlans(
   // The change is already confirmed here: a failed refresh is not a failed change.
   async function refreshAfterChange(): Promise<"fresh" | "stale" | "ended"> {
     try {
-      await refreshProject();
-      return "fresh";
+      return (await refreshProject()) ? "fresh" : "stale";
     } catch (error) {
       return error instanceof AuthError && error.status === 401
         ? "ended"

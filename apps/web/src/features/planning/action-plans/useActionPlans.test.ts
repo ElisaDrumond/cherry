@@ -54,6 +54,7 @@ beforeEach(() => {
     nextCursor: null,
   });
   vi.mocked(api.createActionPlan).mockResolvedValue(plan);
+  vi.mocked(api.updateActionPlan).mockResolvedValue(plan);
 });
 afterEach(cleanup);
 
@@ -97,7 +98,7 @@ describe("when the refresh after a confirmed change fails", () => {
       .mockResolvedValueOnce(project)
       .mockRejectedValue(new AuthError(401));
     await act(async () => {
-      await result.current.save(fields);
+      expect(await result.current.save(fields)).toBe(true);
     });
     expect(onSessionEnded).toHaveBeenCalledTimes(1);
     expect(onProjectStale).not.toHaveBeenCalled();
@@ -105,7 +106,72 @@ describe("when the refresh after a confirmed change fails", () => {
   });
 });
 
+type Plans = ReturnType<typeof useActionPlans>;
+const other = { ...plan, id: "plan-b" };
+describe.each([
+  {
+    notice: "Plano atualizado",
+    run: (plans: Plans) => plans.save(fields, plan),
+    request: () => api.updateActionPlan,
+    args: [plan, fields],
+  },
+  {
+    notice: "Plano excluído",
+    run: (plans: Plans) => plans.remove(plan),
+    request: () => api.deleteActionPlan,
+    args: [plan],
+  },
+  {
+    notice: "Plano arquivado",
+    run: (plans: Plans) => plans.transition(plan, { status: "ARCHIVED" }),
+    request: () => api.updateActionPlan,
+    args: [plan, { status: "ARCHIVED" }],
+  },
+  {
+    notice: "Plano restaurado",
+    run: (plans: Plans) => plans.transition(plan, { status: "PAUSED" }),
+    request: () => api.updateActionPlan,
+    args: [plan, { status: "PAUSED" }],
+  },
+  {
+    notice: "Ordem dos planos atualizada",
+    run: (plans: Plans) => plans.move(plan, other, "after"),
+    request: () => api.moveActionPlan,
+    args: [plan, other, "after"],
+  },
+])("$notice", ({ notice, run, request, args }) => {
+  test.each([
+    ["fresh", project, "."],
+    [
+      "stale",
+      null,
+      ", mas não foi possível atualizar a tela. Recarregando os dados do projeto.",
+    ],
+  ])("reports a %s project", async (_, refreshed, suffix) => {
+    const result = await renderPlans();
+    refreshProject.mockResolvedValueOnce(project).mockResolvedValue(refreshed);
+    await act(async () => {
+      expect(await run(result.current)).toBe(true);
+    });
+    expect(request()).toHaveBeenCalledTimes(1);
+    expect(request()).toHaveBeenCalledWith(...args);
+    expect(onNotice).toHaveBeenLastCalledWith(`${notice}${suffix}`);
+    expect(onProjectStale).toHaveBeenCalledTimes(refreshed ? 0 : 1);
+  });
+});
+
 describe("when the change itself is not confirmed", () => {
+  test("a project that is no longer selected blocks the change", async () => {
+    const result = await renderPlans();
+    refreshProject.mockResolvedValue(null);
+    await act(async () => {
+      expect(await result.current.save(fields)).toBe(false);
+    });
+    expect(api.createActionPlan).not.toHaveBeenCalled();
+    expect(result.current.error).toContain("mudou");
+    expect(onProjectStale).not.toHaveBeenCalled();
+  });
+
   test("a failed check before saving never sends the change", async () => {
     const result = await renderPlans();
     refreshProject.mockRejectedValue(new TypeError("offline"));
