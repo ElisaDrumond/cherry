@@ -213,7 +213,11 @@ FND-05 acrescenta autenticação, sessão delegada com persistência cifrada, re
 
 A primeira etapa da issue #40 disponibiliza `/api/v1/projects/:projectId/plans` (GET/POST), `/api/v1/projects/:projectId/plans/order` (PATCH) e `/api/v1/plans/:id` (GET/PATCH/DELETE), com autenticação, isolamento por proprietário, datas civis dia/mês, estados explícitos, ordenação e versão otimista. Projeto arquivado bloqueia mutações dos planos; arquivamento com impacto exige revisão da contagem de sessões. Contratos e decisões aprovadas em [API](docs/05-api-specification.md) e [ADR-014](docs/adr/014-planning-contracts.md).
 
-Para o banco local, confira `DATABASE_URL` e aplique a nova migration com `pnpm --filter @cherry/api db:deploy`; não use reset. Os testes `pnpm test:api`, `pnpm check` e `pnpm test:database` validam contratos, qualidade e integração; a suíte de banco cria infraestrutura descartável e não migra o banco de desenvolvimento. Requisitos de Node/pnpm/Docker e configuração de autenticação continuam os mesmos. Interface de planos, tarefas e demais módulos não são implementados nesta etapa. [Débitos técnicos](docs/technical-debt.md) permanecem preservados.
+Para o banco local, confira `DATABASE_URL` e aplique a nova migration com `pnpm --filter @cherry/api db:deploy`; não use reset. Os testes `pnpm test:api`, `pnpm check` e `pnpm test:database` validam contratos, qualidade e integração; a suíte de banco cria infraestrutura descartável e não migra o banco de desenvolvimento. Requisitos de Node/pnpm/Docker e configuração de autenticação continuam os mesmos. Planos têm interface no detalhe do projeto. [Débitos técnicos](docs/technical-debt.md) permanecem preservados.
+
+### Tarefas e Inbox — PLN-04
+
+`/api/v1/tasks` (GET/POST) e `/api/v1/tasks/:id` (GET/PATCH) gerenciam tarefas de um plano ou da Inbox, com checklist e uma ocorrência única criada na mesma transação. Não há migration nova. Conclusão, recorrência, filtros e Kanban pertencem às próximas issues. Contratos em [API](docs/05-api-specification.md) e [ADR-014](docs/adr/014-planning-contracts.md).
 
 ### Interface — FND-06
 

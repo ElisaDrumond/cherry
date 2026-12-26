@@ -553,11 +553,16 @@ export async function verifyActionPlans({
     "document.querySelector('[aria-label=\"Ver plano Segunda etapa\"]').click()",
   );
   await waitFor("Boolean(document.querySelector('#action-plan-detail'))");
+  await waitFor("Boolean(document.querySelector('#tasks [aria-busy=false]'))");
   assert.equal(
     await evaluate(
       "document.querySelectorAll('#project-action-plans .cherry-area-menu-trigger').length",
     ),
     0,
+  );
+  assert.equal(
+    await evaluate("document.querySelector('#new-task-button').disabled"),
+    true,
   );
   await evaluate("document.querySelector('.cherry-project-back').click()");
   await waitFor(

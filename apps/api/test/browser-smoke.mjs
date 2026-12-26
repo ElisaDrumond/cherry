@@ -20,6 +20,7 @@ import {
 } from "../dist/auth/auth.service.js";
 import { readAuthConfig } from "../dist/auth/auth.config.js";
 import { verifyActionPlans } from "./action-plans-browser.mjs";
+import { verifyTasks } from "./tasks-browser.mjs";
 
 if (process.env.CHERRY_DATABASE_TESTS !== "isolated")
   throw new Error(
@@ -979,6 +980,14 @@ try {
       );
     },
   });
+  await verifyTasks({
+    command,
+    evaluate,
+    waitFor,
+    click,
+    recordAction,
+    prisma: app.get(AuthService).prisma,
+  });
   await recordAction("Projeto de teste", "Arquivar");
   await waitFor(
     "Boolean(document.querySelector('dialog:modal #project-transition-title'))",
@@ -1118,7 +1127,7 @@ try {
   );
   assert.deepEqual(errors, []);
   console.info(
-    "Chrome smoke passed: email request, prefetch-safe confirmation, private session, revocation, expiry, logout, areas and projects CRUD/archive, civil month and mobile layout. Email boundary controlled; no real Google login.",
+    "Chrome smoke passed: email request, prefetch-safe confirmation, private session, revocation, expiry, logout, areas, projects, plans, tasks and Inbox, civil month and mobile layout. Email boundary controlled; no real Google login.",
   );
 } finally {
   socket?.close();
