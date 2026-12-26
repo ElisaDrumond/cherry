@@ -2,7 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../shared/ui/Button";
 import { Snackbar } from "../../../shared/ui/Snackbar";
 import type { ProjectDetail, ProjectStatus } from "../projects/projects-api";
-import type { ActionPlan, ActionPlanFields } from "./action-plans-api";
+import { PlanningActionsMenu } from "../PlanningActionsMenu";
+import type {
+  ActionPlan,
+  ActionPlanDetail,
+  ActionPlanFields,
+} from "./action-plans-api";
+import { ActionPlanScreen } from "./ActionPlanScreen";
 import { useActionPlans } from "./useActionPlans";
 import { ActionPlansList } from "./ActionPlansList";
 import { ActionPlanDialogs } from "./ActionPlanDialogs";
@@ -16,6 +22,8 @@ export function ActionPlansSection({
   onNotice,
   refreshProject,
   onProjectStale,
+  openPlan,
+  setOpenPlan,
 }: {
   project: ProjectDetail;
   timezone: string;
@@ -24,6 +32,8 @@ export function ActionPlansSection({
   onNotice: (message: string) => void;
   refreshProject: () => Promise<ProjectDetail | null>;
   onProjectStale: () => void;
+  openPlan: ActionPlanDetail | null;
+  setOpenPlan: (plan: ActionPlanDetail | null) => void;
 }) {
   const state = useActionPlans(
     project.id,
@@ -60,6 +70,11 @@ export function ActionPlansSection({
       kind === "view" ? `plan-open-${plan.id}` : `plan-menu-trigger-${plan.id}`;
     const current = await state.loadForAction(plan.id);
     if (!current) return;
+    if (kind === "view") {
+      focusTarget.current = null;
+      setOpenPlan(current);
+      return;
+    }
     setRestoreStatus("");
     setModal({
       kind:
@@ -71,17 +86,25 @@ export function ActionPlansSection({
       plan: current,
     });
   }
+  // The open screen shows the confirmed version; without it, return to the list.
+  async function finish() {
+    if (openPlan) setOpenPlan(await state.loadForAction(openPlan.id));
+    close();
+  }
   async function save(fields: ActionPlanFields) {
     if (readOnly || !modal) return;
     if (
       await state.save(fields, modal.kind === "edit" ? modal.plan : undefined)
     )
-      close();
+      await finish();
   }
   async function transition() {
     if (readOnly || !modal) return;
     if (modal.kind === "delete") {
-      if (await state.remove(modal.plan)) close();
+      if (await state.remove(modal.plan)) {
+        setOpenPlan(null);
+        close();
+      }
       return;
     }
     if (
@@ -91,65 +114,23 @@ export function ActionPlansSection({
         expectedFutureSessions: modal.plan.futureSessions,
       }))
     )
-      close();
+      await finish();
     if (
       modal.kind === "restore" &&
       restoreStatus &&
       restoreStatus !== "ARCHIVED" &&
       (await state.transition(modal.plan, { status: restoreStatus }))
     )
-      close();
+      await finish();
   }
   return (
     <section
       id="project-action-plans"
       className="cherry-stack cherry-plans"
-      aria-labelledby="action-plans-title"
+      aria-labelledby={
+        openPlan ? "planning-projects-title" : "action-plans-title"
+      }
     >
-      <div className="cherry-project-card-header">
-        <h2
-          id="action-plans-title"
-          ref={title}
-          tabIndex={-1}
-          className="cherry-subheading"
-        >
-          Planos de ação
-        </h2>
-        <Button
-          id="new-plan-button"
-          disabled={mutationDisabled || Boolean(state.loadError)}
-          onClick={() => {
-            state.clearError();
-            focusTarget.current = "new-plan-button";
-            setModal({ kind: "create" });
-          }}
-        >
-          Novo plano
-        </Button>
-      </div>
-      {readOnly && (
-        <p className="cherry-muted">
-          Este projeto está arquivado. Restaure o projeto para alterar seus
-          planos.
-        </p>
-      )}
-      <div className="cherry-area-field cherry-plan-filter">
-        <label htmlFor="plan-filter">Mostrar planos</label>
-        <select
-          id="plan-filter"
-          className="cherry-input"
-          value={state.filter}
-          disabled={state.pending || busy || modal !== null}
-          onChange={(event) =>
-            state.changeFilter(
-              event.target.value === "ARCHIVED" ? "ARCHIVED" : "current",
-            )
-          }
-        >
-          <option value="current">Não arquivados</option>
-          <option value="ARCHIVED">Arquivados</option>
-        </select>
-      </div>
       {!modal && (
         <Snackbar
           tone="error"
@@ -157,14 +138,78 @@ export function ActionPlansSection({
           onDismiss={state.clearError}
         />
       )}
-      <ActionPlansList
-        state={state}
-        readOnly={readOnly}
-        disabled={disabled}
-        mutationDisabled={mutationDisabled}
-        requestFocus={requestFocus}
-        open={open}
-      />
+      {openPlan ? (
+        <ActionPlanScreen
+          plan={openPlan}
+          actions={
+            !readOnly && (
+              <PlanningActionsMenu
+                record={openPlan}
+                prefix="plan"
+                disabled={mutationDisabled}
+                onEdit={() => void open(openPlan, "edit")}
+                onArchive={() => void open(openPlan, "transition")}
+                onDelete={() => void open(openPlan, "delete")}
+              />
+            )
+          }
+        />
+      ) : (
+        <>
+          <div className="cherry-project-card-header">
+            <h2
+              id="action-plans-title"
+              ref={title}
+              tabIndex={-1}
+              className="cherry-subheading"
+            >
+              Planos de ação
+            </h2>
+            <Button
+              id="new-plan-button"
+              disabled={mutationDisabled || Boolean(state.loadError)}
+              onClick={() => {
+                state.clearError();
+                focusTarget.current = "new-plan-button";
+                setModal({ kind: "create" });
+              }}
+            >
+              Novo plano
+            </Button>
+          </div>
+          {readOnly && (
+            <p className="cherry-muted">
+              Este projeto está arquivado. Restaure o projeto para alterar seus
+              planos.
+            </p>
+          )}
+          <div className="cherry-area-field cherry-plan-filter">
+            <label htmlFor="plan-filter">Mostrar planos</label>
+            <select
+              id="plan-filter"
+              className="cherry-input"
+              value={state.filter}
+              disabled={state.pending || busy || modal !== null}
+              onChange={(event) =>
+                state.changeFilter(
+                  event.target.value === "ARCHIVED" ? "ARCHIVED" : "current",
+                )
+              }
+            >
+              <option value="current">Não arquivados</option>
+              <option value="ARCHIVED">Arquivados</option>
+            </select>
+          </div>
+          <ActionPlansList
+            state={state}
+            readOnly={readOnly}
+            disabled={disabled}
+            mutationDisabled={mutationDisabled}
+            requestFocus={requestFocus}
+            open={open}
+          />
+        </>
+      )}
       <ActionPlanDialogs
         modal={modal}
         setModal={setModal}

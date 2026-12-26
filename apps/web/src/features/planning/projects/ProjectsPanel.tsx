@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../shared/ui/Button";
 import { Snackbar } from "../../../shared/ui/Snackbar";
+import type { ActionPlanDetail } from "../action-plans/action-plans-api";
 import { ProjectActionsMenu } from "./ProjectActionsMenu";
 import type { Project, ProjectFields, ProjectStatus } from "./projects-api";
 import { useProjects } from "./useProjects";
@@ -25,6 +26,7 @@ export function ProjectsPanel({
   const [modal, setModal] = useState<ProjectModal | null>(null);
   const [restoreStatus, setRestoreStatus] = useState<ProjectStatus | "">("");
   const [confirmation, setConfirmation] = useState("");
+  const [openPlan, setOpenPlan] = useState<ActionPlanDetail | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const focusTarget = useRef<string | null>(null);
   const disabled = state.pending || state.loading || modal !== null;
@@ -42,7 +44,7 @@ export function ProjectsPanel({
     focusTarget.current = null;
     if (target instanceof HTMLButtonElement && !target.disabled) target.focus();
     else title.current?.focus();
-  }, [modal, state.pending, state.loading, state.detailLoading]);
+  }, [modal, openPlan, state.pending, state.loading, state.detailLoading]);
 
   function openModal(value: ProjectModal, source: string) {
     state.clearError();
@@ -83,6 +85,17 @@ export function ProjectsPanel({
 
   function closeModal() {
     setModal(null);
+  }
+
+  // Editing the open plan keeps the screen; entering or leaving moves focus.
+  function showPlan(plan: ActionPlanDetail | null) {
+    if (plan?.id !== openPlan?.id) {
+      focusTarget.current = plan
+        ? "planning-projects-title"
+        : `plan-open-${openPlan?.id}`;
+      window.scrollTo(0, 0);
+    }
+    setOpenPlan(plan);
   }
 
   function selectProject(id: string) {
@@ -148,9 +161,9 @@ export function ProjectsPanel({
           type="button"
           className="cherry-project-back"
           disabled={state.pending}
-          onClick={back}
+          onClick={openPlan ? () => showPlan(null) : back}
         >
-          ← Projetos
+          ← {openPlan ? (detail?.title ?? "Projeto") : "Projetos"}
         </button>
       )}
       <div className="cherry-account-header">
@@ -164,7 +177,9 @@ export function ProjectsPanel({
             tabIndex={-1}
             className="cherry-heading"
           >
-            {isDetail ? (detail?.title ?? "Projeto") : "Projetos"}
+            {isDetail
+              ? (openPlan?.title ?? detail?.title ?? "Projeto")
+              : "Projetos"}
           </h1>
           {!isDetail && (
             <p className="cherry-muted">Organize o que deseja realizar.</p>
@@ -201,6 +216,8 @@ export function ProjectsPanel({
           onSessionEnded={onSessionEnded}
           onNotice={onNotice}
           onProjectStale={reloadStaleProject}
+          openPlan={openPlan}
+          setOpenPlan={showPlan}
           actions={actions}
         />
       ) : (
