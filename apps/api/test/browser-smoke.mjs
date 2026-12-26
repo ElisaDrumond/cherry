@@ -183,10 +183,15 @@ try {
     }
     throw new Error(`Browser condition failed: ${expression}`);
   }
-  const click = (label) =>
-    evaluate(
-      `Array.from(document.querySelectorAll('button')).find(button => button.textContent === ${JSON.stringify(label)}).click()`,
-    );
+  // Decorative content is hidden from assistive technology and from these labels.
+  const visibleLabel =
+    "(element => { const copy = element.cloneNode(true); copy.querySelectorAll('[aria-hidden=true]').forEach(item => item.remove()); return copy.textContent; })";
+  // A disabled button ignores clicks, so wait for pending operations first.
+  async function click(label) {
+    const button = `Array.from(document.querySelectorAll('button')).find(button => ${visibleLabel}(button) === ${JSON.stringify(label)})`;
+    await waitFor(`${button}?.disabled === false`);
+    await evaluate(`${button}.click()`);
+  }
   async function recordAction(name, action) {
     const trigger = JSON.stringify(`[aria-label="Opções de ${name}"]`);
     const item = JSON.stringify(`[aria-label="${action} ${name}"]`);
@@ -419,7 +424,7 @@ try {
   await waitFor("Boolean(document.querySelector('#planning-projects'))");
   assert.equal(
     await evaluate(
-      "document.querySelector('nav [aria-current=page]').textContent",
+      `${visibleLabel}(document.querySelector('nav [aria-current=page]'))`,
     ),
     "Projetos",
   );
@@ -992,7 +997,7 @@ try {
   await waitFor(
     "document.querySelector('.cherry-project-status')?.textContent === 'Pausado'",
   );
-  await click("Voltar a projetos");
+  await evaluate("document.querySelector('.cherry-project-back').click()");
   await waitFor(
     "document.querySelector('.cherry-project-card')?.textContent.includes('Projeto de teste')",
   );

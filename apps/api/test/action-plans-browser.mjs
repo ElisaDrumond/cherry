@@ -47,7 +47,7 @@ export async function verifyActionPlans({
     );
   const listReady = () =>
     waitFor(
-      "!document.querySelector('#project-action-plans [aria-busy=true]') && !document.querySelector('#new-plan-button').disabled",
+      "!document.querySelector('#project-action-plans [aria-busy=true]') && document.querySelector('#new-plan-button')?.disabled === false",
     );
   await create("Plano de estudo");
   await evaluate("document.querySelector('#plan-start').click()");
@@ -503,7 +503,7 @@ export async function verifyActionPlans({
   );
   await select("plan-filter", "ARCHIVED");
   await waitFor(
-    "document.querySelector('#project-action-plans [role=alert]')?.textContent.includes('carregar os planos')",
+    "Array.from(document.querySelectorAll('#project-action-plans [role=alert]')).some(item => item.textContent.includes('carregar os planos'))",
   );
   await evaluate(
     "window.fetch = window.plansOriginalFetch; delete window.plansOriginalFetch",
