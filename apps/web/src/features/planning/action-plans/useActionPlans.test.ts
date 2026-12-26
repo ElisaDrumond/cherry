@@ -183,6 +183,19 @@ describe("when the change itself is not confirmed", () => {
     expect(onProjectStale).not.toHaveBeenCalled();
   });
 
+  test("deleting a plan with tasks explains the reason", async () => {
+    const result = await renderPlans();
+    vi.mocked(api.deleteActionPlan).mockRejectedValue(
+      new AuthError(409, "PLAN_HAS_TASKS"),
+    );
+    await act(async () => {
+      expect(await result.current.remove(plan)).toBe(false);
+    });
+    expect(result.current.error).toBe(
+      "Este plano tem tarefas vinculadas e não pode ser excluído. Arquive-o para preservar o histórico.",
+    );
+  });
+
   test("a rejected save remains an error", async () => {
     const result = await renderPlans();
     vi.mocked(api.createActionPlan).mockRejectedValue(new AuthError(409));

@@ -41,7 +41,7 @@ E-mail sintaticamente inválido/token malformado/UUID inválido retorna 400 (pro
 | GET/POST | /projects | Listar/criar projeto |
 | GET/PATCH/DELETE | /projects/{id} | Detalhe/editar/transicionar status explicitamente, incluindo arquivar/restaurar e excluir com confirmação |
 | GET/POST | /projects/{id}/plans | Listar/criar planos |
-| PATCH | /plans/{id} | Editar/transicionar status; sem exclusão física |
+| GET/PATCH/DELETE | /plans/{id} | Detalhe/editar/transicionar status e excluir sem tarefas vinculadas |
 | GET/POST | /tasks | Listar/criar tarefas; `actionPlanId=null` representa Inbox |
 | GET/PATCH/DELETE | /tasks/{id} | Detalhe/editar/arquivar tarefa |
 | PUT | /tasks/{id}/recurrence | Definir regra com escopo de mudança |
@@ -108,7 +108,7 @@ Status de criação PLANNED ou ACTIVE (ACTIVE default); PATCH status permite tra
 
 PlanDto seleciona id, projectId, title, description, startDate/dueDate civis, position, status, createdAt, updatedAt e version; não expõe ownerId nem âncora/precisão internas do ORM. UUID inválido/payload desconhecido retorna 400; autenticação e Origin seguem o guard global; plano/projeto ausente ou alheio retorna 404. Não há transferência de plano entre projetos nesta etapa.
 
-DELETE /plans/:id exclui definitivamente um plano sem tarefas vinculadas, arquivado ou não (aprovado em 26/12/2026, substitui a ausência de exclusão física prevista inicialmente para esta etapa). O servidor verifica proprietário, projeto, versão e existência de tarefas sob o lock transacional de Planning: 400 para UUID ou versão inválidos/ausentes, 404 para plano ausente ou alheio, 409 para versão obsoleta, projeto arquivado ou plano com tarefas vinculadas. Nenhuma tarefa é removida ou desvinculada; nesse caso o caminho é arquivar. As posições dos demais planos não são alteradas. A interface exige confirmação explícita com o nome do plano e a consequência da ação.
+DELETE /plans/:id exclui definitivamente um plano sem tarefas vinculadas, arquivado ou não (aprovado em 26/12/2026, substitui a ausência de exclusão física prevista inicialmente para esta etapa). O servidor verifica proprietário, projeto, versão e existência de tarefas sob o lock transacional de Planning: 400 para UUID ou versão inválidos/ausentes, 404 para plano ausente ou alheio, 409 para versão obsoleta, projeto arquivado ou plano com tarefas vinculadas. Nenhuma tarefa é removida ou desvinculada; nesse caso a resposta traz `message: "PLAN_HAS_TASKS"` e o caminho é arquivar. As posições dos demais planos não são alteradas. A interface exige confirmação explícita com o nome do plano e a consequência da ação.
 
 Validação reutiliza os campos comuns dos contratos de Projetos: título trim não vazio até 120, descrição até 10000 com vazio normalizado a null, fronteiras null/YYYY-MM/YYYY-MM-DD e período resultante válido, inclusive PATCH parcial. Omitir preserva o valor. Criação ACTIVE por padrão ou PLANNED; transições entre cinco estados são explícitas. A restrição de novo início passado específica de Projetos não foi estendida aos planos sem decisão de produto; datas civis históricas válidas continuam aceitas. Divergências com o período do pai não bloqueiam ou deslocam registros; o DTO consumidor de avisos permanece adiado por aprovação da mantenedora nesta etapa.
 

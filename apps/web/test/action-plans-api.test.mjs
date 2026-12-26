@@ -98,13 +98,23 @@ test("plan deletion sends its version and requires confirmation from the API", a
     fetch.mock.mockImplementation(async () => Response.json(value));
     await assert.rejects(deleteActionPlan(plan));
   }
-  fetch.mock.mockImplementation(
-    async () => new Response(null, { status: 409 }),
-  );
-  await assert.rejects(
-    deleteActionPlan(plan),
-    (error) => error instanceof AuthError && error.status === 409,
-  );
+  for (const [body, code] of [
+    [null, null],
+    ["not json", null],
+    [JSON.stringify({ message: "Conflict" }), null],
+    [JSON.stringify({ message: "PLAN_HAS_TASKS" }), "PLAN_HAS_TASKS"],
+  ]) {
+    fetch.mock.mockImplementation(
+      async () => new Response(body, { status: 409 }),
+    );
+    await assert.rejects(
+      deleteActionPlan(plan),
+      (error) =>
+        error instanceof AuthError &&
+        error.status === 409 &&
+        error.code === code,
+    );
+  }
 });
 
 test("plan client rejects malformed or misplaced records and preserves authentication errors", async (t) => {

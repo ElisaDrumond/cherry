@@ -30,6 +30,7 @@ export class AuthExceptionFilter implements ExceptionFilter {
         "CALENDAR_POC_DISABLED",
         "CALENDAR_POC_LIMIT",
         "INVALID_CALENDAR_STATE",
+        "PLAN_HAS_TASKS",
       ]);
       response.status(statusCode).json({
         statusCode,

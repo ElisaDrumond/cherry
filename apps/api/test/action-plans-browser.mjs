@@ -394,7 +394,7 @@ export async function verifyActionPlans({
   await waitFor("Boolean(document.querySelector('#plan-delete-title'))");
   await click("Excluir plano");
   await waitFor(
-    "document.querySelector('dialog:modal [role=alert]')?.textContent.includes('mudou')",
+    "document.querySelector('dialog:modal [role=alert]')?.textContent.includes('tarefas vinculadas')",
   );
   assert.equal(await prisma.actionPlan.count({ where: { id: plan.id } }), 1);
   assert.equal(await prisma.task.count({ where: { id: task.id } }), 1);
