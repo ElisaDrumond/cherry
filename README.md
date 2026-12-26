@@ -25,6 +25,7 @@ Cherry é um planejador pessoal que transforma projetos em planos de ação, tar
 | [13 — Cleo](docs/13-cleo-voice.md)                             | Identidade verbal da assistente                   |
 | [Brand assets](docs/brand/README.md)                           | Identidade e arquivos vetoriais                   |
 | [ADRs](docs/adr/README.md)                                     | Registro de decisões e pendências                 |
+| [Refatoração do frontend](docs/frontend-refactoring-plan.md)   | Fases, regras e pontos de parada                  |
 
 ## Estado das decisões
 
