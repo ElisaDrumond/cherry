@@ -156,7 +156,7 @@ Depois do build, `pnpm --filter @cherry/api start` executa a API compilada e `pn
 
 O TypeScript compartilhado permanece strict. A web usa ESM, JSX e resolução Bundler; a API usa NodeNext com CommonJS emitido pelo tipo padrão do pacote e decorators/metadata do NestJS. Não foram introduzidos aliases ou pacotes compartilhados sem consumidor.
 
-Os testes usam o runner nativo do Node 24, sem dependências adicionais de testes. O teste do cliente importa TypeScript com type stripping; a API é testada após compilação para preservar decorators. A FND-09 integrou `pnpm check`, testes de PostgreSQL/HTTP e smoke de navegador ao CI obrigatório; CodeQL também está ativo. Não há infraestrutura de produção ou deploy automático. Ver [Engineering Standards](docs/12-engineering-standards.md) e [Testes](docs/09-testing-strategy.md).
+Os testes usam o runner nativo do Node 24. A exceção são os hooks React, em `apps/web/src/**/*.test.ts(x)`, executados com Vitest, Testing Library e jsdom como dependências de desenvolvimento da web. Os testes dos clientes importam TypeScript com type stripping; a API é testada após compilação para preservar decorators. A FND-09 integrou `pnpm check`, testes de PostgreSQL/HTTP e smoke de navegador ao CI obrigatório; CodeQL também está ativo. Não há infraestrutura de produção ou deploy automático. Ver [Engineering Standards](docs/12-engineering-standards.md) e [Testes](docs/09-testing-strategy.md).
 
 O Prettier preserva a documentação histórica em `docs/`, `AGENTS.md`, os assets aprovados e o lockfile gerado, conforme a FND-02. Os arquivos das aplicações e o README entram nas verificações por padrão.
 
