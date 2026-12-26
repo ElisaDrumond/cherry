@@ -35,10 +35,12 @@ export function ProjectPriorityPicker({
   value,
   disabled,
   onChange,
+  prefix = "project",
 }: {
   value: string;
   disabled: boolean;
   onChange: (value: string) => void;
+  prefix?: string;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -83,15 +85,15 @@ export function ProjectPriorityPicker({
           setOpen(false);
       }}
     >
-      <label htmlFor="project-priority">Prioridade (opcional)</label>
+      <label htmlFor={`${prefix}-priority`}>Prioridade (opcional)</label>
       <button
         ref={trigger}
         type="button"
-        id="project-priority"
+        id={`${prefix}-priority`}
         className="cherry-input cherry-color-trigger"
         aria-label={`Prioridade (opcional): ${label(value)}`}
         aria-expanded={open}
-        aria-controls="project-priority-options"
+        aria-controls={`${prefix}-priority-options`}
         disabled={disabled}
         onClick={() => setOpen(!open)}
       >
@@ -103,7 +105,7 @@ export function ProjectPriorityPicker({
       </button>
       <fieldset
         className="cherry-priority-options"
-        id="project-priority-options"
+        id={`${prefix}-priority-options`}
         hidden={!open}
         disabled={disabled}
       >

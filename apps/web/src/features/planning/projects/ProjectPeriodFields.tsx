@@ -13,6 +13,7 @@ const FIELDS = [
   ["start", "Início previsto"],
   ["due", "Término previsto"],
 ] as const;
+const DUE_FIELD = [["due", "Prazo (opcional)"]] as const;
 const MONTHS = [
   "Jan",
   "Fev",
@@ -37,6 +38,8 @@ function Calendar({
   onSelect,
   disabled,
   id,
+  dayOnly,
+  emptyLabel,
 }: {
   value: string | null;
   label: string;
@@ -45,6 +48,8 @@ function Calendar({
   onSelect: (value: string | null) => void;
   disabled: boolean;
   id: string;
+  dayOnly: boolean;
+  emptyLabel: string;
 }) {
   const [view, setView] = useState(() =>
     initialCalendarMonth(
@@ -55,7 +60,7 @@ function Calendar({
     ),
   );
   const [mode, setMode] = useState<"month" | "day">(
-    value?.length === 10 ? "day" : "month",
+    dayOnly || value?.length === 10 ? "day" : "month",
   );
   const initialFocus = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -83,30 +88,33 @@ function Calendar({
       data-calendar-month={view.month}
     >
       <legend className="sr-only">{label}</legend>
-      <div
-        className="cherry-calendar-modes"
-        role="group"
-        aria-label="Precisão da data"
-      >
-        <button
-          ref={mode === "month" ? initialFocus : undefined}
-          type="button"
-          aria-pressed={mode === "month"}
-          onClick={() => setMode("month")}
+      {!dayOnly && (
+        <div
+          className="cherry-calendar-modes"
+          role="group"
+          aria-label="Precisão da data"
         >
-          Mês aproximado
-        </button>
-        <button
-          ref={mode === "day" ? initialFocus : undefined}
-          type="button"
-          aria-pressed={mode === "day"}
-          onClick={() => setMode("day")}
-        >
-          Dia exato
-        </button>
-      </div>
+          <button
+            ref={mode === "month" ? initialFocus : undefined}
+            type="button"
+            aria-pressed={mode === "month"}
+            onClick={() => setMode("month")}
+          >
+            Mês aproximado
+          </button>
+          <button
+            ref={mode === "day" ? initialFocus : undefined}
+            type="button"
+            aria-pressed={mode === "day"}
+            onClick={() => setMode("day")}
+          >
+            Dia exato
+          </button>
+        </div>
+      )}
       <div className="cherry-calendar-navigation">
         <button
+          ref={dayOnly ? initialFocus : undefined}
           type="button"
           aria-label={mode === "month" ? "Ano anterior" : "Mês anterior"}
           disabled={lowerLimit}
@@ -187,7 +195,7 @@ function Calendar({
         className="cherry-calendar-clear"
         onClick={() => onSelect(null)}
       >
-        Sem previsão
+        {emptyLabel}
       </button>
     </fieldset>
   );
@@ -201,6 +209,7 @@ export function ProjectPeriodFields({
   disabled,
   restrictPast = true,
   prefix = "project",
+  dueOnly = false,
 }: {
   today: string;
   start: string | null;
@@ -208,10 +217,13 @@ export function ProjectPeriodFields({
   disabled: boolean;
   restrictPast?: boolean;
   prefix?: string;
+  /** Shows a single exact day, without a start or an approximate month. */
+  dueOnly?: boolean;
   onChange: (field: Field, value: string | null) => void;
 }) {
   const [active, setActive] = useState<Field | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  const emptyLabel = dueOnly ? "Sem prazo" : "Sem previsão";
 
   useEffect(() => {
     if (!active) return;
@@ -249,10 +261,10 @@ export function ProjectPeriodFields({
           setActive(null);
       }}
     >
-      <div className="cherry-project-form-grid">
-        {FIELDS.map(([field, label]) => {
+      <div className={dueOnly ? undefined : "cherry-project-form-grid"}>
+        {(dueOnly ? DUE_FIELD : FIELDS).map(([field, label]) => {
           const value = field === "start" ? start : due;
-          const display = value ? formatProjectDate(value) : "Sem previsão";
+          const display = value ? formatProjectDate(value) : emptyLabel;
           return (
             <div className="cherry-area-field" key={field}>
               <label htmlFor={`${prefix}-${field}`}>{label}</label>
@@ -302,7 +314,15 @@ export function ProjectPeriodFields({
                 : today
             }
             restrictPast={restrictPast}
-            label={active === "start" ? "Início previsto" : "Término previsto"}
+            dayOnly={dueOnly}
+            emptyLabel={emptyLabel}
+            label={
+              active === "start"
+                ? "Início previsto"
+                : dueOnly
+                  ? "Prazo"
+                  : "Término previsto"
+            }
             disabled={disabled}
             onSelect={(value) => {
               onChange(active, value);

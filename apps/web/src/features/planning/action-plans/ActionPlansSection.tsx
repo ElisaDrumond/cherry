@@ -9,6 +9,7 @@ import type {
   ActionPlanFields,
 } from "./action-plans-api";
 import { ActionPlanScreen } from "./ActionPlanScreen";
+import { TasksSection } from "../tasks/TasksSection";
 import { useActionPlans } from "./useActionPlans";
 import { ActionPlansList } from "./ActionPlansList";
 import { ActionPlanDialogs } from "./ActionPlanDialogs";
@@ -153,7 +154,24 @@ export function ActionPlansSection({
               />
             )
           }
-        />
+        >
+          <TasksSection
+            key={openPlan.id}
+            actionPlanId={openPlan.id}
+            timezone={timezone}
+            busy={disabled}
+            readOnlyReason={
+              readOnly
+                ? "Este projeto está arquivado. Restaure o projeto para alterar as tarefas."
+                : openPlan.status === "ARCHIVED"
+                  ? "Este plano está arquivado. Restaure o plano para alterar as tarefas."
+                  : ""
+            }
+            emptyMessage="Nenhuma tarefa ainda. Use Nova tarefa para dar o primeiro passo deste plano."
+            onSessionEnded={onSessionEnded}
+            onNotice={onNotice}
+          />
+        </ActionPlanScreen>
       ) : (
         <>
           <div className="cherry-project-card-header">
