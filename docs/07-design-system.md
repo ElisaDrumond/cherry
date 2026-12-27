@@ -33,8 +33,8 @@ Bodoni Moda para títulos e identidade; Manrope para interface; IBM Plex Mono pa
 
 | Token | Tamanho / altura de linha sugeridos |
 |---|---|
-| display | 48/52 desktop; 36/40 mobile |
-| heading-1 | 36/42 desktop; 30/36 mobile |
+| display | 48/54 desktop; 28/34 mobile |
+| heading-1 | 34/42 desktop; 28/35 até 760px |
 | heading-2 | 26/32 |
 | heading-3 | 20/28 |
 | body | 16/24 |
@@ -43,11 +43,11 @@ Bodoni Moda para títulos e identidade; Manrope para interface; IBM Plex Mono pa
 
 ## Componentes e layout
 
-Grid de 4px; espaçamentos 4, 8, 12, 16, 24, 32, 48, 64. Radius 4–8px; bordas 1px; sombras ausentes ou discretas. Ícones Lucide com rótulos acessíveis. Transições 150–250ms, respeitando `prefers-reduced-motion`. Desktop: grid de 12 colunas; mobile: coluna única ou composição adaptável; navegação responsiva. Alvos de toque preferencialmente 44px.
+Grid de 4px; espaçamentos 4, 8, 12, 16, 24, 32, 48, 64. Radius 4–8px; bordas 1px; sombras ausentes ou discretas. Ícones em traço desenhados no próprio projeto (`shared/ui/Icon.tsx`), decorativos e sempre acompanhados de texto ou nome acessível. Transições 150–250ms, respeitando `prefers-reduced-motion`. Desktop: grid de 12 colunas; mobile: coluna única ou composição adaptável; navegação responsiva. Controles de 36px com mouse e de 44px em toque ou até 760px de largura. Larguras de quebra: 1240, 980 e 760px.
 
 Catálogo inicial: Button, IconButton, Input, Select, DatePicker, TimePicker, Dialog, Drawer, Tabs, StatusLabel, ProjectCard, ProgressBar, TaskRow, CalendarEvent, EmptyState, Toast, Skeleton, SyncIndicator. Todos devem prever estados default, hover, focus, disabled, loading e erro quando aplicáveis.
 
-Navegação autenticada: Planejamento é a entrada inicial (Áreas enquanto PLN-01 é a tela disponível); Minha conta fica em grupo separado. Sidebar permanece visível no desktop, menu compacto no mobile; a navegação troca a tela no cliente sem recarregar o documento. Indicar o item atual. Feedback de sucesso usa o Snackbar existente, com fechamento manual e automático em 6 segundos (pausa em foco/hover). Erros que exigem correção permanecem junto ao conteúdo.
+Navegação autenticada: Projetos é a entrada inicial. No desktop, o menu lateral traz Inbox, Projetos, Áreas, os projetos ativos por área e a conta; até 760px, uma barra inferior traz Inbox, Projetos, Áreas e Conta. A navegação troca a tela no cliente sem recarregar o documento. Indicar o item atual. Feedback de sucesso usa o Snackbar existente, com fechamento manual e automático em 6 segundos (pausa em foco/hover). Erros que exigem correção permanecem junto ao conteúdo.
 
 ## Telas prioritárias
 
@@ -78,7 +78,7 @@ A fonte de tokens de execução é `apps/web/src/shared/styles/styles.css`, com 
 
 A entrada editorial, botões reutilizáveis, formulário, feedbacks, painel de conta, navegação por âncoras e lista de sessões preservam os fluxos da FND-05. Só áreas disponíveis têm navegação ativa; planejamento, agenda e insights continuam nas fases correspondentes. Metadados de dispositivos conectados são escopo da issue #26.
 
-Bodoni Moda, Manrope e IBM Plex Mono são servidas localmente com fallbacks e licenças SIL OFL 1.1, sem requisições a CDN externa; origens e hashes Git em `apps/web/public/fonts/README.md`. A integração utiliza TTFs originais; otimização WOFF2/subsets é uma oportunidade de melhoria. A imagem oficial do botão Google e sua verificação integral de marca permanecem pendentes; o botão existente mantém o fluxo OAuth e apresentação neutra, sem logo redesenhado.
+Bodoni Moda, Manrope e IBM Plex Mono são servidas localmente com fallbacks e licenças SIL OFL 1.1, sem requisições a CDN externa; origens e hashes Git em `apps/web/public/fonts/README.md`. A integração utiliza TTFs originais; otimização WOFF2/subsets é uma oportunidade de melhoria. O botão Google usa o G oficial desde a [reformulação do planejamento](#reformulação-do-planejamento-dezembro-de-2026).
 
 Contraste calculado (cores sólidas, não auditoria completa): Black Cherry/Porcelain 14,47:1; Morello/Porcelain 8,74:1; texto secundário/Porcelain 7,26:1; texto secundário/Paper 5,95:1; Dusty Rose/Black Cherry 8,49:1; estado sucesso 5,30:1; estado erro 6,89:1; borda #8C7674/Porcelain 4,00:1. A borda também atende 3:1 sobre Paper (3,27:1) e branco (4,24:1).
 
@@ -155,13 +155,9 @@ Reunir Editar, Arquivar/Restaurar e Excluir em menu contextual de três pontos. 
 
 Criação, edição e confirmação de exclusão de áreas abrem em modais nativos (dialog modal), sem deslocar a lista. Fundo inerte, conteúdo rolável em telas pequenas, foco inicial no nome ou em Cancelar para exclusão, retorno ao acionador (ou título quando inexistente) e Escape para cancelar. Não fechar por clique no fundo, para evitar perder alterações, nem permitir cancelamento durante uma mutação pendente. Erros de salvamento permanecem visíveis dentro do formulário; falhas de exclusão retornam à lista com erro. Manter confirmação nominal, contratos, proteção de concorrência e Snackbar de sucesso.
 
-Na próxima revisão da conta, incluir o ícone G oficial à esquerda do nome Google em Métodos de entrada, com asset local aprovado nas [diretrizes de marca do Google](https://developers.google.com/identity/branding-guidelines). Não desenhar uma versão própria nem carregar recursos de terceiros durante a navegação autenticada.
-
-
 ### Projetos — PLN-02
 
-Projetos passa a ser a entrada do shell autenticado. Cards padrão e alternativa de lista, filtro de área (inclusive sem área) e status; arquivados aparecem somente por filtro explícito. Card e detalhe apresentam status textual, título, cor efetiva como marcador, área e fronteiras civis. Nome abre detalhe; ações Editar/Arquivar/Restaurar no detalhe. Criação e edição em Modal existente com campos opcionais, seletor de período próprio com campos alinhados, calendário em estilo Cherry, precisão mês aproximado/dia exato e opção de limpar datas (início previsto não permite dias ou meses anteriores à data atual no fuso da conta; preservar início histórico já cadastrado até que seja alterado), seletor de prioridade com opções e marcadores coloridos, paleta compartilhada com Áreas (cor própria ou herança); estados vazios, carregando e erro. Arquivamento confirma pelo nome e informa quantidade de sessões futuras ou em andamento, sem cancelá-las. Restauração exige seleção de estado. Gerenciamento de áreas acessível pela navegação e botão Gerenciar áreas. Não exibir planos, tarefas, progresso, estimativas ou calendário fictícios antes de seus módulos. A escolha inicial de cards é uma decisão de UX revisável pela mantenedora.
-
+Projetos passa a ser a entrada do shell autenticado. Lista padrão e alternativa de cards, filtro de área (inclusive sem área) e status; arquivados aparecem somente por filtro explícito. Card e detalhe apresentam status textual, título, cor efetiva como marcador, área e fronteiras civis. Nome abre detalhe; ações Editar/Arquivar/Restaurar no detalhe. Criação e edição em Modal existente com campos opcionais, seletor de período próprio com campos alinhados, calendário em estilo Cherry, precisão mês aproximado/dia exato e opção de limpar datas (início previsto não permite dias ou meses anteriores à data atual no fuso da conta; preservar início histórico já cadastrado até que seja alterado), seletor de prioridade com opções e marcadores coloridos, paleta compartilhada com Áreas (cor própria ou herança); estados vazios, carregando e erro. Arquivamento confirma pelo nome e informa quantidade de sessões futuras ou em andamento, sem cancelá-las. Restauração exige seleção de estado. Gerenciamento de áreas acessível pela navegação e botão Gerenciar áreas. Não exibir planos, tarefas, progresso, estimativas ou calendário fictícios antes de seus módulos.
 Erros de operação e validação de período em Áreas e Projetos usam Snackbar temporário (6 segundos, pausa ao passar o cursor ou focar, fechamento manual). Em modais, a notificação fica na camada do próprio modal. Falha de carregamento mantém apenas texto contextual com ação de tentar novamente; não fixa banners de erro na página.
 
 
@@ -178,3 +174,39 @@ Inbox é um item de Planejamento, no menu lateral e no compacto, com a mesma lis
 A lista do plano e da Inbox ganha o seletor "Estado", ao lado do filtro de arquivamento, com "Todos os estados" por padrão: tarefa concluída ou cancelada continua visível, com o estado em texto. Tarefa arquivada mostra os dois ("Arquivada · Concluída"), porque arquivar não substitui o estado.
 
 O detalhe reúne as ações de estado permitidas em botões secundários, a data de conclusão no fuso da pessoa e o checklist com caixas nativas em linhas de 44px. Marcar um item não fecha o detalhe nem conclui a tarefa. Com a tarefa concluída ou cancelada, as caixas ficam somente para leitura, com a orientação de reabrir. Cancelar sempre pede confirmação; concluir, apenas quando há sessões futuras ou em andamento, informando que permanecem intactas.
+
+## Reformulação do planejamento (dezembro de 2026)
+
+Direção aprovada pela mantenedora a partir do [protótipo](brand/ui-redesign-prototype.html), do [inventário](brand/ui-redesign-feature-inventory.md) e do [plano de implementação](brand/ui-redesign-implementation-plan.md). Onde divergir das seções anteriores de Planning, vale esta. Paleta, fontes, contratos da API e regras de negócio não mudaram.
+
+### Projetos, planos e tarefas
+
+- **Lista como padrão.** Projetos abre em lista, agrupada por status; cards são a alternativa. O título é o link da linha, e o menu de três pontos reúne as ações.
+- **Planos expansíveis.** Dentro do projeto, os planos começam recolhidos e mostram as primeiras 25 tarefas ao expandir. “Ver todas as tarefas” abre a tela do plano.
+- **Estado.** O marcador circular (`StatusGlyph`) sempre acompanha o texto do estado. Uma tarefa pode ser concluída e reaberta pela lista; “Marcar como pendente” devolve para “A fazer” uma tarefa em andamento.
+- **Painel de tarefa.** O detalhe abre ao lado da lista no desktop e ocupa a tela até 760px. Escape fecha, e o foco volta à tarefa.
+- **Captura rápida.** “Nova tarefa” abre um campo na própria lista. Fechar guarda o rascunho, separado por plano e pela Inbox; “Mais detalhes” leva o texto ao formulário completo.
+- **Ordem.** Além da alça e das setas do teclado, o menu oferece “Mover para cima” e “Mover para baixo”. Até 760px a alça não aparece.
+
+### Áreas
+
+Linhas compactas com até três projetos de cada área e “e mais N”, que abre Projetos já filtrado. Uma área sem projetos não mostra texto extra.
+
+### Formulários
+
+- **Janela única (`FormDialog`).** Cabeçalho e rodapé fixos, campos roláveis. Ocupa a tela inteira até 760px.
+- **Opções visíveis (`OptionChips`).** Área, status e prioridade são botões de opção nativos, sem lista suspensa. O calendário abre dentro do formulário.
+- **Descarte.** Sair com alterações pergunta “Descartar o que você preencheu?”. Escape de novo continua a edição.
+- **Conflito de edição.** Quando o registro mudou em outro lugar, a janela continua aberta e mostra, campo a campo, o que mudou. A pessoa escolhe entre manter o que escreveu e usar a versão atual; nada é sobrescrito sem escolha. Ao confirmar uma ação sobre uma versão antiga, “Atualizar revisão” ocupa o lugar do botão de confirmar.
+
+### Conta e acesso
+
+- **Três telas:** Visão geral, Métodos de entrada e Dispositivos conectados. São abas no desktop; até 760px, uma lista com “Voltar para Conta”.
+- **Confirmação.** Remover um método e revogar uma sessão sempre perguntam antes.
+- **Novo login.** Quando a API exige uma entrada recente (`REAUTHENTICATION_REQUIRED`), a janela “Entre novamente para continuar” oferece só os métodos da conta. A ação fica até 15 minutos em `localStorage`, com o identificador do usuário e sem token. Depois do login ela volta como a mesma confirmação, nunca executada. Outra conta, prazo vencido ou registro inválido descartam a ação. Para vincular um método, o foco volta ao botão.
+- **G do Google.** `apps/web/src/assets/google-g.png` é o arquivo publicado nas [diretrizes de marca do Google](https://developers.google.com/identity/branding-guidelines), sem alteração, exibido a 20px sobre fundo branco. Não redesenhar, recolorir nem carregar de terceiros. A verificação de marca pelo Google continua sendo pré-requisito do lançamento.
+- **Nome.** Os textos do aplicativo dizem “o Cherry”. O e-mail de entrada ainda diz “a Cherry” ([TD-008](technical-debt.md)).
+
+### Carregamento, erro e vazio
+
+`LoadState` atende Projetos, planos, tarefas, Inbox e Áreas. O carregamento é anunciado uma vez, e as linhas de espera ficam ocultas para leitores de tela e param com `prefers-reduced-motion`. A falha usa `role="alert"` e “Tentar novamente”. Listas vazias dizem o próximo passo e distinguem “ainda não há nada” de “nenhum resultado com estes filtros”.
