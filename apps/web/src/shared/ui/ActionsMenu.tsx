@@ -1,0 +1,147 @@
+import { useEffect, useRef, useState } from "react";
+import type { KeyboardEvent } from "react";
+import { Icon } from "./Icon";
+
+export type MenuItem = {
+  label: string;
+  ariaLabel: string;
+  onSelect: () => void;
+  tone?: "danger";
+  disabled?: boolean;
+};
+
+export function ActionsMenu({
+  id,
+  triggerId,
+  label,
+  menuLabel,
+  disabled,
+  items,
+}: {
+  id: string;
+  triggerId: string;
+  label: string;
+  menuLabel: string;
+  disabled: boolean;
+  items: MenuItem[];
+}) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const visible = open && !disabled;
+
+  useEffect(() => {
+    if (!visible) return;
+    menu.current
+      ?.querySelector<HTMLButtonElement>("button:not(:disabled)")
+      ?.focus();
+    function outside(event: PointerEvent) {
+      if (event.target instanceof Node && !root.current?.contains(event.target))
+        setOpen(false);
+    }
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [visible]);
+
+  function close() {
+    setOpen(false);
+    trigger.current?.focus();
+  }
+
+  function navigate(event: KeyboardEvent<HTMLDivElement>) {
+    if (!visible) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      close();
+      return;
+    }
+    const options = Array.from(
+      menu.current?.querySelectorAll<HTMLButtonElement>(
+        "button:not(:disabled)",
+      ) ?? [],
+    );
+    const index = options.findIndex((item) => item === document.activeElement);
+    let next: number;
+    switch (event.key) {
+      case "ArrowDown":
+        next = (index + 1) % options.length;
+        break;
+      case "ArrowUp":
+        next = (Math.max(index, 0) + options.length - 1) % options.length;
+        break;
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = options.length - 1;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    options[next]?.focus();
+  }
+
+  return (
+    <div
+      ref={root}
+      className="cherry-area-menu"
+      onKeyDown={navigate}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+    >
+      <button
+        ref={trigger}
+        id={triggerId}
+        type="button"
+        className="cherry-area-menu-trigger"
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={visible}
+        aria-controls={visible ? id : undefined}
+        title="Mais opções"
+        disabled={disabled}
+        onClick={() => setOpen(!visible)}
+        onKeyDown={(event) => {
+          if (!visible && event.key === "ArrowDown") {
+            event.preventDefault();
+            setOpen(true);
+          }
+        }}
+      >
+        <Icon name="more" />
+      </button>
+      {visible && (
+        <div
+          id={id}
+          ref={menu}
+          className="cherry-area-menu-popover"
+          role="menu"
+          aria-label={menuLabel}
+        >
+          {items.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              className={
+                item.tone === "danger" ? "cherry-area-menu-delete" : undefined
+              }
+              aria-label={item.ariaLabel}
+              disabled={item.disabled}
+              onClick={() => {
+                close();
+                item.onSelect();
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

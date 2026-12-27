@@ -36,6 +36,9 @@
   --text-secondary: #5b514d;
   --control-border: #8c7674;
   --panel: #ffffff;
+  --surface-hover: #f4efe8;
+  --surface-selected: #f1e6e4;
+  --line-strong: #d8ccc1;
   --action: var(--brand-700);
   --action-hover: var(--brand-900);
   --on-action: var(--surface-100);
@@ -775,6 +778,68 @@ body {
   }
 }
 
+.cherry-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+/* Status glyph: the concentric circles of the brand; text always follows it. */
+.cherry-glyph {
+  position: relative;
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border: 1.5px solid var(--control-border);
+  border-radius: 50%;
+}
+
+.cherry-glyph::after {
+  position: absolute;
+}
+
+.cherry-glyph[data-tone="progress"] {
+  border-color: var(--warning-text);
+}
+
+.cherry-glyph[data-tone="progress"]::after {
+  inset: 2.5px;
+  border-radius: 50%;
+  background: var(--warning-text);
+  content: "";
+}
+
+.cherry-glyph[data-tone="done"] {
+  border-color: var(--success-text);
+  background: var(--success-text);
+}
+
+.cherry-glyph[data-tone="done"]::after {
+  top: 1.5px;
+  left: 4px;
+  width: 4px;
+  height: 7px;
+  border: solid var(--panel);
+  border-width: 0 1.6px 1.6px 0;
+  transform: rotate(42deg);
+  content: "";
+}
+
+.cherry-glyph[data-tone="cancelled"]::after {
+  top: 5.75px;
+  right: -1px;
+  left: -1px;
+  height: 1.5px;
+  background: var(--control-border);
+  transform: rotate(-45deg);
+  content: "";
+}
+
+.cherry-glyph[data-tone="paused"] {
+  border-style: dashed;
+}
+
 /* Planning areas: use the existing shell and controls. */
 .cherry-areas {
   scroll-margin-top: var(--space-4);
@@ -939,8 +1004,6 @@ body {
   border-radius: 50%;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 25px;
-  line-height: 1;
   cursor: pointer;
   transition:
     opacity var(--transition-fast),
@@ -999,6 +1062,11 @@ body {
 .cherry-area-menu-popover button:hover,
 .cherry-area-menu-popover button:focus-visible {
   background: var(--surface-100);
+}
+
+.cherry-area-menu-popover button:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 .cherry-area-menu-popover .cherry-area-menu-delete {
