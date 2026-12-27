@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   canTransition,
   encodeOccurrenceCursor,
+  readChecklistMark,
   readOccurrencePatch,
   readOccurrenceQuery,
 } from "../dist/planning/occurrences/occurrence-contract.js";
@@ -52,6 +53,20 @@ test("occurrence patches are versioned and review sessions only when closing", (
     { version: 1, status: "DONE", ownerId: ID },
   ])
     assert.throws(() => readOccurrencePatch(body));
+});
+
+test("checklist marks require a version and an explicit boolean", () => {
+  assert.deepEqual(readChecklistMark({ version: 3, isDone: false }), {
+    version: 3,
+    isDone: false,
+  });
+  for (const body of [
+    { version: 1 },
+    { isDone: true },
+    { version: 1, isDone: "true" },
+    { version: 1, isDone: true, status: "DONE" },
+  ])
+    assert.throws(() => readChecklistMark(body));
 });
 
 test("occurrence queries separate archiving from status and scope their cursor", () => {

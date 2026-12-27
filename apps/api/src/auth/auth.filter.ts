@@ -33,6 +33,7 @@ export class AuthExceptionFilter implements ExceptionFilter {
         "PLAN_HAS_TASKS",
         "CHECKLIST_ITEM_HAS_HISTORY",
         "INVALID_OCCURRENCE_TRANSITION",
+        "OCCURRENCE_CLOSED",
       ]);
       response.status(statusCode).json({
         statusCode,

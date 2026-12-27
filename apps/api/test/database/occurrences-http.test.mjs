@@ -313,6 +313,79 @@ test("occurrence HTTP contract enforces ownership, transitions and history", asy
   );
 
   await t.test(
+    "checklist marks belong to each occurrence and never complete it",
+    async () => {
+      const task = await post("/tasks", {
+        title: "Checklist",
+        checklist: [{ label: "A" }, { label: "B" }],
+      });
+      const other = await post("/tasks", {
+        title: "Other",
+        checklist: [{ label: "Elsewhere" }],
+      });
+      const { id } = task.occurrence;
+      const [a, b] = task.checklist;
+      const mark = (occurrenceId, itemId, body, cookie = alice.cookie) =>
+        call(
+          `/occurrences/${occurrenceId}/checklist/${itemId}`,
+          "PATCH",
+          cookie,
+          body,
+        );
+      const marks = async (occurrenceId) =>
+        (await get(occurrenceId)).checklist.map(({ isDone }) => isDone);
+      assert.deepEqual(task.occurrence.checklist, [
+        { id: a.id, isDone: false },
+        { id: b.id, isDone: false },
+      ]);
+      const second = await prisma.taskOccurrence.create({
+        data: {
+          ownerId: alice.id,
+          taskId: task.id,
+          recurrenceKey: "2028-01-01",
+        },
+      });
+
+      for (const [index, item] of [a, b].entries())
+        assert.equal(
+          (await mark(id, item.id, { version: index + 1, isDone: true }))
+            .status,
+          200,
+        );
+      const full = await get(id);
+      assert.deepEqual(await marks(id), [true, true]);
+      assert.deepEqual(await marks(second.id), [false, false]);
+      assert.equal(full.status, "TODO");
+      assert.equal(full.completedAt, null);
+      assert.equal(full.version, 3);
+      assert.deepEqual(await history(id), []);
+
+      for (const response of [
+        await mark(id, other.checklist[0].id, { version: 3, isDone: true }),
+        await mark(id, a.id, { version: 3, isDone: false }, bob.cookie),
+      ])
+        assert.equal(response.status, 404);
+      const race = await Promise.all(
+        [a, b].map((item) => mark(id, item.id, { version: 3, isDone: false })),
+      );
+      assert.deepEqual(race.map(({ status }) => status).sort(), [200, 409]);
+      assert.equal((await marks(id)).filter(Boolean).length, 1);
+
+      const before = await marks(id);
+      for (const status of ["DONE", "CANCELLED"]) {
+        const closed = await move(id, status);
+        await refused(
+          await mark(id, a.id, { version: closed.version, isDone: true }),
+          "OCCURRENCE_CLOSED",
+        );
+        assert.deepEqual(await marks(id), before);
+        await move(id, "TODO");
+      }
+      assert.deepEqual(await marks(second.id), [false, false]);
+    },
+  );
+
+  await t.test(
     "archiving a task and cancelling its occurrence stay independent",
     async () => {
       const parent = await post(`/projects/${project.id}/plans`, {

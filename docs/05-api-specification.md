@@ -131,7 +131,7 @@ Contrato de tarefa preserva actionPlanId opcional (Inbox), estimateMinutes intei
 | GET | /tasks/:id | TaskDto e `futureSessions` para revisão de impacto |
 | PATCH | /tasks/:id | `{version,title?,notes?,dueDate?,priority?,estimateMinutes?,checklist?,archived?,expectedFutureSessions?}`; 200 com TaskDto, incremento de versão |
 
-TaskDto: id, actionPlanId, title, notes, dueDate (YYYY-MM-DD ou null), priority, estimateMinutes, archivedAt, checklist (`[{id,label,position}]`), occurrence (`{id,status,dueDate,completedAt,version}` da ocorrência `single`, ou null em tarefa recorrente), createdAt, updatedAt e version. Não expõe ownerId. Título até 120, notas até 10000, estimativa inteira positiva; checklist até 50 itens de 200 caracteres. Prazo aceita somente dia exato.
+TaskDto: id, actionPlanId, title, notes, dueDate (YYYY-MM-DD ou null), priority, estimateMinutes, archivedAt, checklist (`[{id,label,position}]`), occurrence (`{id,status,dueDate,completedAt,version,checklist}` da ocorrência `single`, ou null em tarefa recorrente), createdAt, updatedAt e version. Não expõe ownerId. Título até 120, notas até 10000, estimativa inteira positiva; checklist até 50 itens de 200 caracteres. Prazo aceita somente dia exato.
 
 Criação grava tarefa, ocorrência `single` e checklist na mesma transação; falha reverte tudo. Editar preserva os identificadores. Alterar o prazo atualiza a ocorrência `single` enquanto TODO ou IN_PROGRESS; ocorrência concluída ou cancelada mantém o próprio prazo. No PATCH, `checklist` é a lista completa na ordem desejada: item com `id` é mantido, sem `id` é criado e ausente é removido; `id` de outra tarefa retorna 404. Item marcado em alguma ocorrência não pode ser removido: 409 com `message: "CHECKLIST_ITEM_HAS_HISTORY"`, sem alteração parcial.
 
@@ -144,8 +144,9 @@ Arquivar (`archived: true`) segue a política de Projetos e Planos: com sessões
 | GET | /occurrences | query `actionPlanId` obrigatório (UUID ou `null` para Inbox), state=active (padrão)/archived/all, status=all (padrão)/TODO/IN_PROGRESS/DONE/CANCELLED, limit 25/100 e cursor vinculado a todos os filtros; 200 `{items,nextCursor}`, mais recentes primeiro |
 | GET | /occurrences/:id | OccurrenceItemDto e `futureSessions` da própria ocorrência |
 | PATCH | /occurrences/:id | `{version,status,expectedFutureSessions?}`; 200 com OccurrenceItemDto, incremento de versão |
+| PATCH | /occurrences/:id/checklist/:itemId | `{version,isDone}`; 200 com OccurrenceItemDto, incremento da versão da ocorrência |
 
-OccurrenceItemDto: id, status, dueDate, completedAt, version e `task`, com os campos de TaskDto exceto `occurrence`. `state` filtra o arquivamento da tarefa e `status` o estado da ocorrência; são independentes, e nenhum altera o outro.
+OccurrenceItemDto: id, status, dueDate, completedAt, version, checklist (`[{id,isDone}]`, um por item da tarefa) e `task`, com os campos de TaskDto exceto `occurrence`. `state` filtra o arquivamento da tarefa e `status` o estado da ocorrência; são independentes, e nenhum altera o outro.
 
 | De | Para |
 | --- | --- |
@@ -155,6 +156,8 @@ OccurrenceItemDto: id, status, dueDate, completedAt, version e `task`, com os ca
 | CANCELLED | TODO |
 
 Outra transição, inclusive repetir o estado, retorna 409 com `message: "INVALID_OCCURRENCE_TRANSITION"`. `completedAt` é definido pelo servidor ao concluir e limpo ao reabrir; enviá-lo retorna 400. Estado e linha de histórico são gravados na mesma transação. Concluir ou cancelar com sessões SCHEDULED de término futuro exige `expectedFutureSessions` igual à contagem atual (409 em ausência ou divergência); o campo não é aceito nas demais transições. Nenhuma sessão é cancelada ou alterada. A `version` é a da ocorrência, não a da tarefa. Tarefa, plano ou projeto arquivado permite consultas e bloqueia mudanças com 409; ocorrência alheia ou inexistente retorna 404. O histórico não é exposto por endpoint nesta entrega.
+
+A marcação do checklist pertence à ocorrência e só é aceita em TODO ou IN_PROGRESS; concluída ou cancelada retorna 409 com `message: "OCCURRENCE_CLOSED"` e mantém as marcações. Item de outra tarefa retorna 404. Marcar todos os itens não conclui a ocorrência, e concluir não exige nem altera marcações.
 
 ## Exemplo — criar tarefa
 

@@ -34,7 +34,7 @@ function dto({ occurrences, ...fields }: TaskRow) {
   const occurrence = occurrences[0];
   return {
     ...taskFieldsDto(fields),
-    occurrence: occurrence ? occurrenceDto(occurrence) : null,
+    occurrence: occurrence ? occurrenceDto(occurrence, fields.checklist) : null,
   };
 }
 

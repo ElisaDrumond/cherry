@@ -10,6 +10,7 @@ import {
 import type { AuthenticatedRequest } from "../../auth/auth.guard";
 import {
   occurrenceId,
+  readChecklistMark,
   readOccurrencePatch,
   readOccurrenceQuery,
 } from "./occurrence-contract";
@@ -39,6 +40,21 @@ export class OccurrencesController {
       request.userId,
       occurrenceId(id),
       readOccurrencePatch(body),
+    );
+  }
+
+  @Patch(":id/checklist/:itemId")
+  mark(
+    @Req() request: AuthenticatedRequest,
+    @Param("id") id: string,
+    @Param("itemId") itemId: string,
+    @Body() body: unknown,
+  ) {
+    return this.occurrences.mark(
+      request.userId,
+      occurrenceId(id),
+      occurrenceId(itemId),
+      readChecklistMark(body),
     );
   }
 }

@@ -9,6 +9,7 @@ export const occurrenceSelect = {
   dueDate: true,
   completedAt: true,
   version: true,
+  checklist: { where: { isDone: true }, select: { checklistItemId: true } },
 } satisfies Prisma.TaskOccurrenceSelect;
 
 export const taskFieldsSelect = {
@@ -42,6 +43,15 @@ export function taskFieldsDto(row: TaskFieldsRow) {
   return { ...row, dueDate: day(row.dueDate) };
 }
 
-export function occurrenceDto(row: OccurrenceRow) {
-  return { ...row, dueDate: day(row.dueDate) };
+// Items belong to the task; their marks belong to each occurrence.
+export function occurrenceDto(
+  row: OccurrenceRow,
+  items: TaskFieldsRow["checklist"],
+) {
+  const done = new Set(row.checklist.map((state) => state.checklistItemId));
+  return {
+    ...row,
+    dueDate: day(row.dueDate),
+    checklist: items.map(({ id }) => ({ id, isDone: done.has(id) })),
+  };
 }

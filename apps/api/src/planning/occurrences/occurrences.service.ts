@@ -17,7 +17,11 @@ import {
   encodeOccurrenceCursor,
   isClosed,
 } from "./occurrence-contract";
-import type { OccurrencePatch, OccurrenceQuery } from "./occurrence-contract";
+import type {
+  ChecklistMark,
+  OccurrencePatch,
+  OccurrenceQuery,
+} from "./occurrence-contract";
 
 const itemSelect = {
   ...occurrenceSelect,
@@ -27,9 +31,12 @@ const itemSelect = {
 type ItemRow = Prisma.TaskOccurrenceGetPayload<{ select: typeof itemSelect }>;
 
 function dto(row: ItemRow) {
-  const { id, status, dueDate, completedAt, version, task } = row;
+  const { id, status, dueDate, completedAt, version, checklist, task } = row;
   return {
-    ...occurrenceDto({ id, status, dueDate, completedAt, version }),
+    ...occurrenceDto(
+      { id, status, dueDate, completedAt, version, checklist },
+      task.checklist,
+    ),
     task: taskFieldsDto(task),
   };
 }
@@ -158,6 +165,41 @@ export class OccurrencesService {
           toStatus: status,
           occurredAt,
         },
+      });
+      return dto(await this.require(tx, ownerId, id));
+    });
+  }
+
+  // Marks share the occurrence version and never change its status.
+  mark(ownerId: string, id: string, itemId: string, input: ChecklistMark) {
+    const { version, isDone } = input;
+    return this.prisma.$transaction(async (tx) => {
+      const current = await this.requireWritable(tx, ownerId, id, version);
+      const { id: taskId, checklist } = current.task;
+      if (!checklist.some((item) => item.id === itemId))
+        throw new NotFoundException();
+      if (isClosed(current.status))
+        throw new ConflictException("OCCURRENCE_CLOSED");
+      const changed = await tx.taskOccurrence.updateMany({
+        where: { ownerId, id, version },
+        data: { version: { increment: 1 } },
+      });
+      if (changed.count !== 1) throw new ConflictException();
+      await tx.checklistItemState.upsert({
+        where: {
+          occurrenceId_checklistItemId: {
+            occurrenceId: id,
+            checklistItemId: itemId,
+          },
+        },
+        create: {
+          ownerId,
+          taskId,
+          occurrenceId: id,
+          checklistItemId: itemId,
+          isDone,
+        },
+        update: { isDone, version: { increment: 1 } },
       });
       return dto(await this.require(tx, ownerId, id));
     });

@@ -17,6 +17,8 @@ export type OccurrencePatch = {
   expectedFutureSessions?: number;
 };
 
+export type ChecklistMark = { version: number; isDone: boolean };
+
 const TRANSITIONS: Record<OccurrenceStatus, readonly OccurrenceStatus[]> = {
   TODO: ["IN_PROGRESS", "DONE", "CANCELLED"],
   IN_PROGRESS: ["TODO", "DONE", "CANCELLED"],
@@ -52,6 +54,12 @@ export function readOccurrencePatch(body: unknown): OccurrencePatch {
     patch.expectedFutureSessions = integer(data.expectedFutureSessions, 0);
   }
   return patch;
+}
+
+export function readChecklistMark(body: unknown): ChecklistMark {
+  const data = record(body, ["version", "isDone"]);
+  if (typeof data.isDone !== "boolean") throw new BadRequestException();
+  return { version: integer(data.version, 1), isDone: data.isDone };
 }
 
 // The status prefix keeps a cursor bound to the filter that produced it.
