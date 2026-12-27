@@ -156,10 +156,10 @@ export async function verifyActionPlans({
     await evaluate("matchMedia('(hover: hover) and (pointer: fine)').matches")
   )
     await waitFor(
-      "getComputedStyle(document.querySelector('.cherry-plan-record .cherry-area-menu-trigger')).opacity === '0'",
+      "getComputedStyle(document.querySelector('.cherry-plan .cherry-area-menu-trigger')).opacity === '0'",
     );
   const points = await evaluate(
-    `(() => { const from = document.querySelector('[aria-label="Reordenar Segunda etapa"]').getBoundingClientRect(); const to = document.querySelector('.cherry-plan-record').getBoundingClientRect(); return { x: from.x + from.width / 2, y: from.y + from.height / 2, tx: to.x + 22, ty: to.y + to.height / 4 }; })()`,
+    `(() => { const from = document.querySelector('[aria-label="Reordenar Segunda etapa"]').getBoundingClientRect(); const to = document.querySelector('.cherry-plan').getBoundingClientRect(); return { x: from.x + from.width / 2, y: from.y + from.height / 2, tx: to.x + 22, ty: to.y + to.height / 4 }; })()`,
   );
   await command("Input.dispatchMouseEvent", {
     type: "mouseMoved",
@@ -167,7 +167,7 @@ export async function verifyActionPlans({
     y: points.ty,
   });
   await waitFor(
-    "getComputedStyle(document.querySelector('.cherry-plan-record .cherry-area-menu-trigger')).opacity === '1'",
+    "getComputedStyle(document.querySelector('.cherry-plan .cherry-area-menu-trigger')).opacity === '1'",
   );
   await command("Input.dispatchMouseEvent", {
     type: "mouseMoved",
@@ -183,7 +183,7 @@ export async function verifyActionPlans({
     y: points.y,
   });
   await waitFor(
-    "Boolean(document.querySelector('.cherry-plan-record[data-dragging]'))",
+    "Boolean(document.querySelector('.cherry-plan[data-dragging]'))",
   );
   await command("Input.dispatchMouseEvent", {
     type: "mouseMoved",
@@ -193,7 +193,7 @@ export async function verifyActionPlans({
     y: points.ty,
   });
   await waitFor(
-    "Boolean(document.querySelector('.cherry-plan-record[data-drop=before]'))",
+    "Boolean(document.querySelector('.cherry-plan[data-drop=before]'))",
   );
   await command("Input.dispatchMouseEvent", {
     type: "mouseReleased",
@@ -225,6 +225,28 @@ export async function verifyActionPlans({
   await waitFor(
     "document.activeElement?.getAttribute('aria-label') === 'Reordenar Segunda etapa'",
   );
+  // The menu moves a plan without dragging and keeps focus on its row.
+  await recordAction("Segunda etapa", "Mover", "para cima");
+  await listReady();
+  assert.deepEqual(await titles(), ["Segunda etapa", "Plano de estudo"]);
+  await waitFor(
+    "document.activeElement?.getAttribute('aria-label') === 'Opções de Segunda etapa'",
+  );
+  await recordAction("Segunda etapa", "Mover", "para baixo");
+  await listReady();
+  assert.deepEqual(await titles(), ["Plano de estudo", "Segunda etapa"]);
+  // Expanding shows the tasks in place; collapsing hides them again.
+  const expanded = `document.querySelector('#plan-tasks-${plan.id}')`;
+  await evaluate(`document.querySelector('#plan-toggle-${plan.id}').click()`);
+  await waitFor(
+    `${expanded}?.textContent.includes('Nenhuma tarefa neste plano ainda.')`,
+  );
+  await click("Expandir tudo");
+  await waitFor(
+    "document.querySelectorAll('.cherry-plan-tasks:not([hidden])').length === 2",
+  );
+  await click("Recolher tudo");
+  await waitFor(`${expanded}.hidden`);
   // Keyboard menu opens, cycles and returns focus with Escape.
   await evaluate(
     "document.querySelector('[aria-label=\"Opções de Plano de estudo\"]').focus()",
@@ -242,7 +264,7 @@ export async function verifyActionPlans({
     windowsVirtualKeyCode: 40,
   });
   await waitFor(
-    "document.activeElement?.getAttribute('aria-label') === 'Editar Plano de estudo'",
+    "document.activeElement?.getAttribute('aria-label') === 'Mover Plano de estudo para baixo'",
   );
   assert.equal(
     await evaluate(
@@ -373,7 +395,7 @@ export async function verifyActionPlans({
   assert.deepEqual(await titles(), ["Segunda etapa", "Plano de estudo"]);
   assert.equal(
     await evaluate(
-      "document.querySelectorAll('.cherry-plan-record')[1].querySelector('[data-status]').textContent",
+      "document.querySelectorAll('.cherry-plan')[1].querySelector('.cherry-state').textContent",
     ),
     "Pausado",
   );
@@ -511,7 +533,7 @@ export async function verifyActionPlans({
     "document.querySelector('[aria-label=\"Opções de Segunda etapa\"]').scrollIntoView({ block: 'center' })",
   );
   await waitFor(
-    "getComputedStyle(document.querySelector('.cherry-plan-record .cherry-area-menu-trigger')).opacity === '1'",
+    "getComputedStyle(document.querySelector('.cherry-plan .cherry-area-menu-trigger')).opacity === '1'",
   );
   assert.equal(
     await evaluate("document.documentElement.scrollWidth <= innerWidth"),
@@ -551,15 +573,17 @@ export async function verifyActionPlans({
     "document.querySelector('[aria-label=\"Ver plano Segunda etapa\"]').click()",
   );
   await waitFor("Boolean(document.querySelector('#action-plan-detail'))");
-  await waitFor("Boolean(document.querySelector('#tasks [aria-busy=false]'))");
+  await waitFor(
+    "Boolean(document.querySelector('.cherry-tasks [aria-busy=false]'))",
+  );
   assert.equal(
     await evaluate(
-      "document.querySelectorAll('#project-action-plans .cherry-area-menu-trigger').length",
+      "document.querySelectorAll('#planning-projects .cherry-area-menu-trigger').length",
     ),
     0,
   );
   assert.equal(
-    await evaluate("document.querySelector('#new-task-button').disabled"),
+    await evaluate("document.querySelector('[id^=new-task-button-]').disabled"),
     true,
   );
   await click("Voltar para Projeto de teste");

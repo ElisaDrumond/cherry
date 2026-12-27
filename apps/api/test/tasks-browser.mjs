@@ -37,7 +37,7 @@ export async function verifyTasks({
   };
   const ready = () =>
     waitFor(
-      "!document.querySelector('dialog:modal') && Boolean(document.querySelector('#tasks [aria-busy=false]')) && document.querySelector('#new-task-button')?.disabled === false",
+      "!document.querySelector('dialog:modal') && Boolean(document.querySelector('.cherry-tasks [aria-busy=false]')) && document.querySelector('[id^=new-task-button-]')?.disabled === false",
     );
   const type = (text) => command("Input.insertText", { text });
   const fits = async (label) =>
@@ -50,7 +50,7 @@ export async function verifyTasks({
     );
   const titles = () =>
     evaluate(
-      "Array.from(document.querySelectorAll('#tasks .cherry-plan-name')).map(item => item.textContent)",
+      "Array.from(document.querySelectorAll('.cherry-tasks .cherry-plan-name')).map(item => item.textContent)",
     );
 
   await viewport(1200, false);
@@ -59,7 +59,7 @@ export async function verifyTasks({
   );
   await ready();
   assert.match(
-    await evaluate("document.querySelector('#tasks').textContent"),
+    await evaluate("document.querySelector('.cherry-tasks').textContent"),
     /Nenhuma tarefa ainda/,
   );
 
@@ -108,7 +108,7 @@ export async function verifyTasks({
   await ready();
   assert.deepEqual(await titles(), ["Marcar aula"]);
   const row = await evaluate(
-    "document.querySelector('#tasks [data-task-id]').textContent",
+    "document.querySelector('.cherry-tasks [data-task-id]').textContent",
   );
   for (const text of ["A fazer", "15 min", "Checklist: 2 itens", "Alta"])
     assert.ok(row.includes(text), text);
@@ -199,7 +199,7 @@ export async function verifyTasks({
     await prisma.session.findUniqueOrThrow({ where: { id: session.id } }),
     session,
   );
-  await selectOption(command, "task-filter", "archived");
+  await selectOption(command, `task-filter-${plan.id}`, "archived");
   await ready();
   assert.deepEqual(await titles(), ["Marcar aula experimental"]);
   await evaluate(
@@ -212,10 +212,10 @@ export async function verifyTasks({
   await press("ArrowDown", 40);
   await press("Enter", 13);
   await waitFor(
-    "document.querySelector('#tasks')?.textContent.includes('Nenhuma tarefa arquivada')",
+    "document.querySelector('.cherry-tasks')?.textContent.includes('Nenhuma tarefa arquivada')",
   );
   assert.equal((await load()).archivedAt, null);
-  await selectOption(command, "task-filter", "active");
+  await selectOption(command, `task-filter-${plan.id}`, "active");
   await ready();
   assert.deepEqual(await titles(), ["Marcar aula experimental"]);
 
@@ -238,7 +238,7 @@ export async function verifyTasks({
   };
   const chip = () =>
     evaluate(
-      "document.querySelector('#tasks [data-task-id] .cherry-project-status').textContent",
+      "document.querySelector('.cherry-tasks [data-task-id] .cherry-project-status').textContent",
     );
   await openTask("Marcar aula experimental");
   for (const index of [0, 1]) {
@@ -272,10 +272,10 @@ export async function verifyTasks({
     await prisma.session.findUniqueOrThrow({ where: { id: session.id } }),
     session,
   );
-  await selectOption(command, "task-status-filter", "TODO");
+  await selectOption(command, `task-status-filter-${plan.id}`, "TODO");
   await ready();
   assert.deepEqual(await titles(), []);
-  await selectOption(command, "task-status-filter", "DONE");
+  await selectOption(command, `task-status-filter-${plan.id}`, "DONE");
   await ready();
   assert.deepEqual(await titles(), ["Marcar aula experimental"]);
   await openTask("Marcar aula experimental");
@@ -288,7 +288,7 @@ export async function verifyTasks({
   await click("Reabrir");
   await ready();
   assert.deepEqual(await titles(), []);
-  await selectOption(command, "task-status-filter", "all");
+  await selectOption(command, `task-status-filter-${plan.id}`, "all");
   await ready();
   assert.equal(await chip(), "A fazer");
   const reopened = await occurrence();

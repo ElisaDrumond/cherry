@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes } from "react";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "secondary" | "google";
+  variant?: "primary" | "secondary" | "quiet" | "google";
   fullWidth?: boolean;
   blocked?: boolean;
   busy?: boolean;

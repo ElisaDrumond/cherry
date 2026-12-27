@@ -61,6 +61,7 @@ export function ProjectDetailView({
   onProjectStale,
   openPlan,
   setOpenPlan,
+  planActionsSlot,
 }: {
   state: ReturnType<typeof useProjects>;
   timezone: string;
@@ -70,6 +71,7 @@ export function ProjectDetailView({
   onProjectStale: () => void;
   openPlan: ActionPlanDetail | null;
   setOpenPlan: (plan: ActionPlanDetail | null) => void;
+  planActionsSlot: HTMLElement | null;
 }) {
   const detail = state.detail;
   return (
@@ -99,6 +101,7 @@ export function ProjectDetailView({
             onProjectStale={onProjectStale}
             openPlan={openPlan}
             setOpenPlan={setOpenPlan}
+            actionsSlot={planActionsSlot}
           />
         </>
       )}

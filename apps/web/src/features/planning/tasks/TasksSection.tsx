@@ -36,6 +36,8 @@ export function TasksSection({
   const [modal, setModal] = useState<TaskModal | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const focusTarget = useRef<string | null>(null);
+  // Several plans may be open at once, so every id carries its scope.
+  const scope = actionPlanId ?? "inbox";
   const readOnly = readOnlyReason !== "";
   const disabled = busy || state.pending || state.loading || modal !== null;
 
@@ -99,73 +101,68 @@ export function TasksSection({
 
   return (
     <section
-      id="tasks"
-      className="cherry-stack cherry-plans"
-      aria-labelledby="tasks-title"
+      id={`tasks-${scope}`}
+      className="cherry-stack cherry-tasks"
+      aria-labelledby={`tasks-title-${scope}`}
     >
-      <div className="cherry-project-card-header">
-        <h2
-          id="tasks-title"
-          ref={title}
-          tabIndex={-1}
-          className="cherry-subheading"
-        >
+      <div className="cherry-section-head">
+        <h2 id={`tasks-title-${scope}`} ref={title} tabIndex={-1}>
           Tarefas
         </h2>
         <Button
-          id="new-task-button"
+          id={`new-task-button-${scope}`}
           disabled={disabled || readOnly || Boolean(state.loadError)}
           onClick={() => {
             state.clearError();
-            focusTarget.current = "new-task-button";
+            focusTarget.current = `new-task-button-${scope}`;
             setModal({ kind: "create" });
           }}
         >
           Nova tarefa
         </Button>
       </div>
-      {readOnly && <p className="cherry-muted">{readOnlyReason}</p>}
-      <div className="cherry-task-filters">
-        <div className="cherry-area-field cherry-plan-filter">
-          <label htmlFor="task-filter">Mostrar tarefas</label>
-          <select
-            id="task-filter"
-            className="cherry-input"
-            value={state.filter}
-            disabled={state.pending || busy || modal !== null}
-            onChange={(event) =>
-              state.changeFilter(
-                event.target.value === "archived" ? "archived" : "active",
-              )
-            }
-          >
-            <option value="active">Não arquivadas</option>
-            <option value="archived">Arquivadas</option>
-          </select>
-        </div>
-        <div className="cherry-area-field cherry-plan-filter">
-          <label htmlFor="task-status-filter">Estado</label>
-          <select
-            id="task-status-filter"
-            className="cherry-input"
-            value={state.statusFilter}
-            disabled={state.pending || busy || modal !== null}
-            onChange={(event) =>
-              state.changeStatusFilter(
-                OCCURRENCE_STATUSES.find(
-                  (status) => status === event.target.value,
-                ) ?? "all",
-              )
-            }
-          >
-            <option value="all">Todos os estados</option>
-            {OCCURRENCE_STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {OCCURRENCE_LABELS[status]}
-              </option>
-            ))}
-          </select>
-        </div>
+      {readOnly && <p className="cherry-note">{readOnlyReason}</p>}
+      <div className="cherry-filters">
+        <label className="sr-only" htmlFor={`task-filter-${scope}`}>
+          Mostrar tarefas
+        </label>
+        <select
+          id={`task-filter-${scope}`}
+          className="cherry-select"
+          value={state.filter}
+          disabled={state.pending || busy || modal !== null}
+          onChange={(event) =>
+            state.changeFilter(
+              event.target.value === "archived" ? "archived" : "active",
+            )
+          }
+        >
+          <option value="active">Não arquivadas</option>
+          <option value="archived">Arquivadas</option>
+        </select>
+        <label className="sr-only" htmlFor={`task-status-filter-${scope}`}>
+          Estado
+        </label>
+        <select
+          id={`task-status-filter-${scope}`}
+          className="cherry-select"
+          value={state.statusFilter}
+          disabled={state.pending || busy || modal !== null}
+          onChange={(event) =>
+            state.changeStatusFilter(
+              OCCURRENCE_STATUSES.find(
+                (status) => status === event.target.value,
+              ) ?? "all",
+            )
+          }
+        >
+          <option value="all">Todos os estados</option>
+          {OCCURRENCE_STATUSES.map((status) => (
+            <option key={status} value={status}>
+              {OCCURRENCE_LABELS[status]}
+            </option>
+          ))}
+        </select>
       </div>
       {!modal && (
         <Snackbar

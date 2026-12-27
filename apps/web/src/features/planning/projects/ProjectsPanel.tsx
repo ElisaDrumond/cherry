@@ -33,6 +33,9 @@ export function ProjectsPanel({
   const [restoreStatus, setRestoreStatus] = useState<ProjectStatus | "">("");
   const [confirmation, setConfirmation] = useState("");
   const [openPlan, setOpenPlan] = useState<ActionPlanDetail | null>(null);
+  const [planActionsSlot, setPlanActionsSlot] = useState<HTMLElement | null>(
+    null,
+  );
   const [shownId, setShownId] = useState(projectId);
   // The sidebar may switch projects; nothing of the previous one may remain.
   if (shownId !== projectId) {
@@ -228,6 +231,7 @@ export function ProjectsPanel({
           </Button>
         )}
         {detail && !openPlan && actions(detail)}
+        {openPlan && <div ref={setPlanActionsSlot} />}
       </div>
 
       {!modal && state.error && (
@@ -248,6 +252,7 @@ export function ProjectsPanel({
           onProjectStale={reloadStaleProject}
           openPlan={openPlan}
           setOpenPlan={showPlan}
+          planActionsSlot={planActionsSlot}
         />
       ) : (
         <>

@@ -203,9 +203,11 @@ try {
     evaluate(
       `document.querySelector('.cherry-tabs [data-view=${view}]').click()`,
     );
-  async function recordAction(name, action) {
+  async function recordAction(name, action, detail = "") {
     const trigger = JSON.stringify(`[aria-label="Opções de ${name}"]`);
-    const item = JSON.stringify(`[aria-label="${action} ${name}"]`);
+    const item = JSON.stringify(
+      `[aria-label="${`${action} ${name} ${detail}`.trim()}"]`,
+    );
     await waitFor(
       `document.querySelector(${trigger}) && !document.querySelector(${trigger}).disabled`,
     );

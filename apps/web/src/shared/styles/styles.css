@@ -309,6 +309,20 @@ body {
   background: var(--surface-200);
 }
 
+/* Text-only action beside stronger ones. */
+.cherry-layout--account .cherry-button.cherry-button--quiet {
+  padding-inline: var(--space-2);
+  border-color: transparent;
+  background: transparent;
+  color: var(--brand-700);
+  white-space: nowrap;
+}
+
+.cherry-button--quiet:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--surface-hover);
+}
+
 .cherry-button--google {
   border-color: #747775;
   background: var(--panel);
@@ -1206,7 +1220,8 @@ body {
   .cherry-project-row:focus-within .cherry-area-menu-trigger,
   .cherry-project-card .cherry-area-menu-trigger,
   .cherry-page-head .cherry-area-menu-trigger,
-  .cherry-project-detail .cherry-area-menu-trigger,
+  .cherry-plan-head:hover .cherry-area-menu-trigger,
+  .cherry-plan-head:focus-within .cherry-area-menu-trigger,
   .cherry-area-menu-trigger[aria-expanded="true"] {
     opacity: 1;
   }
@@ -1395,6 +1410,43 @@ body {
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-6);
+}
+
+/* A titled block inside a page, with its actions at the right. */
+.cherry-section-head {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--brand-900);
+}
+
+.cherry-section-head h2 {
+  margin-right: auto;
+  color: var(--brand-900);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 24px;
+}
+
+.cherry-section-head .cherry-button {
+  flex: none;
+}
+
+.cherry-note {
+  padding: 10px 14px;
+  border: 1px solid var(--brand-200);
+  border-radius: 6px;
+  background: var(--surface-selected);
+}
+
+.cherry-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .cherry-page-head > .cherry-button {
@@ -1872,24 +1924,196 @@ body {
 
 /* Project forms use the existing modal and color controls. */
 
-.cherry-project-detail {
-  display: grid;
+/* Plans expand in place; the header is also the drop target. */
+.cherry-plan {
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.cherry-plan[data-dragging] {
+  opacity: 0.6;
+}
+
+.cherry-plan[data-drop="before"] {
+  box-shadow: 0 -2px var(--brand-700);
+}
+
+.cherry-plan[data-drop="after"] {
+  box-shadow: 0 2px var(--brand-700);
+}
+
+.cherry-plan-head {
+  position: relative;
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.cherry-plan-head:hover {
+  background: var(--surface-hover);
+}
+
+.cherry-plan-main {
+  display: flex;
   min-width: 0;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.cherry-plan-head .cherry-plan-name {
+  min-height: 32px;
+  font-size: 15px;
+}
+
+.cherry-plan-facts {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.cherry-plan-facts .cherry-state {
+  width: 96px;
+}
+
+.cherry-plan-head .cherry-area-handle,
+.cherry-plan-toggle {
+  display: grid;
+  width: 20px;
+  height: 32px;
+  flex: none;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-control);
+}
+
+.cherry-plan-toggle {
+  width: 24px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.cherry-plan-toggle:hover {
+  background: var(--surface-200);
+  color: var(--brand-900);
+}
+
+.cherry-plan-toggle .cherry-icon {
+  width: 14px;
+  height: 14px;
+  transition: transform var(--transition-fast);
+}
+
+.cherry-plan-toggle[aria-expanded="true"] .cherry-icon {
+  transform: rotate(90deg);
+}
+
+.cherry-plan-head .cherry-area-menu-trigger {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-control);
+}
+
+.cherry-plan-tasks {
+  padding: 0 0 var(--space-3) 52px;
+}
+
+.cherry-task-row {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
   gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--surface-200);
-  border-radius: var(--radius-panel);
-  background: var(--panel);
+  border-bottom: 1px solid var(--surface-200);
+  overflow-wrap: anywhere;
 }
 
-.cherry-plans {
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--surface-200);
+.cherry-task-row > .cherry-state {
+  margin-left: auto;
 }
 
-.cherry-plan-filter {
-  max-width: 240px;
+@media (hover: hover) and (pointer: fine) {
+  .cherry-plan-head .cherry-area-handle {
+    opacity: 0;
+  }
+
+  .cherry-plan-head:hover .cherry-area-handle,
+  .cherry-plan-head:focus-within .cherry-area-handle {
+    opacity: 1;
+  }
 }
+
+@media (pointer: coarse), (max-width: 760px) {
+  .cherry-plan-head .cherry-area-handle,
+  .cherry-plan-toggle {
+    width: 36px;
+    height: 44px;
+  }
+
+  .cherry-plan-head .cherry-plan-name {
+    min-height: 44px;
+  }
+
+  .cherry-plan-head .cherry-area-menu-trigger {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (max-width: 1240px) {
+  .cherry-plan-facts .cherry-date {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .cherry-section-head {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .cherry-plan-head {
+    min-height: 60px;
+    gap: var(--space-1);
+  }
+
+  /* Without room to drag, the menu moves the plan. */
+  .cherry-plan-head .cherry-area-handle {
+    display: none;
+  }
+
+  .cherry-plan-main {
+    display: block;
+    padding-block: var(--space-1);
+  }
+
+  .cherry-plan-head .cherry-plan-name {
+    min-height: 32px;
+  }
+
+  .cherry-plan-facts {
+    flex-wrap: wrap;
+    gap: 2px var(--space-3);
+  }
+
+  .cherry-plan-facts .cherry-date {
+    display: inline;
+  }
+
+  .cherry-plan-facts .cherry-state {
+    width: auto;
+  }
+
+  .cherry-plan-head .cherry-area-menu-trigger {
+    opacity: 1;
+  }
+
+  .cherry-plan-tasks {
+    padding: 0 0 var(--space-2);
+  }
+}
+
 .cherry-plan-record {
   gap: var(--space-2);
   padding: var(--space-2);
@@ -2167,48 +2391,16 @@ body {
 .cherry-plan-record:focus-within {
   z-index: 6;
 }
-.cherry-plan-filter {
-  max-width: 200px;
-}
 .cherry-plan-period {
   margin-block: 0;
 }
 
 /* Reference layout: scope planning changes to projects, not Areas. */
-.cherry-projects .cherry-project-detail {
-  border-radius: 14px;
-}
-.cherry-projects .cherry-subheading {
-  font-family: inherit;
-  font-size: 1.3rem;
-  font-weight: 650;
-}
-.cherry-projects .cherry-plans {
-  border-top: 0;
-  padding-top: 0;
-}
 .cherry-projects .cherry-plan-record {
   background: var(--panel);
   border: 1px solid var(--surface-200);
   border-radius: 14px;
   padding: 12px;
-}
-.cherry-projects .cherry-plan-filter {
-  max-width: 200px;
-}
-.cherry-projects .cherry-plan-filter .cherry-input {
-  background: transparent;
-  border-color: transparent;
-  padding-inline: 0;
-}
-.cherry-projects .cherry-plan-filter label,
-.cherry-projects .cherry-area-order-help {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 .cherry-projects .cherry-project-status[data-status="ACTIVE"] {
   background: #d7efdf;
@@ -2251,11 +2443,6 @@ body {
 .cherry-task-checklist li button:disabled {
   opacity: 0.45;
   cursor: default;
-}
-.cherry-task-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
 }
 .cherry-task-items {
   display: grid;

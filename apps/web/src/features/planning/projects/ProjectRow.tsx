@@ -9,7 +9,11 @@ import {
 } from "./projects-api";
 import type { Project } from "./projects-api";
 
-export function ProjectState({ project }: { project: Project }) {
+export function ProjectState({
+  project,
+}: {
+  project: Pick<Project, "status">;
+}) {
   const tone = PROJECT_TONES[project.status];
   return (
     <span className="cherry-state" data-tone={tone}>

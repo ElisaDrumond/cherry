@@ -11,6 +11,7 @@ import type {
 import { ActionPlanScreen } from "./ActionPlanScreen";
 import { TasksSection } from "../tasks/TasksSection";
 import { useActionPlans } from "./useActionPlans";
+import { usePlanDisclosure } from "./usePlanDisclosure";
 import { ActionPlansList } from "./ActionPlansList";
 import { ActionPlanDialogs } from "./ActionPlanDialogs";
 import type { PlanModal } from "./ActionPlanDialogs";
@@ -25,6 +26,7 @@ export function ActionPlansSection({
   onProjectStale,
   openPlan,
   setOpenPlan,
+  actionsSlot,
 }: {
   project: ProjectDetail;
   timezone: string;
@@ -35,6 +37,7 @@ export function ActionPlansSection({
   onProjectStale: () => void;
   openPlan: ActionPlanDetail | null;
   setOpenPlan: (plan: ActionPlanDetail | null) => void;
+  actionsSlot: HTMLElement | null;
 }) {
   const state = useActionPlans(
     project.id,
@@ -42,6 +45,9 @@ export function ActionPlansSection({
     onNotice,
     refreshProject,
     onProjectStale,
+  );
+  const disclosure = usePlanDisclosure(
+    state.page?.items.map(({ id }) => id) ?? [],
   );
   const [modal, setModal] = useState<PlanModal | null>(null);
   const [restoreStatus, setRestoreStatus] = useState<ProjectStatus | "">("");
@@ -127,7 +133,7 @@ export function ActionPlansSection({
   return (
     <section
       id="project-action-plans"
-      className="cherry-stack cherry-plans"
+      className="cherry-stack"
       aria-labelledby={
         openPlan ? "planning-projects-title" : "action-plans-title"
       }
@@ -142,6 +148,7 @@ export function ActionPlansSection({
       {openPlan ? (
         <ActionPlanScreen
           plan={openPlan}
+          actionsSlot={actionsSlot}
           actions={
             !readOnly && (
               <PlanningActionsMenu
@@ -174,15 +181,15 @@ export function ActionPlansSection({
         </ActionPlanScreen>
       ) : (
         <>
-          <div className="cherry-project-card-header">
-            <h2
-              id="action-plans-title"
-              ref={title}
-              tabIndex={-1}
-              className="cherry-subheading"
-            >
+          <div className="cherry-section-head">
+            <h2 id="action-plans-title" ref={title} tabIndex={-1}>
               Planos de ação
             </h2>
+            {Boolean(state.page?.items.length) && (
+              <Button variant="quiet" onClick={disclosure.toggleAll}>
+                {disclosure.allOpen ? "Recolher tudo" : "Expandir tudo"}
+              </Button>
+            )}
             <Button
               id="new-plan-button"
               disabled={mutationDisabled || Boolean(state.loadError)}
@@ -196,16 +203,18 @@ export function ActionPlansSection({
             </Button>
           </div>
           {readOnly && (
-            <p className="cherry-muted">
+            <p className="cherry-note">
               Este projeto está arquivado. Restaure o projeto para alterar seus
               planos.
             </p>
           )}
-          <div className="cherry-area-field cherry-plan-filter">
-            <label htmlFor="plan-filter">Mostrar planos</label>
+          <div className="cherry-filters">
+            <label className="sr-only" htmlFor="plan-filter">
+              Mostrar planos
+            </label>
             <select
               id="plan-filter"
-              className="cherry-input"
+              className="cherry-select"
               value={state.filter}
               disabled={state.pending || busy || modal !== null}
               onChange={(event) =>
@@ -220,11 +229,14 @@ export function ActionPlansSection({
           </div>
           <ActionPlansList
             state={state}
+            disclosure={disclosure}
             readOnly={readOnly}
             disabled={disabled}
             mutationDisabled={mutationDisabled}
             requestFocus={requestFocus}
             open={open}
+            onSessionEnded={onSessionEnded}
+            onNotice={onNotice}
           />
         </>
       )}
