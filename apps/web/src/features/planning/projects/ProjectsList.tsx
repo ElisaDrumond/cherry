@@ -1,5 +1,6 @@
 import { Button } from "../../../shared/ui/Button";
 import { ProjectCard } from "./ProjectCard";
+import { ProjectRow } from "./ProjectRow";
 import { PROJECT_STATUSES } from "./projects-api";
 import type { Project, ProjectStatus } from "./projects-api";
 import type { useProjects } from "./useProjects";
@@ -24,6 +25,7 @@ export function ProjectsList({
     COMPLETED: "Concluídos",
     ARCHIVED: "Arquivados",
   };
+  const Item = view === "list" ? ProjectRow : ProjectCard;
   const items = state.page?.items ?? [];
   const order = [
     "ACTIVE",
@@ -56,16 +58,22 @@ export function ProjectsList({
               aria-label={labels[status]}
             >
               <h2 className="cherry-project-group-title">{labels[status]}</h2>
-              <div className="cherry-project-grid" data-view={view}>
+              <ul
+                className={
+                  view === "list"
+                    ? "cherry-project-rows"
+                    : "cherry-project-grid"
+                }
+              >
                 {group.map((project) => (
-                  <ProjectCard
+                  <Item
                     key={project.id}
                     project={project}
                     onOpen={() => selectProject(project.id)}
                     actions={actions(project)}
                   />
                 ))}
-              </div>
+              </ul>
             </section>
           );
         })}

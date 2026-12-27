@@ -900,6 +900,7 @@ try {
   );
   const forecastMonth = `${forecastYear}-03`;
   const forecastLabel = `março de ${forecastYear}`;
+  const forecastPeriod = `a partir de mar ${forecastYear}`;
   await evaluate(
     `document.querySelector('[data-calendar-value="${forecastMonth}"]').click()`,
   );
@@ -923,30 +924,30 @@ try {
   );
   await click("Salvar projeto");
   await waitFor(
-    "document.querySelector('.cherry-project-card')?.textContent.includes('Projeto de teste')",
+    "document.querySelector('.cherry-project-row')?.textContent.includes('Projeto de teste')",
   );
   await waitFor(
-    `document.querySelector('.cherry-project-card')?.textContent.includes(${JSON.stringify(forecastLabel)})`,
+    `document.querySelector('.cherry-project-row')?.textContent.includes(${JSON.stringify(forecastPeriod)})`,
   );
   assert.equal(
     await evaluate(
-      "document.querySelector('.cherry-project-card').textContent.includes('Sem área')",
+      "document.querySelector('.cherry-project-row').textContent.includes('Sem área')",
     ),
     true,
   );
   assert.equal(
-    await evaluate(
-      "document.querySelector('.cherry-project-status').textContent",
-    ),
+    await evaluate("document.querySelector('.cherry-state').textContent"),
     "Planejado",
   );
   await waitFor(
     "document.querySelector('.cherry-project-priority[data-priority=MEDIUM]')?.textContent === 'Média'",
   );
-  await click("Lista");
+  await click("Cards");
   await waitFor(
-    "document.querySelector('.cherry-project-grid').dataset.view === 'list'",
+    "document.querySelector('.cherry-project-card')?.textContent.includes('Projeto de teste') && !document.querySelector('.cherry-project-row')",
   );
+  await click("Lista");
+  await waitFor("Boolean(document.querySelector('.cherry-project-row'))");
   await command("Emulation.setDeviceMetricsOverride", {
     width: 320,
     height: 844,
@@ -982,7 +983,7 @@ try {
   `);
   await click("Salvar projeto");
   await waitFor(
-    "document.querySelector('.cherry-project-detail')?.textContent.includes('Área atualizada')",
+    "document.querySelector('.cherry-project-summary')?.textContent.includes('Área atualizada')",
   );
   await recordAction("Projeto de teste", "Arquivar");
   // Close the project action and run the plan journey while the project is writable.
@@ -1035,11 +1036,11 @@ try {
   `);
   await click("Restaurar projeto");
   await waitFor(
-    "document.querySelector('.cherry-project-status')?.textContent === 'Pausado'",
+    "document.querySelector('.cherry-state')?.textContent === 'Pausado'",
   );
-  await evaluate("document.querySelector('.cherry-project-back').click()");
+  await click("Voltar para Projetos");
   await waitFor(
-    "document.querySelector('.cherry-project-card')?.textContent.includes('Projeto de teste')",
+    "document.querySelector('.cherry-project-row')?.textContent.includes('Projeto de teste')",
   );
   await command("Emulation.setDeviceMetricsOverride", {
     width: 1200,

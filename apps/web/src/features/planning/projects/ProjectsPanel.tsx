@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { BackLink } from "../../../shared/ui/BackLink";
 import { Button } from "../../../shared/ui/Button";
 import { Snackbar } from "../../../shared/ui/Snackbar";
 import type { ActionPlanDetail } from "../action-plans/action-plans-api";
@@ -27,7 +28,7 @@ export function ProjectsPanel({
   onChanged: () => void;
 }) {
   const state = useProjects(projectId, onSessionEnded, onNotice, onChanged);
-  const [view, setView] = useState<"cards" | "list">("cards");
+  const [view, setView] = useState<"cards" | "list">("list");
   const [modal, setModal] = useState<ProjectModal | null>(null);
   const [restoreStatus, setRestoreStatus] = useState<ProjectStatus | "">("");
   const [confirmation, setConfirmation] = useState("");
@@ -40,8 +41,16 @@ export function ProjectsPanel({
     setModal(null);
   }
   const currentId = useRef(projectId);
+  const openedFromList = useRef<{ id: string; scrollY: number } | null>(null);
+  const restoredScroll = useRef<number | null>(null);
   useEffect(() => {
     currentId.current = projectId;
+    // Arriving from the sidebar forgets the position saved by the list.
+    if (projectId) {
+      restoredScroll.current = null;
+      if (openedFromList.current?.id !== projectId)
+        openedFromList.current = null;
+    }
   }, [projectId]);
   const title = useRef<HTMLHeadingElement>(null);
   const focusTarget = useRef<string | null>(null);
@@ -58,8 +67,13 @@ export function ProjectsPanel({
       return;
     const target = document.getElementById(focusTarget.current);
     focusTarget.current = null;
-    if (target instanceof HTMLButtonElement && !target.disabled) target.focus();
-    else title.current?.focus();
+    const scrollY = restoredScroll.current;
+    restoredScroll.current = null;
+    const options = { preventScroll: scrollY !== null };
+    if (target instanceof HTMLButtonElement && !target.disabled)
+      target.focus(options);
+    else title.current?.focus(options);
+    if (scrollY !== null) window.scrollTo(0, scrollY);
   }, [modal, openPlan, state.pending, state.loading, state.detailLoading]);
 
   function openModal(value: ProjectModal, source: string) {
@@ -115,6 +129,7 @@ export function ProjectsPanel({
   }
 
   function selectProject(id: string) {
+    openedFromList.current = { id, scrollY: window.scrollY };
     focusTarget.current = "planning-projects-title";
     onOpenProject(id);
     window.scrollTo(0, 0);
@@ -122,8 +137,8 @@ export function ProjectsPanel({
 
   function back() {
     focusTarget.current = `project-open-${projectId}`;
+    restoredScroll.current = openedFromList.current?.scrollY ?? 0;
     onOpenProject(null);
-    window.scrollTo(0, 0);
   }
 
   // Reloading unmounts the plans, so keyboard focus returns to the title.
@@ -181,20 +196,14 @@ export function ProjectsPanel({
       aria-labelledby="planning-projects-title"
     >
       {isDetail && (
-        <button
-          type="button"
-          className="cherry-project-back"
+        <BackLink
+          label={`Voltar para ${openPlan ? (detail?.title ?? "Projeto") : "Projetos"}`}
           disabled={state.pending}
           onClick={openPlan ? () => showPlan(null) : back}
-        >
-          ← {openPlan ? (detail?.title ?? "Projeto") : "Projetos"}
-        </button>
+        />
       )}
-      <div className="cherry-account-header">
+      <div className="cherry-page-head">
         <div>
-          {!isDetail && (
-            <p className="cherry-eyebrow cherry-muted">Planejamento</p>
-          )}
           <h1
             ref={title}
             id="planning-projects-title"
@@ -210,18 +219,15 @@ export function ProjectsPanel({
           )}
         </div>
         {!isDetail && (
-          <div className="cherry-project-header-actions">
-            <Button
-              id="new-project-button"
-              disabled={disabled || Boolean(state.loadError)}
-              onClick={() =>
-                openModal({ kind: "create" }, "new-project-button")
-              }
-            >
-              Novo projeto
-            </Button>
-          </div>
+          <Button
+            id="new-project-button"
+            disabled={disabled || Boolean(state.loadError)}
+            onClick={() => openModal({ kind: "create" }, "new-project-button")}
+          >
+            Novo projeto
+          </Button>
         )}
+        {detail && !openPlan && actions(detail)}
       </div>
 
       {!modal && state.error && (
@@ -242,7 +248,6 @@ export function ProjectsPanel({
           onProjectStale={reloadStaleProject}
           openPlan={openPlan}
           setOpenPlan={showPlan}
-          actions={actions}
         />
       ) : (
         <>

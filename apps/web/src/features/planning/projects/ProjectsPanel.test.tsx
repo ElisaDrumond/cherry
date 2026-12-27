@@ -6,6 +6,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installDialog } from "../../../test/dialog";
 import { ProjectsPanel } from "./ProjectsPanel";
@@ -71,7 +72,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function panel(projectId: string | null, onOpenProject = vi.fn()) {
+function panel(
+  projectId: string | null,
+  onOpenProject: (id: string | null) => void = vi.fn(),
+) {
   return (
     <ProjectsPanel
       timezone="America/Sao_Paulo"
@@ -136,4 +140,95 @@ test("an action still loading never opens over another project", async () => {
     ).toBe(false),
   );
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+const openRow = (name: string) =>
+  screen.findByRole("button", { name: `Ver projeto ${name}` });
+
+// The real workspace owns the open project; this keeps only that part.
+function Host({ initial = null }: { initial?: string | null }) {
+  const [projectId, setProjectId] = useState(initial);
+  return (
+    <>
+      <button type="button" onClick={() => setProjectId("b")}>
+        Menu lateral
+      </button>
+      {panel(projectId, setProjectId)}
+    </>
+  );
+}
+
+test("opens as a list and switches to cards with aria-pressed", async () => {
+  render(panel(null));
+  await openRow("Projeto A");
+  const pressed = (name: string) =>
+    screen.getByRole("button", { name }).getAttribute("aria-pressed");
+  expect([pressed("Lista"), pressed("Cards")]).toEqual(["true", "false"]);
+  expect(document.querySelectorAll(".cherry-project-row")).toHaveLength(2);
+  fireEvent.click(screen.getByRole("button", { name: "Cards" }));
+  expect([pressed("Lista"), pressed("Cards")]).toEqual(["false", "true"]);
+  expect(document.querySelectorAll(".cherry-project-row")).toHaveLength(0);
+  expect(await openRow("Projeto B")).toBeTruthy();
+});
+
+test("'Voltar para Projetos' restores filters, scroll and focus", async () => {
+  render(<Host />);
+  await openRow("Projeto A");
+  fireEvent.change(screen.getByLabelText("Status"), {
+    target: { value: "ACTIVE" },
+  });
+  const row = await openRow("Projeto A");
+  vi.stubGlobal("scrollY", 480);
+  fireEvent.click(row);
+  await screen.findByRole("heading", { level: 1, name: "Projeto A" });
+  await screen.findByRole("button", { name: "Ver plano Plano de A" });
+
+  vi.mocked(window.scrollTo).mockClear();
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  fetchMock.mockImplementation(async (url: string) => {
+    if (url.includes("/projects?")) await held;
+    return Response.json(respond(url));
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Voltar para Projetos" }));
+  await screen.findByText("Carregando projetos…");
+  expect(window.scrollTo).not.toHaveBeenCalled();
+  release();
+  const restored = await openRow("Projeto A");
+  await waitFor(() => expect(document.activeElement).toBe(restored));
+  expect(vi.mocked(window.scrollTo).mock.calls).toEqual([[0, 480]]);
+  expect(screen.getByLabelText<HTMLSelectElement>("Status").value).toBe(
+    "ACTIVE",
+  );
+});
+
+test("a project opened from the sidebar goes back to the top of the list", async () => {
+  render(<Host />);
+  vi.stubGlobal("scrollY", 480);
+  fireEvent.click(await openRow("Projeto A"));
+  await screen.findByRole("heading", { level: 1, name: "Projeto A" });
+  fireEvent.click(screen.getByRole("button", { name: "Menu lateral" }));
+  await screen.findByRole("heading", { level: 1, name: "Projeto B" });
+  vi.mocked(window.scrollTo).mockClear();
+  fireEvent.click(screen.getByRole("button", { name: "Voltar para Projetos" }));
+  const row = await openRow("Projeto B");
+  await waitFor(() => expect(document.activeElement).toBe(row));
+  expect(vi.mocked(window.scrollTo).mock.calls).toEqual([[0, 0]]);
+});
+
+test("from a plan, the link reads 'Voltar para Projeto A'", async () => {
+  render(<Host initial="a" />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Ver plano Plano de A" }),
+  );
+  await screen.findByRole("heading", { level: 1, name: "Plano de A" });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Voltar para Projeto A" }),
+  );
+  await screen.findByRole("heading", { level: 1, name: "Projeto A" });
+  expect(
+    screen.getByRole("button", { name: "Voltar para Projetos" }),
+  ).toBeTruthy();
 });

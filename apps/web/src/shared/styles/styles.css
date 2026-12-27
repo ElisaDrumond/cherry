@@ -1202,8 +1202,10 @@ body {
 
   .cherry-area-record:hover .cherry-area-menu-trigger,
   .cherry-area-record:focus-within .cherry-area-menu-trigger,
-  .cherry-project-card:hover .cherry-area-menu-trigger,
-  .cherry-project-card:focus-within .cherry-area-menu-trigger,
+  .cherry-project-row:hover .cherry-area-menu-trigger,
+  .cherry-project-row:focus-within .cherry-area-menu-trigger,
+  .cherry-project-card .cherry-area-menu-trigger,
+  .cherry-page-head .cherry-area-menu-trigger,
   .cherry-project-detail .cherry-area-menu-trigger,
   .cherry-area-menu-trigger[aria-expanded="true"] {
     opacity: 1;
@@ -1388,58 +1390,488 @@ body {
   cursor: pointer;
 }
 
-/* Projects use the existing workspace, modal and color controls. */
-.cherry-project-header-actions {
+.cherry-page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-6);
+}
+
+.cherry-page-head > .cherry-button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.cherry-back + .cherry-page-head {
+  margin-top: calc(var(--space-4) * -1);
+}
+
+.cherry-page-head > div:first-child {
+  min-width: 0;
+}
+
+.cherry-page-head .cherry-muted {
+  margin-top: var(--space-1);
+}
+
+.cherry-back {
+  display: inline-flex;
+  max-width: 100%;
+  min-height: 32px;
+  align-items: center;
+  justify-self: start;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-1) -4px;
+  padding: 0 var(--space-2) 0 var(--space-1);
+  border-radius: var(--radius-control);
+  color: var(--brand-700);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cherry-back:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.cherry-back:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.cherry-back > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Native select with the same outline as the other controls. */
+.cherry-select {
+  min-width: 0;
+  max-width: 100%;
+  height: 36px;
+  padding: 0 30px 0 10px;
+  appearance: none;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background:
+    linear-gradient(45deg, transparent 50%, var(--text-secondary) 50%) no-repeat
+      right 14px center / 5px 5px,
+    linear-gradient(-45deg, transparent 50%, var(--text-secondary) 50%)
+      no-repeat right 10px center / 5px 5px,
+    var(--panel);
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.cherry-select:hover:not(:disabled) {
+  border-color: var(--brand-700);
+}
+
+.cherry-select:disabled {
+  color: var(--text-secondary);
+  cursor: default;
+}
+
+.cherry-state,
+.cherry-project-priority {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.cherry-state[data-tone="progress"],
+.cherry-project-priority[data-priority="MEDIUM"] {
+  color: var(--warning-text);
+}
+
+.cherry-state[data-tone="done"],
+.cherry-project-priority[data-priority="LOW"] {
+  color: var(--success-text);
+}
+
+.cherry-project-priority[data-priority="HIGH"] {
+  color: var(--brand-700);
+  font-weight: 700;
+}
+
+.cherry-state[data-tone="progress"],
+.cherry-state[data-tone="done"] {
+  font-weight: 600;
+}
+
+.cherry-project-priority .cherry-priority-dot {
+  width: 8px;
+  height: 8px;
+  flex-basis: 8px;
+}
+
+.cherry-state .cherry-glyph {
+  width: 12px;
+  height: 12px;
+}
+
+.cherry-state .cherry-glyph[data-tone="progress"]::after {
+  inset: 1.5px;
+}
+
+.cherry-state .cherry-glyph[data-tone="done"]::after {
+  top: 0.4px;
+  left: 2.6px;
+  width: 3px;
+  height: 5.5px;
+}
+
+.cherry-date {
+  color: var(--text-secondary);
+  font-family: var(--font-data);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+/* Projects: list by default, cards as an alternative. */
+.cherry-project-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
 
-.cherry-project-toolbar {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
-  align-items: end;
-  gap: var(--space-3);
-}
-
 .cherry-project-view {
   display: flex;
-  min-height: 48px;
-  align-items: stretch;
-  gap: var(--space-1);
-  padding: var(--space-1);
+  margin-left: auto;
+  padding: 2px;
   border: 1px solid var(--control-border);
-  border-radius: var(--radius-panel);
+  border-radius: var(--radius-control);
+  background: var(--panel);
 }
 
 .cherry-project-view button {
-  flex: 1 1 auto;
-  min-height: 44px;
+  min-height: 30px;
   padding-inline: var(--space-3);
-  border-radius: var(--radius-control);
+  border-radius: 3px;
   color: var(--text-secondary);
-  font-weight: 600;
   cursor: pointer;
 }
 
 .cherry-project-view button[aria-pressed="true"] {
   background: var(--surface-200);
   color: var(--brand-900);
+  font-weight: 700;
+}
+
+.cherry-project-group {
+  margin-bottom: 22px;
+}
+
+.cherry-project-group-title {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line-strong);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.cherry-project-open {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--brand-900);
+  font-size: 15px;
+  font-weight: 700;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* The whole row opens the project; its menu stays above this layer. */
+.cherry-project-open::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.cherry-project-row > .cherry-area-menu,
+.cherry-project-card > .cherry-area-menu {
+  z-index: 1;
+}
+
+.cherry-project-row > .cherry-area-menu:focus-within,
+.cherry-project-card > .cherry-area-menu:focus-within {
+  z-index: 6;
+}
+
+.cherry-project-row .cherry-area-marker,
+.cherry-project-card .cherry-area-marker,
+.cherry-project-summary .cherry-area-marker {
+  width: 10px;
+  height: 10px;
+  flex-basis: 10px;
+}
+
+.cherry-project-row .cherry-area-menu-trigger,
+.cherry-project-card .cherry-area-menu-trigger,
+.cherry-page-head .cherry-area-menu-trigger {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-control);
+}
+
+.cherry-project-row {
+  position: relative;
+  display: grid;
+  min-height: 56px;
+  align-items: center;
+  grid-template-columns: 10px minmax(0, 1fr) 110px 110px 184px 76px 32px;
+  column-gap: var(--space-4);
+  padding: 6px 0 6px 4px;
+  border-bottom: 1px solid var(--surface-200);
+}
+
+.cherry-project-row:hover {
+  background: var(--surface-hover);
+}
+
+.cherry-project-row-main {
+  min-width: 0;
+}
+
+.cherry-project-row-main .cherry-project-open {
+  display: block;
+}
+
+/* On wide screens each fact is a column of the row. */
+.cherry-project-row-facts {
+  display: contents;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.cherry-project-row-area {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cherry-project-objective {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .cherry-project-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: var(--space-3);
+  padding-top: var(--space-3);
 }
 
-.cherry-project-grid[data-view="list"] {
-  grid-template-columns: 1fr;
+.cherry-project-card {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--panel);
+}
+
+.cherry-project-card:hover {
+  border-color: var(--control-border);
+}
+
+.cherry-project-card-title,
+.cherry-project-card-line {
+  display: flex;
+  min-width: 0;
+  align-items: center;
   gap: var(--space-2);
 }
 
-.cherry-project-card,
+.cherry-project-card-title {
+  padding-right: 28px;
+}
+
+.cherry-project-card-line {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  color: var(--text-secondary);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.cherry-project-card .cherry-project-objective {
+  display: -webkit-box;
+  min-height: 36px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.cherry-project-card > .cherry-area-menu {
+  position: absolute;
+  top: 8px;
+  right: 6px;
+}
+
+.cherry-project-summary {
+  display: grid;
+  gap: var(--space-3);
+  /* Closer to the title it describes. */
+  margin-top: calc(var(--space-3) * -1);
+  color: var(--text-secondary);
+}
+
+.cherry-project-summary .cherry-project-copy {
+  max-width: 68ch;
+}
+
+.cherry-project-metadata {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px var(--space-6);
+}
+
+.cherry-project-metadata > div,
+.cherry-project-metadata dd {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.cherry-project-metadata dt {
+  font-size: 13px;
+}
+
+.cherry-project-metadata dd {
+  color: var(--text-primary);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.cherry-project-summary > p:last-child {
+  font-size: 13px;
+}
+
+@media (max-width: 1240px) {
+  .cherry-project-row {
+    grid-template-columns: 10px minmax(0, 1fr) 110px 184px 76px 32px;
+  }
+
+  .cherry-project-row-area {
+    display: none;
+  }
+}
+
+@media (max-width: 980px) {
+  .cherry-layout--account .cherry-main {
+    padding-inline: 28px;
+  }
+
+  .cherry-project-row {
+    grid-template-columns: 10px minmax(0, 1fr) 110px 76px 32px;
+  }
+
+  .cherry-project-row .cherry-date {
+    display: none;
+  }
+}
+
+@media (pointer: coarse), (max-width: 760px) {
+  .cherry-back,
+  .cherry-select,
+  .cherry-project-view button {
+    min-height: 44px;
+  }
+
+  .cherry-project-row .cherry-area-menu-trigger,
+  .cherry-project-card .cherry-area-menu-trigger,
+  .cherry-page-head .cherry-area-menu-trigger {
+    width: 44px;
+    height: 44px;
+  }
+
+  .cherry-project-card-title {
+    padding-right: 40px;
+  }
+}
+
+@media (max-width: 760px) {
+  .cherry-layout--account .cherry-main {
+    padding-inline: 16px;
+  }
+
+  .cherry-page-head {
+    gap: var(--space-3);
+  }
+
+  .cherry-select {
+    flex: 1 1 130px;
+  }
+
+  .cherry-project-view {
+    width: 100%;
+  }
+
+  .cherry-project-view button {
+    flex: 1;
+  }
+
+  .cherry-project-row {
+    min-height: 68px;
+    grid-template-columns: 10px minmax(0, 1fr) 44px;
+    column-gap: var(--space-3);
+    padding: 8px 0;
+  }
+
+  .cherry-project-row-main {
+    grid-column: 2;
+  }
+
+  .cherry-project-row-facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    grid-row: 2;
+    grid-column: 2;
+    gap: 2px var(--space-3);
+    margin-top: 3px;
+  }
+
+  .cherry-project-row-area {
+    display: inline;
+  }
+
+  .cherry-project-row-priority:empty {
+    display: none;
+  }
+
+  .cherry-project-row > .cherry-area-marker,
+  .cherry-project-row > .cherry-area-menu {
+    grid-row: 1 / 3;
+  }
+
+  .cherry-project-row > .cherry-area-menu {
+    grid-column: 3;
+  }
+
+  .cherry-project-row .cherry-area-menu-trigger {
+    opacity: 1;
+  }
+}
+
+/* Project forms use the existing modal and color controls. */
+
 .cherry-project-detail {
   display: grid;
   min-width: 0;
@@ -1497,11 +1929,6 @@ body {
   }
 }
 
-.cherry-project-card:focus-within,
-.cherry-project-card:hover {
-  border-color: var(--brand-200);
-}
-
 .cherry-project-card-header {
   display: flex;
   flex-wrap: wrap;
@@ -1511,30 +1938,7 @@ body {
   gap: var(--space-2);
 }
 
-.cherry-project-name {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: var(--space-2);
-  flex: 1 1 140px;
-  color: var(--brand-900);
-  font-size: 18px;
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-
-.cherry-project-name button {
-  min-height: 44px;
-  text-align: left;
-  cursor: pointer;
-}
-
-.cherry-project-name button:hover {
-  text-decoration: underline;
-}
-
-.cherry-project-status,
-.cherry-project-priority {
+.cherry-project-status {
   width: fit-content;
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-control);
@@ -1554,33 +1958,6 @@ body {
   color: var(--success-text);
 }
 
-.cherry-project-objective {
-  display: -webkit-box;
-  overflow: hidden;
-  color: var(--text-secondary);
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.cherry-project-metadata {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 124px), 1fr));
-  gap: var(--space-3);
-  margin: 0;
-}
-
-.cherry-project-metadata dt {
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-
-.cherry-project-metadata dd {
-  margin: 0;
-  font-size: 14px;
-  overflow-wrap: anywhere;
-}
-
 .cherry-project-copy {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -1596,29 +1973,9 @@ body {
   resize: vertical;
 }
 
-@media (max-width: 760px) {
-  .cherry-project-toolbar {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .cherry-project-view {
-    grid-column: 1 / -1;
-    justify-self: start;
-  }
-}
-
 @media (max-width: 420px) {
-  .cherry-project-toolbar,
   .cherry-project-form-grid {
     grid-template-columns: 1fr;
-  }
-
-  .cherry-project-header-actions {
-    width: 100%;
-  }
-
-  .cherry-project-header-actions .cherry-button {
-    flex: 1 1 auto;
   }
 }
 
@@ -1733,12 +2090,6 @@ body {
   color: var(--brand-700);
 }
 
-.cherry-project-priority {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  margin-top: var(--space-1);
-}
 .cherry-priority-dot {
   box-sizing: border-box;
   width: 10px;
@@ -1758,18 +2109,6 @@ body {
 .cherry-priority-dot[data-priority="HIGH"] {
   background: var(--brand-700);
   border-color: var(--brand-700);
-}
-.cherry-project-priority[data-priority="LOW"] {
-  background: var(--success-bg);
-  color: var(--success-text);
-}
-.cherry-project-priority[data-priority="MEDIUM"] {
-  background: var(--warning-bg);
-  color: var(--warning-text);
-}
-.cherry-project-priority[data-priority="HIGH"] {
-  background: var(--error-bg);
-  color: var(--error-text);
 }
 .cherry-priority-options {
   min-width: 0;
@@ -1804,36 +2143,8 @@ body {
   color: var(--brand-700);
 }
 
-/* Planning overview: compact controls and grouped projects. */
-.cherry-project-group {
-  margin-block: var(--space-3);
-}
-.cherry-project-group-title {
-  font-size: 0.8rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  margin: 0 0 var(--space-2);
-}
-.cherry-project-toolbar {
-  grid-template-columns: repeat(2, minmax(0, 240px)) auto;
-  justify-content: start;
-}
-.cherry-project-plan-count {
-  margin: 0;
-}
 .cherry-plan-record > .cherry-project-status {
   margin-inline-start: auto;
-}
-@media (max-width: 760px) {
-  .cherry-project-toolbar {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 420px) {
-  .cherry-project-toolbar {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* Keep the plan action menu anchored to its actual trigger. */
@@ -1863,57 +2174,7 @@ body {
   margin-block: 0;
 }
 
-/* Project overview cards: emphasize the objective, not administrative fields. */
-.cherry-project-card {
-  gap: var(--space-2);
-  padding: var(--space-4);
-}
-.cherry-project-card-header .cherry-project-name {
-  flex: 1 1 140px;
-}
-.cherry-project-card-summary {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  justify-content: space-between;
-}
-.cherry-project-card-summary p,
-.cherry-project-card-period {
-  margin: 0;
-}
-.cherry-project-card-period {
-  color: var(--text-secondary);
-  font-size: 0.875rem;
-}
-.cherry-project-group {
-  margin-block: var(--space-4);
-}
-.cherry-project-grid {
-  grid-template-columns: 1fr;
-}
-.cherry-project-grid[data-view="list"] {
-  grid-template-columns: 1fr;
-}
-.cherry-project-group-title {
-  color: var(--text-secondary);
-}
-.cherry-project-toolbar .cherry-input {
-  min-height: 40px;
-}
-
 /* Reference layout: scope planning changes to projects, not Areas. */
-.cherry-project-back {
-  color: var(--brand-700);
-  text-align: left;
-  justify-self: start;
-  background: transparent;
-  cursor: pointer;
-  padding: 0;
-}
-.cherry-projects .cherry-project-card {
-  border-radius: 14px;
-}
 .cherry-projects .cherry-project-detail {
   border-radius: 14px;
 }

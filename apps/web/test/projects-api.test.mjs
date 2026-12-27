@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   deleteProject,
   formatProjectDate,
+  formatProjectPeriod,
   getProject,
   listAllProjects,
   listProjects,
@@ -77,6 +78,21 @@ test("civil month formatting never exposes its storage anchor", () => {
   assert.equal(formatProjectDate("2027-03"), "março de 2027");
   assert.equal(formatProjectDate("2027-05-21"), "21 de maio de 2027");
   assert.equal(formatProjectDate(null), "Não definido");
+});
+
+test("a period is short and says which boundary is missing", () => {
+  assert.equal(
+    formatProjectPeriod("2026-08", "2027-06"),
+    "ago 2026 – jun 2027",
+  );
+  assert.equal(
+    formatProjectPeriod("2026-09-01", "2026-11-28"),
+    "1 set 2026 – 28 nov 2026",
+  );
+  assert.equal(formatProjectPeriod("2027-09", "2027-09"), "set 2027");
+  assert.equal(formatProjectPeriod("2027-03", null), "a partir de mar 2027");
+  assert.equal(formatProjectPeriod(null, "2027-05-21"), "até 21 mai 2027");
+  assert.equal(formatProjectPeriod(null, null), "Sem período previsto");
 });
 
 test("project deletion sends version and exact confirmation", async (t) => {

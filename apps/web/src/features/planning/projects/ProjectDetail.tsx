@@ -1,9 +1,56 @@
 import { Button } from "../../../shared/ui/Button";
 import { ActionPlansSection } from "../action-plans/ActionPlansSection";
-import { ProjectMetadata, ProjectStatusLabel } from "./ProjectCard";
+import { ProjectPriorityTag } from "./ProjectPriority";
+import { ProjectMarker, ProjectState } from "./ProjectRow";
+import { formatProjectPeriod, projectAreaName } from "./projects-api";
 import type { ActionPlanDetail } from "../action-plans/action-plans-api";
-import type { Project } from "./projects-api";
+import type { ProjectDetail } from "./projects-api";
 import type { useProjects } from "./useProjects";
+
+function ProjectSummary({ project }: { project: ProjectDetail }) {
+  return (
+    <div className="cherry-project-summary">
+      {project.objective && (
+        <p className="cherry-project-copy">{project.objective}</p>
+      )}
+      {project.description && (
+        <p className="cherry-project-copy">{project.description}</p>
+      )}
+      <dl className="cherry-project-metadata">
+        <div>
+          <dt>Status</dt>
+          <dd>
+            <ProjectState project={project} />
+          </dd>
+        </div>
+        <div>
+          <dt>Área</dt>
+          <dd>
+            <ProjectMarker project={project} />
+            {projectAreaName(project)}
+          </dd>
+        </div>
+        <div>
+          <dt>Período</dt>
+          <dd className="cherry-date">
+            {formatProjectPeriod(project.startDate, project.dueDate)}
+          </dd>
+        </div>
+        {project.priority && (
+          <div>
+            <dt>Prioridade</dt>
+            <dd>
+              <ProjectPriorityTag value={project.priority} />
+            </dd>
+          </div>
+        )}
+      </dl>
+      <p>
+        {project.linkedPlans} {project.linkedPlans === 1 ? "plano" : "planos"}
+      </p>
+    </div>
+  );
+}
 
 export function ProjectDetailView({
   state,
@@ -14,7 +61,6 @@ export function ProjectDetailView({
   onProjectStale,
   openPlan,
   setOpenPlan,
-  actions,
 }: {
   state: ReturnType<typeof useProjects>;
   timezone: string;
@@ -24,7 +70,6 @@ export function ProjectDetailView({
   onProjectStale: () => void;
   openPlan: ActionPlanDetail | null;
   setOpenPlan: (plan: ActionPlanDetail | null) => void;
-  actions: (project: Project) => React.ReactNode;
 }) {
   const detail = state.detail;
   return (
@@ -42,44 +87,7 @@ export function ProjectDetailView({
       )}
       {detail && (
         <>
-          {!openPlan && (
-            <>
-              <div className="cherry-project-detail">
-                <div className="cherry-project-card-header">
-                  <div className="cherry-project-name">
-                    <span
-                      aria-hidden="true"
-                      className="cherry-area-marker"
-                      style={{
-                        backgroundColor: detail.effectiveColor ?? undefined,
-                      }}
-                    />
-                    <ProjectStatusLabel project={detail} />
-                  </div>
-                  {actions(detail)}
-                </div>
-                <ProjectMetadata project={detail} />
-                <p className="cherry-muted cherry-project-plan-count">
-                  {detail.linkedPlans}{" "}
-                  {detail.linkedPlans === 1
-                    ? "plano de ação vinculado"
-                    : "planos de ação vinculados"}
-                </p>
-              </div>
-              {detail.objective && (
-                <div className="cherry-project-detail">
-                  <h2 className="cherry-subheading">Objetivo</h2>
-                  <p className="cherry-project-copy">{detail.objective}</p>
-                </div>
-              )}
-              {detail.description && (
-                <div className="cherry-project-detail">
-                  <h2 className="cherry-subheading">Descrição</h2>
-                  <p className="cherry-project-copy">{detail.description}</p>
-                </div>
-              )}
-            </>
-          )}
+          {!openPlan && <ProjectSummary project={detail} />}
           <ActionPlansSection
             key={detail.id}
             project={detail}

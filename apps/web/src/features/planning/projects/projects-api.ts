@@ -262,6 +262,31 @@ export function formatProjectDate(value: string | null) {
   }).format(date);
 }
 
+export function projectAreaName({ area }: Project) {
+  if (!area) return "Sem área";
+  return area.archivedAt ? `${area.name} (arquivada)` : area.name;
+}
+
+function formatShortDate(value: string) {
+  const [year, month, day] = value.split("-").map(Number);
+  const name = new Intl.DateTimeFormat("pt-BR", {
+    month: "short",
+    timeZone: "UTC",
+  })
+    .format(new Date(Date.UTC(2000, (month ?? 1) - 1)))
+    .replace(".", "");
+  return `${day ? `${day} ` : ""}${name} ${year}`;
+}
+
+export function formatProjectPeriod(start: string | null, due: string | null) {
+  if (start && due)
+    return start === due
+      ? formatShortDate(start)
+      : `${formatShortDate(start)} – ${formatShortDate(due)}`;
+  if (start) return `a partir de ${formatShortDate(start)}`;
+  return due ? `até ${formatShortDate(due)}` : "Sem período previsto";
+}
+
 export async function deleteProject(project: Project, confirmation: string) {
   await request(`/projects/${encodeURIComponent(project.id)}`, "DELETE", {
     version: project.version,

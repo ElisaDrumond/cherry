@@ -128,10 +128,8 @@ export async function verifyActionPlans({
     "document.activeElement?.id === 'planning-projects-title' && document.activeElement.textContent === 'Plano de estudo'",
   );
   assert.equal(
-    await evaluate(
-      "document.querySelector('.cherry-project-back').textContent",
-    ),
-    "← Projeto de teste",
+    await evaluate("document.querySelector('.cherry-back').textContent"),
+    "Voltar para Projeto de teste",
   );
   await recordAction("Plano de estudo", "Editar");
   await waitFor("Boolean(document.querySelector('dialog:modal #plan-name'))");
@@ -141,7 +139,7 @@ export async function verifyActionPlans({
   await waitFor(
     "!document.querySelector('dialog:modal') && document.querySelector('#action-plan-detail')?.textContent.includes('Revisto: ')",
   );
-  await evaluate("document.querySelector('.cherry-project-back').click()");
+  await click("Voltar para Projeto de teste");
   await waitFor(
     "document.activeElement?.getAttribute('aria-label') === 'Ver plano Plano de estudo'",
   );
@@ -564,7 +562,7 @@ export async function verifyActionPlans({
     await evaluate("document.querySelector('#new-task-button').disabled"),
     true,
   );
-  await evaluate("document.querySelector('.cherry-project-back').click()");
+  await click("Voltar para Projeto de teste");
   await waitFor(
     "document.activeElement?.getAttribute('aria-label') === 'Ver plano Segunda etapa'",
   );
