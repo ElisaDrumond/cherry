@@ -1944,7 +1944,15 @@ button.cherry-record:hover {
 }
 
 .cherry-task-row > .cherry-area-menu {
+  z-index: 1;
   grid-column: -2;
+}
+
+/* The whole row opens the task; its state and menu stay above this layer. */
+.cherry-task-name::after {
+  position: absolute;
+  inset: 0;
+  content: "";
 }
 
 .cherry-task-row .cherry-area-menu:focus-within {
@@ -1959,6 +1967,8 @@ button.cherry-record:hover {
 }
 
 .cherry-task-toggle {
+  position: relative;
+  z-index: 1;
   display: grid;
   width: 28px;
   height: 32px;

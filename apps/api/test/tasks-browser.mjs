@@ -365,6 +365,34 @@ export async function verifyTasks({
   await ready();
   assert.deepEqual(await titles(), ["Ideia solta"]);
   await fits("inbox at 320px");
+  // On a phone the whole row opens the task; its state and menu stay apart.
+  assert.deepEqual(
+    await evaluate(`
+      (() => {
+        const row = document.querySelector('.cherry-task-row');
+        row.scrollIntoView({ block: 'center' });
+        const box = row.getBoundingClientRect();
+        const at = (x, y) =>
+          document.elementFromPoint(x, y)?.closest('button')?.className ?? '';
+        const center = (selector) => {
+          const target = row.querySelector(selector).getBoundingClientRect();
+          return at(target.x + target.width / 2, target.y + target.height / 2);
+        };
+        return [
+          at(box.x + box.width / 2, box.y + 3),
+          at(box.x + box.width / 2, box.bottom - 3),
+          center('.cherry-task-toggle'),
+          center('.cherry-area-menu-trigger'),
+        ];
+      })()
+    `),
+    [
+      "cherry-task-name",
+      "cherry-task-name",
+      "cherry-task-toggle",
+      "cherry-area-menu-trigger",
+    ],
+  );
   const captured = await prisma.task.findFirstOrThrow({
     where: { ownerId: owner.id, title: "Ideia solta" },
     include: { occurrences: true },
