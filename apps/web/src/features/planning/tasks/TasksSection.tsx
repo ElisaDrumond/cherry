@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "../../../shared/ui/Button";
+import { LoadState } from "../../../shared/ui/LoadState";
 import { Snackbar } from "../../../shared/ui/Snackbar";
 import { QuickCapture } from "./QuickCapture";
 import { TaskList } from "./TaskList";
@@ -190,19 +191,12 @@ export function TasksSection({
         />
       )}
       <div aria-busy={state.loading}>
-        {state.loading && !state.page && (
-          <p role="status">Carregando tarefas…</p>
-        )}
-        {state.loadError && (
-          <div className="cherry-area-field">
-            <p role="alert" className="cherry-muted">
-              {state.loadError}
-            </p>
-            <Button variant="secondary" onClick={state.reload}>
-              Tentar novamente
-            </Button>
-          </div>
-        )}
+        <LoadState
+          loading={state.loading && !state.page}
+          error={state.loadError}
+          loadingLabel="Carregando tarefas…"
+          onRetry={state.reload}
+        />
         {state.page?.items.length === 0 && (
           <p className="cherry-muted">
             {state.statusFilter !== "all"

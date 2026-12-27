@@ -1,4 +1,4 @@
-import { Button } from "../../../shared/ui/Button";
+import { LoadState } from "../../../shared/ui/LoadState";
 import { ActionPlansSection } from "../action-plans/ActionPlansSection";
 import { ProjectPriorityTag } from "./ProjectPriority";
 import { ProjectMarker, ProjectState } from "./ProjectRow";
@@ -76,17 +76,12 @@ export function ProjectDetailView({
   const detail = state.detail;
   return (
     <div className="cherry-stack" aria-busy={state.detailLoading}>
-      {state.detailLoading && <p role="status">Carregando projeto…</p>}
-      {state.detailError && (
-        <div className="cherry-area-field">
-          <p role="alert" className="cherry-muted">
-            {state.detailError}
-          </p>
-          <Button variant="secondary" onClick={state.reload}>
-            Tentar novamente
-          </Button>
-        </div>
-      )}
+      <LoadState
+        loading={state.detailLoading && !detail}
+        error={state.detailError}
+        loadingLabel="Carregando projeto…"
+        onRetry={state.reload}
+      />
       {detail && (
         <>
           {!openPlan && <ProjectSummary project={detail} />}

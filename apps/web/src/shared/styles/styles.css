@@ -1131,12 +1131,6 @@ button.cherry-record:hover {
   }
 }
 
-.cherry-area-field {
-  display: grid;
-  min-width: 0;
-  gap: var(--space-2);
-}
-
 .cherry-area-actions {
   display: flex;
   flex-wrap: wrap;
@@ -3173,5 +3167,50 @@ button.cherry-record:hover {
     width: 44px;
     height: 44px;
     opacity: 1;
+  }
+}
+
+/* Waiting rows, a failed list and the first visit. */
+.cherry-skeleton-row {
+  display: grid;
+  height: 56px;
+  grid-template-columns: 10px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-4);
+  border-bottom: 1px solid var(--surface-200);
+}
+
+.cherry-skeleton-row span {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--surface-200);
+  animation: cherry-skeleton 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes cherry-skeleton {
+  to {
+    opacity: 0.5;
+  }
+}
+
+.cherry-load-error {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+}
+
+.cherry-blank {
+  max-width: 52ch;
+  padding-block: 40px;
+}
+
+.cherry-blank p {
+  margin-top: var(--space-2);
+  color: var(--text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cherry-skeleton-row span {
+    animation: none;
   }
 }

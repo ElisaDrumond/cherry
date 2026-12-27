@@ -286,3 +286,22 @@ test("leaving a plan while the list reloads still returns focus to its row", asy
   });
   await waitFor(() => expect(document.activeElement).toBe(row));
 });
+
+test("tells an empty workspace from filters without results", async () => {
+  fetchMock.mockImplementation(async (url: string) =>
+    Response.json(
+      url.includes("/projects?")
+        ? { items: [], nextCursor: null }
+        : respond(url),
+    ),
+  );
+  render(<Host />);
+  await screen.findByRole("heading", {
+    name: "Comece pelo que você quer realizar",
+  });
+  fireEvent.change(screen.getByLabelText("Status"), {
+    target: { value: "PAUSED" },
+  });
+  await screen.findByText(/Nenhum projeto com esses filtros/);
+  expect(screen.queryByText("Comece pelo que você quer realizar")).toBeNull();
+});

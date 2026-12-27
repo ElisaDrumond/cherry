@@ -1,4 +1,5 @@
 import { Button } from "../../../shared/ui/Button";
+import { LoadState } from "../../../shared/ui/LoadState";
 import { Snackbar } from "../../../shared/ui/Snackbar";
 import { TaskList } from "../tasks/TaskList";
 import { useTaskActions } from "../tasks/useTaskActions";
@@ -37,21 +38,13 @@ export function PlanTasks({
           onDismiss={state.clearError}
         />
       )}
-      {state.loading && !state.page && (
-        <p role="status" className="cherry-muted">
-          Carregando tarefas…
-        </p>
-      )}
-      {state.loadError && (
-        <div className="cherry-area-field">
-          <p role="alert" className="cherry-muted">
-            {state.loadError}
-          </p>
-          <Button variant="secondary" onClick={state.reload}>
-            Tentar novamente
-          </Button>
-        </div>
-      )}
+      <LoadState
+        loading={state.loading && !state.page}
+        error={state.loadError}
+        rows={2}
+        loadingLabel="Carregando tarefas…"
+        onRetry={state.reload}
+      />
       {state.page?.items.length === 0 && (
         <p className="cherry-muted">Nenhuma tarefa neste plano ainda.</p>
       )}

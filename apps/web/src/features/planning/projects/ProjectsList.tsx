@@ -1,4 +1,5 @@
 import { Button } from "../../../shared/ui/Button";
+import { LoadState } from "../../../shared/ui/LoadState";
 import { ProjectCard } from "./ProjectCard";
 import { ProjectRow } from "./ProjectRow";
 import { PROJECT_STATUSES } from "./projects-api";
@@ -27,6 +28,8 @@ export function ProjectsList({
   };
   const Item = view === "list" ? ProjectRow : ProjectCard;
   const items = state.page?.items ?? [];
+  const unfiltered =
+    state.area === "all" && ["current", "all"].includes(state.status);
   const order = [
     "ACTIVE",
     ...PROJECT_STATUSES.filter((status) => status !== "ACTIVE"),
@@ -34,20 +37,29 @@ export function ProjectsList({
   return (
     <>
       <div aria-busy={state.loading}>
-        {state.loading && <p role="status">Carregando projetos…</p>}
-        {state.loadError && (
-          <div className="cherry-area-field">
-            <p role="alert" className="cherry-muted">
-              {state.loadError}
+        <LoadState
+          loading={state.loading && !state.page}
+          error={state.loadError}
+          loadingLabel="Carregando projetos…"
+          onRetry={state.reload}
+        />
+        {state.page?.items.length === 0 &&
+          (unfiltered ? (
+            <div className="cherry-blank">
+              <h2 className="cherry-subheading">
+                Comece pelo que você quer realizar
+              </h2>
+              <p>
+                Nenhum projeto por aqui ainda. Crie o primeiro e divida-o em
+                planos e tarefas quando fizer sentido.
+              </p>
+            </div>
+          ) : (
+            <p className="cherry-muted">
+              Nenhum projeto com esses filtros. Mude a área ou o status para ver
+              outros.
             </p>
-            <Button variant="secondary" onClick={state.reload}>
-              Tentar novamente
-            </Button>
-          </div>
-        )}
-        {state.page?.items.length === 0 && (
-          <p className="cherry-muted">Nenhum projeto por aqui ainda.</p>
-        )}
+          ))}
         {order.map((status) => {
           const group = items.filter((project) => project.status === status);
           if (!group.length) return null;

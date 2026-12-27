@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import { Button } from "../../shared/ui/Button";
+import { LoadState } from "../../shared/ui/LoadState";
 import { Icon } from "../../shared/ui/Icon";
 import { Modal } from "../../shared/ui/Modal";
 import { Snackbar } from "../../shared/ui/Snackbar";
@@ -255,17 +256,12 @@ export function AreasPanel({
       )}
 
       <div aria-busy={state.loading}>
-        {state.loading && <p role="status">Carregando áreas…</p>}
-        {state.loadError && (
-          <div className="cherry-area-field">
-            <p role="alert" className="cherry-muted">
-              {state.loadError}
-            </p>
-            <Button variant="secondary" onClick={state.reload}>
-              Tentar novamente
-            </Button>
-          </div>
-        )}
+        <LoadState
+          loading={state.loading && !state.page}
+          error={state.loadError}
+          loadingLabel="Carregando áreas…"
+          onRetry={state.reload}
+        />
         {state.page?.items.length === 0 && (
           <p className="cherry-muted">
             {state.filter === "archived"
