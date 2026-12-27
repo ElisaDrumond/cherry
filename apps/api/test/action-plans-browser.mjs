@@ -643,7 +643,7 @@ export async function verifyActionPlans({
   );
   await select("plan-filter", "ARCHIVED");
   await waitFor(
-    "document.body.textContent.includes('Sua sessão foi encerrada.')",
+    "document.body.textContent.includes('Sua sessão foi encerrada')",
   );
   await evaluate(
     "window.fetch = window.plansOriginalFetch; delete window.plansOriginalFetch",

@@ -109,7 +109,7 @@ body {
 .cherry-layout {
   display: grid;
   min-height: 100dvh;
-  grid-template-columns: minmax(300px, 42%) minmax(0, 1fr);
+  grid-template-columns: minmax(280px, 42%) minmax(0, 1fr);
 }
 
 .cherry-sidebar {
@@ -118,7 +118,7 @@ body {
   min-width: 0;
   flex-direction: column;
   overflow: hidden;
-  padding: clamp(24px, 4vw, 64px);
+  padding: 32px 40px;
   background: var(--brand-900);
   color: var(--surface-100);
 }
@@ -135,48 +135,42 @@ body {
   height: auto;
 }
 
-.cherry-eyebrow {
-  font-family: var(--font-data);
-  font-size: 12px;
-  line-height: 1.5;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
 .cherry-story {
   position: relative;
   z-index: 1;
   display: grid;
   flex: 1;
   align-content: center;
-  gap: var(--space-6);
-  padding-block: var(--space-16);
+  gap: 20px;
 }
 
 .cherry-display {
-  max-width: 11ch;
+  max-width: 12ch;
   font-family: var(--font-editorial);
-  font-size: clamp(44px, 5.1vw, 80px);
+  font-size: 48px;
+  font-variation-settings: "opsz" 28;
   font-weight: 400;
-  line-height: 1.06;
-  letter-spacing: -0.035em;
+  line-height: 54px;
+  text-wrap: balance;
 }
 
 .cherry-story-note {
-  max-width: 32ch;
+  max-width: 34ch;
   color: var(--brand-200);
+  font-size: 14px;
+  line-height: 20px;
 }
 
 .cherry-orbit {
   position: absolute;
-  right: -180px;
-  bottom: -230px;
+  right: -190px;
+  bottom: -240px;
   width: 480px;
   aspect-ratio: 1;
   pointer-events: none;
   border: 1px solid var(--brand-200);
   border-radius: 50%;
-  opacity: 0.34;
+  opacity: 0.45;
 }
 
 .cherry-orbit::before,
@@ -192,15 +186,6 @@ body {
   inset: 72px;
 }
 
-.cherry-sidebar-footer {
-  position: relative;
-  z-index: 1;
-  margin-top: auto;
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--brand-200);
-  color: var(--brand-200);
-}
-
 .cherry-main {
   display: flex;
   min-width: 0;
@@ -208,21 +193,34 @@ body {
   justify-content: center;
   align-items: center;
   gap: var(--space-8);
-  padding: clamp(24px, 5vw, 72px);
+  padding: 32px 24px;
+  font-size: 14px;
+  line-height: 20px;
 }
 
 .cherry-content {
-  width: min(100%, 440px);
+  width: min(100%, 380px);
   min-width: 0;
 }
 
 .cherry-heading {
-  margin-block: var(--space-3);
   color: var(--brand-900);
   font-family: var(--font-editorial);
-  font-size: clamp(30px, 4vw, 46px);
-  font-weight: 400;
-  line-height: 1.15;
+  font-size: 34px;
+  font-variation-settings: "opsz" 22;
+  font-weight: 500;
+  line-height: 42px;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.cherry-heading:focus {
+  outline: none;
+}
+
+.cherry-heading + .cherry-muted {
+  margin-top: var(--space-1);
 }
 
 .cherry-subheading {
@@ -240,8 +238,7 @@ body {
 }
 
 .cherry-stack,
-.cherry-form,
-.cherry-record-list {
+.cherry-form {
   display: grid;
   min-width: 0;
   gap: var(--space-4);
@@ -259,8 +256,8 @@ body {
 .cherry-input {
   width: 100%;
   min-width: 0;
-  min-height: 48px;
-  padding: var(--space-3) var(--space-4);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--control-border);
   border-radius: var(--radius-control);
   background: var(--panel);
@@ -325,6 +322,7 @@ body {
 }
 
 .cherry-button--google {
+  gap: 10px;
   border-color: #747775;
   background: var(--panel);
   color: #1f1f1f;
@@ -378,6 +376,10 @@ body {
 
 .cherry-full {
   width: 100%;
+}
+
+.cherry-modal .cherry-button.cherry-full {
+  min-height: 44px;
 }
 
 .cherry-divider {
@@ -475,17 +477,6 @@ body {
 
 .cherry-layout--account .cherry-content > :not(.cherry-projects) {
   max-width: 880px;
-}
-
-.cherry-layout--account .cherry-heading {
-  margin-block: 0;
-  font-size: 34px;
-  font-variation-settings: "opsz" 22;
-  font-weight: 500;
-  line-height: 42px;
-  letter-spacing: -0.01em;
-  overflow-wrap: anywhere;
-  text-wrap: balance;
 }
 
 :is(.cherry-layout--account, .cherry-modal) .cherry-button {
@@ -642,24 +633,104 @@ body {
   outline-color: var(--focus);
 }
 
-.cherry-account-links {
-  display: grid;
+/* Account: tabs on wide screens, a list with a way back on narrow ones. */
+.cherry-account-tabs {
+  display: flex;
+  gap: var(--space-6);
+  margin-top: 14px;
+  border-bottom: 1px solid var(--line-strong);
 }
 
-.cherry-account-links button {
-  display: flex;
-  min-height: 48px;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--surface-200);
-  color: var(--brand-900);
-  font-weight: 700;
-  text-align: left;
+.cherry-account-tabs button {
+  min-height: 38px;
+  color: var(--text-secondary);
   cursor: pointer;
 }
 
-.cherry-account-links button:hover {
+.cherry-account-tabs button:hover {
+  color: var(--brand-900);
+}
+
+.cherry-account-tabs button[aria-current] {
+  color: var(--brand-900);
+  font-weight: 700;
+  box-shadow: inset 0 -2px var(--brand-700);
+}
+
+.cherry-record {
+  display: flex;
+  width: 100%;
+  min-height: 64px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-block: 10px;
+  border-bottom: 1px solid var(--surface-200);
+  text-align: left;
+}
+
+button.cherry-record {
+  cursor: pointer;
+}
+
+button.cherry-record:hover {
   background: var(--surface-hover);
+}
+
+.cherry-record > :first-child {
+  min-width: 0;
+}
+
+.cherry-record strong,
+.cherry-record strong + .cherry-muted {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.cherry-record strong {
+  color: var(--brand-900);
+}
+
+.cherry-record .cherry-muted {
+  font-size: 13px;
+}
+
+.cherry-record .cherry-muted[data-current] {
+  color: var(--success-text);
+  font-weight: 600;
+}
+
+.cherry-record .cherry-button {
+  flex: none;
+}
+
+.cherry-device {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 312px 168px;
+}
+
+.cherry-device .cherry-button {
+  justify-self: end;
+}
+
+.cherry-device dl {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: 0 var(--space-3);
+  font-size: 12px;
+}
+
+.cherry-device dt {
+  color: var(--text-secondary);
+}
+
+.cherry-account-help {
+  max-width: 68ch;
+  margin-top: var(--space-3);
+}
+
+.cherry-layout--account .cherry-account-refresh {
+  margin: var(--space-3) 0 0 calc(var(--space-2) * -1);
 }
 
 .cherry-tabs,
@@ -675,54 +746,6 @@ body {
   :is(.cherry-layout--account, .cherry-modal) .cherry-input {
     min-height: 44px;
   }
-}
-
-.cherry-account-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-
-.cherry-account-header > div {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.cherry-record {
-  display: flex;
-  min-width: 0;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding-block: var(--space-3);
-  border-top: 1px solid var(--surface-200);
-}
-
-.cherry-record > div {
-  min-width: 0;
-  flex: 1 1 180px;
-}
-
-.cherry-record time {
-  display: block;
-  margin-top: var(--space-1);
-  color: var(--text-secondary);
-  font-family: var(--font-data);
-  font-size: 12px;
-  overflow-wrap: anywhere;
-}
-
-.cherry-status-label {
-  display: inline-flex;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-control);
-  background: var(--success-bg);
-  color: var(--success-text);
-  font-size: 12px;
-  font-weight: 600;
 }
 
 .cherry-skip {
@@ -747,36 +770,48 @@ body {
   }
 
   .cherry-sidebar {
-    padding: var(--space-6);
+    padding: 20px 20px 24px;
   }
 
   .cherry-wordmark {
     width: 112px;
   }
 
+  .cherry-layout:not(.cherry-layout--account) {
+    grid-template-rows: auto 1fr;
+  }
+
   .cherry-story {
-    gap: var(--space-3);
-    padding-block: var(--space-6);
+    margin-top: 18px;
   }
 
   .cherry-display {
-    max-width: 18ch;
-    font-size: 36px;
+    max-width: none;
+    font-size: 28px;
+    line-height: 34px;
   }
 
-  .cherry-story-note,
-  .cherry-sidebar-footer {
+  .cherry-story-note {
     display: none;
   }
 
   .cherry-orbit {
-    right: -250px;
-    bottom: -360px;
+    right: -300px;
+    bottom: -330px;
   }
 
   .cherry-main {
     justify-content: flex-start;
-    padding: var(--space-8) var(--space-6);
+    padding: 28px 20px;
+  }
+
+  .cherry-content {
+    width: 100%;
+  }
+
+  /* 16px keeps mobile browsers from zooming into the field. */
+  .cherry-input {
+    font-size: 16px;
   }
 
   .cherry-layout--account .cherry-sidebar {
@@ -787,7 +822,7 @@ body {
     padding: 20px 16px calc(94px + env(safe-area-inset-bottom));
   }
 
-  .cherry-layout--account .cherry-heading {
+  .cherry-heading {
     font-size: 28px;
     line-height: 35px;
   }
@@ -809,6 +844,20 @@ body {
 
   .cherry-mobile-only {
     display: block;
+  }
+
+  .cherry-account-tabs {
+    display: none;
+  }
+
+  .cherry-device {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    padding-block: 14px;
+  }
+
+  .cherry-device .cherry-button {
+    justify-self: start;
   }
 
   /* Focus and menus stay clear of the fixed tabs. */
@@ -854,10 +903,6 @@ body {
 
   .cherry-panel {
     padding: var(--space-4);
-  }
-
-  .cherry-record .cherry-button {
-    width: 100%;
   }
 }
 

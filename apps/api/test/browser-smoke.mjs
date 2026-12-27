@@ -395,7 +395,7 @@ try {
   );
   await click("Confirmar entrada");
   await waitFor(
-    "document.body.textContent.includes('Este link não está mais disponível.')",
+    "document.body.textContent.includes('Este link não está mais disponível')",
   );
   await click("Voltar para a entrada");
   await waitFor("Boolean(document.querySelector('#login-email'))");
@@ -467,7 +467,7 @@ try {
     "void (window.cherryNavigationMarker = document.querySelector('.cherry-sidebar'))",
   );
   await openAccount("Visão geral");
-  await waitFor("document.body.textContent.includes('Sessão ativa:')");
+  await waitFor("document.body.textContent.includes('Conta autenticada')");
   assert.equal(
     await evaluate(
       "Boolean(document.querySelector('#planning-areas').closest('[hidden]'))",
@@ -492,7 +492,7 @@ try {
   );
   assert.equal(
     await evaluate(
-      "Array.from(document.querySelectorAll('button')).find(button => button.textContent === 'Remover e-mail').disabled",
+      "document.querySelector('[aria-label=\"Remover e-mail\"]').disabled",
     ),
     true,
   );
@@ -535,8 +535,19 @@ try {
     );
   }
   await openTab("overview");
-  await click("Dispositivos conectados");
+  await waitFor("Boolean(document.querySelector('button.cherry-record'))");
+  await evaluate(
+    "Array.from(document.querySelectorAll('button.cherry-record')).find(row => row.textContent.startsWith('Dispositivos conectados')).click()",
+  );
   await waitFor("Boolean(document.querySelector('#auth-sessions'))");
+  assert.equal(
+    await evaluate(
+      "document.documentElement.scrollWidth <= innerWidth && getComputedStyle(document.querySelector('.cherry-account-tabs')).display === 'none'",
+    ),
+    true,
+  );
+  await click("Voltar para Conta");
+  await waitFor("Boolean(document.querySelector('button.cherry-record'))");
   await openTab("areas");
   await waitFor(
     "!document.querySelector('#planning-areas').closest('[hidden]')",
@@ -1167,6 +1178,56 @@ try {
   await waitFor(
     "document.querySelector('.cherry-area-record strong')?.textContent === 'Área atualizada'",
   );
+  // The API asks for a recent sign-in; the interrupted action comes back after
+  // the link of the e-mail and still waits for a confirmation.
+  await evaluate(`
+    window.originalCherryFetch = window.fetch;
+    window.cherryRevocations = 0;
+    window.fetch = async (...args) => {
+      if (args[1]?.method === "DELETE") {
+        window.cherryRevocations++;
+        return Response.json({ message: "REAUTHENTICATION_REQUIRED" }, { status: 403 });
+      }
+      return window.originalCherryFetch(...args);
+    };
+  `);
+  await openAccount("Dispositivos conectados");
+  await waitFor("Boolean(document.querySelector('#auth-sessions'))");
+  await click("Revogar esta sessão");
+  await waitFor(
+    "document.querySelector('dialog:modal')?.textContent.includes('Você sai do Cherry agora')",
+  );
+  assert.equal(await evaluate("window.cherryRevocations"), 0);
+  await click("Revogar sessão");
+  await waitFor(
+    "document.querySelector('dialog:modal')?.textContent.includes('Entre novamente para continuar')",
+  );
+  await click("Receber link de entrada");
+  await waitFor(
+    "document.querySelector('dialog:modal')?.textContent.includes('Enviamos um link')",
+  );
+  await command("Page.navigate", { url: deliveries.at(-1) });
+  await click("Confirmar entrada");
+  await waitFor(
+    "document.querySelector('dialog:modal')?.textContent.includes('Revogar o acesso deste dispositivo?')",
+  );
+  assert.equal(
+    await evaluate("localStorage.getItem('cherry:pending-account-action')"),
+    null,
+  );
+  const sessionCount = await evaluate(
+    "fetch('/api/v1/auth/sessions').then(r => r.json()).then(items => items.length)",
+  );
+  await click("Revogar sessão");
+  await waitFor(
+    "document.querySelector('.cherry-snackbar[data-visible]')?.textContent.includes('Sessão revogada.') && !document.querySelector('dialog:modal')",
+  );
+  assert.equal(
+    await evaluate(
+      "fetch('/api/v1/auth/sessions').then(r => r.json()).then(items => items.length)",
+    ),
+    sessionCount - 1,
+  );
   await evaluate(`
     window.originalCherryFetch = window.fetch;
     window.fetch = async (...args) => {
@@ -1176,9 +1237,8 @@ try {
       return window.originalCherryFetch(...args);
     };
   `);
-  await openAccount("Dispositivos conectados");
-  await waitFor("Boolean(document.querySelector('#auth-sessions'))");
   await click("Revogar esta sessão");
+  await click("Revogar sessão");
   await waitFor("Boolean(document.querySelector('button[data-busy]'))");
   assert.equal(
     await evaluate("document.querySelectorAll('button[data-busy]').length"),
@@ -1186,7 +1246,7 @@ try {
   );
   assert.equal(
     await evaluate("document.querySelector('button[data-busy]').textContent"),
-    "Revogar esta sessão",
+    "Revogar sessão",
   );
   assert.equal(
     await evaluate(
@@ -1222,7 +1282,7 @@ try {
   });
   await evaluate("window.dispatchEvent(new Event('focus'))");
   await waitFor(
-    "document.body.textContent.includes('Sua sessão foi encerrada.')",
+    "document.body.textContent.includes('Sua sessão foi encerrada')",
   );
   assert.equal(
     await evaluate("Boolean(document.querySelector('#login-email'))"),
@@ -1237,7 +1297,7 @@ try {
   await click("Confirmar entrada");
   await waitFor("Boolean(document.querySelector('#planning-areas'))");
   await openAccount("Sair");
-  await waitFor("document.body.textContent.includes('Você saiu da Cherry.')");
+  await waitFor("document.body.textContent.includes('Você saiu do Cherry.')");
   assert.equal(
     await evaluate("fetch('/api/v1/me').then(response => response.status)"),
     401,

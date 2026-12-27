@@ -1,5 +1,6 @@
-export type WorkspaceView =
-  "projects" | "areas" | "inbox" | "overview" | "methods" | "devices";
+import type { AccountView } from "../account/AccountTabs";
+
+export type WorkspaceView = "projects" | "areas" | "inbox" | AccountView;
 
 export type Place = {
   view: WorkspaceView;
@@ -8,6 +9,6 @@ export type Place = {
   areaFilter?: string;
 };
 
-export function isAccountView(view: WorkspaceView): boolean {
+export function isAccountView(view: WorkspaceView): view is AccountView {
   return view === "overview" || view === "methods" || view === "devices";
 }

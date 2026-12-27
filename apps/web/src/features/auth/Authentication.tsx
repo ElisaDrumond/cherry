@@ -45,9 +45,8 @@ export function Authentication({ connectionError }: AuthenticationProps) {
           className="cherry-stack cherry-session-ended"
           aria-labelledby="auth-title"
         >
-          <p className="cherry-eyebrow cherry-muted">Acesso seguro</p>
           <h1 id="auth-title" className="cherry-heading">
-            Este link não está mais disponível.
+            Este link não está mais disponível
           </h1>
           <p role="status" className="cherry-muted">
             Utilize o link mais recente enviado ao seu e-mail ou solicite um
@@ -68,9 +67,8 @@ export function Authentication({ connectionError }: AuthenticationProps) {
           className="cherry-stack cherry-session-ended"
           aria-labelledby="auth-title"
         >
-          <p className="cherry-eyebrow cherry-muted">Identidade e segurança</p>
           <h1 id="auth-title" className="cherry-heading">
-            Sua sessão foi encerrada.
+            Sua sessão foi encerrada
           </h1>
           <p role="status" className="cherry-muted">
             Seu acesso não está mais ativo. Ele pode ter expirado ou sido
@@ -88,9 +86,11 @@ export function Authentication({ connectionError }: AuthenticationProps) {
     return (
       <Layout isChecking connectionError={connectionError}>
         <p role="status">
-          {pendingAction === "confirm"
-            ? "Confirmando sua entrada…"
-            : "Verificando sua sessão…"}
+          {pendingAction !== "confirm"
+            ? "Verificando sua sessão…"
+            : linkIntent
+              ? "Vinculando seu e-mail…"
+              : "Confirmando sua entrada…"}
         </p>
       </Layout>
     );
@@ -106,15 +106,16 @@ export function Authentication({ connectionError }: AuthenticationProps) {
     <Layout connectionError={connectionError}>
       <section aria-labelledby="auth-title" className="cherry-stack">
         <div>
-          <p className="cherry-eyebrow cherry-muted">
-            {token ? "Acesso seguro" : "Seu tempo, do seu jeito"}
-          </p>
           <h1 id="auth-title" className="cherry-heading">
-            {token ? "Confirme sua entrada" : "Entre na Cherry"}
+            {!token
+              ? "Entre no Cherry"
+              : linkIntent
+                ? "Vincule seu e-mail"
+                : "Confirme sua entrada"}
           </h1>
           <p className="cherry-muted">
             {token
-              ? "Só mais um passo para continuar com segurança."
+              ? "Confirme para utilizar o link recebido por e-mail. Ele expira em 15 minutos e pode ser usado uma vez."
               : "Entre com sua conta Google ou receba um link por e-mail."}
           </p>
         </div>

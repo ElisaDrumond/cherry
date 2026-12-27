@@ -1,10 +1,12 @@
 import { useMemo, useState } from "react";
-import { Button } from "../../shared/ui/Button";
-import { Icon } from "../../shared/ui/Icon";
 import { Layout } from "../../shared/layouts/Layout";
 import { Snackbar } from "../../shared/ui/Snackbar";
 import { AccountMethods } from "../account/AccountMethods";
+import { AccountOverview } from "../account/AccountOverview";
+import { AccountTabs } from "../account/AccountTabs";
 import { ConnectedDevices } from "../account/ConnectedDevices";
+import { ReauthenticationDialog } from "../account/ReauthenticationDialog";
+import { useFocusFallback } from "../account/useFocusFallback";
 import type { useAuthentication } from "../auth/useAuthentication";
 import { CalendarPoc } from "../calendar/CalendarPoc";
 import { AreasPanel } from "../planning/AreasPanel";
@@ -18,6 +20,7 @@ import { TaskSelectionContext } from "../planning/tasks/task-selection";
 import { usePlanningIndex } from "../planning/usePlanningIndex";
 import { WorkspaceSidebar } from "./WorkspaceSidebar";
 import { WorkspaceTabs } from "./WorkspaceTabs";
+import { isAccountView } from "./place";
 import type { Place, WorkspaceView } from "./place";
 
 export function Workspace({
@@ -27,8 +30,13 @@ export function Workspace({
   auth: ReturnType<typeof useAuthentication>;
   connectionError: string;
 }) {
+  // An action interrupted by a new sign-in continues where it stopped.
   const [place, setPlace] = useState<Place>({
-    view: "projects",
+    view: !auth.resumedAction
+      ? "projects"
+      : auth.resumedAction.kind === "revoke-session"
+        ? "devices"
+        : "methods",
     projectId: null,
   });
   const [taskId, setTaskId] = useState<string | null>(null);
@@ -60,9 +68,13 @@ export function Workspace({
     startCalendar,
     revokeSession,
     refreshSessions,
+    reauthentication,
+    resumedAction,
+    clearResumedAction,
   } = auth;
 
   const index = usePlanningIndex(endSession);
+  useFocusFallback(reauthentication !== null);
 
   if (!user) return null;
 
@@ -102,7 +114,7 @@ export function Workspace({
           }
           connectionError={connectionError}
         >
-          {message && (
+          {message && !reauthentication && (
             <p
               role="status"
               aria-live="polite"
@@ -145,61 +157,40 @@ export function Workspace({
               onNotice={showNotice}
             />
           )}
+          {isAccountView(view) && (
+            <AccountTabs view={view} onNavigate={navigate} />
+          )}
           {view === "overview" && (
-            <section className="cherry-stack" aria-labelledby="auth-title">
-              <div>
-                <p className="cherry-eyebrow cherry-muted">Minha conta</p>
-                <h1 id="auth-title" className="cherry-heading">
-                  Sua conta
-                </h1>
-              </div>
-              <div className="cherry-panel cherry-account-header">
-                <div>
-                  <span className="cherry-status-label">Conta autenticada</span>
-                  <p className="mt-3">
-                    Sessão ativa: <strong>{user.email}</strong>
-                  </p>
-                </div>
-                <Button
-                  variant="secondary"
-                  blocked={isBusy}
-                  busy={pendingAction === "logout"}
-                  onClick={logout}
-                >
-                  Sair
-                </Button>
-              </div>
-              <div className="cherry-account-links">
-                <button type="button" onClick={() => navigate("methods")}>
-                  Métodos de entrada
-                  <Icon name="chevron" />
-                </button>
-                <button type="button" onClick={() => navigate("devices")}>
-                  Dispositivos conectados
-                  <Icon name="chevron" />
-                </button>
-              </div>
+            <AccountOverview
+              email={user.email}
+              methods={methods}
+              sessions={sessions}
+              isBusy={isBusy}
+              pendingAction={pendingAction}
+              onSignOut={logout}
+              onNavigate={navigate}
+            >
               <CalendarPoc
                 key={user.id}
                 blocked={isBusy}
                 busy={pendingAction === "calendar-poc"}
                 onStart={startCalendar}
               />
-              <p className="cherry-muted cherry-mobile-only">
-                Em breve: linha do tempo, calendário e Cleo
-              </p>
-            </section>
+            </AccountOverview>
           )}
           {view === "methods" && (
             <AccountMethods
+              email={user.email}
               methods={methods}
               isGoogleEnabled={isGoogleEnabled}
               isBusy={isBusy}
               pendingAction={pendingAction}
               secondsUntilResend={secondsUntilResend}
+              resumed={resumedAction}
+              onResumed={clearResumedAction}
               onRemove={removeMethod}
               onLinkGoogle={linkGoogle}
-              onLinkEmail={linkEmail}
+              onLinkEmail={() => void linkEmail()}
             />
           )}
           {view === "devices" && (
@@ -207,8 +198,24 @@ export function Workspace({
               sessions={sessions}
               isBusy={isBusy}
               pendingAction={pendingAction}
+              resumed={resumedAction}
+              onResumed={clearResumedAction}
               onRevoke={revokeSession}
               onRefresh={refreshSessions}
+            />
+          )}
+          {reauthentication && (
+            <ReauthenticationDialog
+              email={user.email}
+              methods={methods}
+              isGoogleEnabled={isGoogleEnabled}
+              pendingAction={pendingAction}
+              sent={auth.reauthenticationSent}
+              secondsUntilResend={secondsUntilResend}
+              error={hasError ? message : ""}
+              onGoogle={auth.reauthenticateByGoogle}
+              onEmail={() => void auth.reauthenticateByEmail()}
+              onCancel={auth.cancelReauthentication}
             />
           )}
         </Layout>

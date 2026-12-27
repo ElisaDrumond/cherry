@@ -1,7 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  PENDING_ACTION_KEY,
+  clearPendingAction,
+  savePendingAction,
+  takePendingAction,
+} from "../account/pending-account-action";
+import type { AccountAction } from "../account/pending-account-action";
 import * as api from "./auth-api";
 import { AuthError, request } from "../../shared/api/http";
 import { useEmailCooldown } from "./useEmailCooldown";
+
+// The API accepts sensitive actions only this long after signing in.
+const RECENT_SIGN_IN = 300_000;
+
+function signedInRecently(
+  sessions: Awaited<ReturnType<typeof api.sessions>>,
+): boolean {
+  const current = sessions.find(({ isCurrent }) => isCurrent);
+  return (
+    typeof current?.createdAt === "string" &&
+    Date.now() - Date.parse(current.createdAt) < RECENT_SIGN_IN
+  );
+}
 
 export function useAuthentication() {
   const [user, setUser] = useState<Awaited<
@@ -32,6 +52,13 @@ export function useAuthentication() {
   } = useEmailCooldown();
   const [message, setMessage] = useState("");
   const [hasError, setHasError] = useState(false);
+  const [reauthentication, setReauthentication] =
+    useState<AccountAction | null>(null);
+  const [reauthenticationSent, setReauthenticationSent] = useState(false);
+  const [resumedAction, setResumedAction] = useState<AccountAction | null>(
+    null,
+  );
+  const clearResumedAction = useCallback(() => setResumedAction(null), []);
   const [didGoogleFail] = useState(() =>
     new URLSearchParams(window.location.search).has("authError"),
   );
@@ -46,6 +73,8 @@ export function useAuthentication() {
       : null,
   );
 
+  const [openedFromLink] = useState(token !== null);
+
   const endSession = useCallback(() => {
     setUser(null);
     setMethods([]);
@@ -53,6 +82,7 @@ export function useAuthentication() {
     setNotice("");
     setMessage("");
     setHasError(false);
+    setReauthentication(null);
     setSessionEnded(true);
   }, []);
 
@@ -65,6 +95,7 @@ export function useAuthentication() {
     setUser(next);
     setMethods(nextMethods);
     setSessions(nextSessions);
+    return next;
   }
 
   useEffect(() => {
@@ -86,6 +117,10 @@ export function useAuthentication() {
           setMethods(nextMethods);
           setSessions(nextSessions);
           setIsGoogleEnabled(google);
+          // Coming back from Google; a plain reload, or a link still to be
+          // confirmed, leaves the action waiting.
+          if (nextUser && !openedFromLink && signedInRecently(nextSessions))
+            setResumedAction(takePendingAction(nextUser.id, Date.now()));
           if (didGoogleFail) {
             setHasError(true);
             setMessage(
@@ -108,7 +143,7 @@ export function useAuthentication() {
     return () => {
       isActive = false;
     };
-  }, [didGoogleFail]);
+  }, [didGoogleFail, openedFromLink]);
 
   const userId = user?.id;
   useEffect(() => {
@@ -152,7 +187,11 @@ export function useAuthentication() {
     };
   }, [userId, token, isBusy, sessionEnded, endSession]);
 
-  async function run(key: string, action: () => Promise<void>) {
+  async function run(
+    key: string,
+    action: () => Promise<void>,
+    accountAction?: AccountAction,
+  ) {
     if (isChecking || actionLock.current) return;
     actionLock.current = true;
     setPendingAction(key);
@@ -180,6 +219,21 @@ export function useAuthentication() {
         setToken(null);
         setInvalidLink(true);
         window.history.replaceState(null, "", "/");
+      } else if (
+        accountAction &&
+        error instanceof AuthError &&
+        error.code === "REAUTHENTICATION_REQUIRED"
+      ) {
+        setReauthenticationSent(false);
+        setReauthentication(accountAction);
+      } else if (
+        error instanceof AuthError &&
+        error.code === "LAST_METHOD_REQUIRED"
+      ) {
+        setHasError(true);
+        setMessage(
+          "Mantenha pelo menos um método vinculado para conseguir entrar.",
+        );
       } else {
         setHasError(true);
         setMessage(
@@ -204,10 +258,46 @@ export function useAuthentication() {
       if (!linkIntent) resetEmailCooldown();
       setToken(null);
       window.history.replaceState(null, "", "/");
-      await refresh();
+      const { id } = await refresh();
+      if (!linkIntent) setResumedAction(takePendingAction(id, Date.now()));
       setNotice("E-mail confirmado. Sua sessão está ativa.");
     });
   }
+
+  function reauthenticateByGoogle() {
+    if (!user || !reauthentication) return;
+    savePendingAction(user.id, reauthentication, Date.now());
+    void run("google", () => api.google());
+  }
+
+  async function reauthenticateByEmail() {
+    if (!user || !reauthentication || !canRequestEmail()) return;
+    savePendingAction(user.id, reauthentication, Date.now());
+    await run("request-email", async () => {
+      await request("/auth/email/request", "POST", { email: user.email });
+      startEmailCooldown();
+      setReauthenticationSent(true);
+    });
+  }
+
+  function cancelReauthentication() {
+    clearPendingAction();
+    setReauthentication(null);
+    setMessage("");
+    setHasError(false);
+  }
+
+  // The link of the e-mail continued the action in another tab.
+  useEffect(() => {
+    if (!reauthenticationSent || !reauthentication) return;
+    function onStorage(event: StorageEvent) {
+      if (event.key !== PENDING_ACTION_KEY || event.newValue !== null) return;
+      setReauthentication(null);
+      void run("refresh", async () => void (await refresh()));
+    }
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  });
 
   function cancelConfirmation() {
     setToken(null);
@@ -231,40 +321,52 @@ export function useAuthentication() {
     void run("logout", async () => {
       await request("/auth/logout", "POST");
       setUser(null);
-      setNotice("Você saiu da Cherry.");
+      setNotice("Você saiu do Cherry.");
     });
   }
 
   function removeMethod(id: string) {
-    void run(`remove:${id}`, async () => {
-      await request(`/auth/methods/${encodeURIComponent(id)}`, "DELETE");
-      await refresh();
-      setNotice("Método removido.");
-    });
+    return run(
+      `remove:${id}`,
+      async () => {
+        await request(`/auth/methods/${encodeURIComponent(id)}`, "DELETE");
+        await refresh();
+        setNotice("Método removido.");
+      },
+      { kind: "remove-method", targetId: id },
+    );
   }
 
-  function linkEmail() {
+  async function linkEmail() {
     if (!canRequestEmail()) return;
-    void run("link-email", async () => {
-      await request("/auth/link/email", "POST");
-      startEmailCooldown();
-      setMessage(
-        "Confirme o link enviado ao e-mail da conta para vincular este método.",
-      );
-    });
+    await run(
+      "link-email",
+      async () => {
+        await request("/auth/link/email", "POST");
+        startEmailCooldown();
+        setMessage(
+          "Confirme o link enviado ao e-mail da conta para vincular este método.",
+        );
+      },
+      { kind: "link-email" },
+    );
   }
 
   function revokeSession(id: string, isCurrent: boolean) {
-    void run(`revoke:${id}`, async () => {
-      await request(`/auth/sessions/${encodeURIComponent(id)}`, "DELETE");
-      if (isCurrent) {
-        setUser(null);
-        setNotice("Sessão revogada. Entre novamente.");
-      } else {
-        await refresh();
-        setNotice("Sessão revogada.");
-      }
-    });
+    return run(
+      `revoke:${id}`,
+      async () => {
+        await request(`/auth/sessions/${encodeURIComponent(id)}`, "DELETE");
+        if (isCurrent) {
+          setUser(null);
+          setNotice("Sessão revogada. Entre novamente.");
+        } else {
+          await refresh();
+          setNotice("Sessão revogada.");
+        }
+      },
+      { kind: "revoke-session", targetId: id },
+    );
   }
 
   return {
@@ -297,11 +399,20 @@ export function useAuthentication() {
     signInGoogle: () => void run("google", () => api.google()),
     logout,
     removeMethod,
-    linkGoogle: () => void run("link-google", () => api.google(true)),
+    linkGoogle: () =>
+      void run("link-google", () => api.google(true), { kind: "link-google" }),
+    reauthentication,
+    reauthenticationSent,
+    reauthenticateByGoogle,
+    reauthenticateByEmail,
+    cancelReauthentication,
+    resumedAction,
+    clearResumedAction,
     linkEmail,
     startCalendar: (action: () => Promise<void>) =>
       void run("calendar-poc", action),
     revokeSession,
-    refreshSessions: () => void run("refresh", refresh),
+    refreshSessions: () =>
+      void run("refresh", async () => void (await refresh())),
   };
 }

@@ -41,7 +41,6 @@ export function Layout({
         {navigation ?? (
           <>
             <div className="cherry-story">
-              <p className="cherry-eyebrow">The Art of Planning</p>
               <p className="cherry-display">Grandes planos. Pequenos passos.</p>
               <p className="cherry-story-note">
                 Um espaço para organizar o que importa e transformar intenção em
@@ -49,9 +48,6 @@ export function Layout({
               </p>
             </div>
             <div className="cherry-orbit" aria-hidden="true" />
-            <p className="cherry-sidebar-footer cherry-eyebrow">
-              Cherry · Foundation
-            </p>
           </>
         )}
       </aside>
