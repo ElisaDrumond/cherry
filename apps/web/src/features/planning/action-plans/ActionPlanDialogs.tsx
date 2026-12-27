@@ -1,8 +1,9 @@
 import { Button } from "../../../shared/ui/Button";
 import { Modal } from "../../../shared/ui/Modal";
 import { Snackbar } from "../../../shared/ui/Snackbar";
-import { PROJECT_STATUSES, STATUS_LABELS } from "../projects/projects-api";
+import { OPEN_STATUSES } from "../projects/projects-api";
 import type { ProjectStatus } from "../projects/projects-api";
+import { StatusChips } from "../projects/StatusChips";
 import { ActionPlanForm } from "./ActionPlanForm";
 import type { ActionPlanDetail, ActionPlanFields } from "./action-plans-api";
 import type { useActionPlans } from "./useActionPlans";
@@ -39,40 +40,37 @@ export function ActionPlanDialogs({
 }) {
   return (
     <>
-      {modal && (modal.kind === "create" || modal.kind === "edit") && (
-        <Modal
-          title={modal.kind === "create" ? "Novo plano" : "Editar plano"}
-          titleId="plan-form-title"
-          pending={state.pending}
-          onCancel={close}
-        >
-          {readOnly ? (
-            <>
-              <p>
-                O projeto foi arquivado. Restaure-o antes de salvar alterações.
-              </p>
-              <Button
-                variant="secondary"
-                disabled={state.pending}
-                onClick={close}
-              >
-                Fechar
-              </Button>
-            </>
-          ) : (
-            <ActionPlanForm
-              key={modal.kind === "edit" ? modal.plan.id : "new"}
-              plan={modal.kind === "edit" ? modal.plan : undefined}
-              timezone={timezone}
-              pending={state.pending}
-              error={state.error}
-              onDismissError={state.clearError}
-              onSave={(fields) => void save(fields)}
-              onCancel={close}
-            />
-          )}
-        </Modal>
-      )}
+      {modal &&
+        (modal.kind === "create" || modal.kind === "edit") &&
+        (readOnly ? (
+          <Modal
+            title={modal.kind === "create" ? "Novo plano" : "Editar plano"}
+            titleId="plan-form-title"
+            pending={state.pending}
+            onCancel={close}
+          >
+            <p>
+              O projeto foi arquivado. Restaure-o antes de salvar alterações.
+            </p>
+            <Button
+              variant="secondary"
+              disabled={state.pending}
+              onClick={close}
+            >
+              Fechar
+            </Button>
+          </Modal>
+        ) : (
+          <ActionPlanForm
+            key={modal.kind === "edit" ? modal.plan.id : "new"}
+            plan={modal.kind === "edit" ? modal.plan : undefined}
+            timezone={timezone}
+            pending={state.pending}
+            error={state.error}
+            onSave={(fields) => void save(fields)}
+            onCancel={close}
+          />
+        ))}
       {modal?.kind === "delete" && (
         <Modal
           title={`Excluir ${modal.plan.title}?`}
@@ -134,32 +132,13 @@ export function ActionPlanDialogs({
             </p>
           )}
           {modal.kind === "restore" && (
-            <div className="cherry-area-field">
-              <label htmlFor="restore-plan-status">Status</label>
-              <select
-                id="restore-plan-status"
-                className="cherry-input"
-                disabled={state.pending || readOnly}
-                value={restoreStatus}
-                onChange={(event) => {
-                  setRestoreStatus(
-                    PROJECT_STATUSES.find(
-                      (value) =>
-                        value === event.target.value && value !== "ARCHIVED",
-                    ) ?? "",
-                  );
-                }}
-              >
-                <option value="">Selecione</option>
-                {PROJECT_STATUSES.filter((value) => value !== "ARCHIVED").map(
-                  (value) => (
-                    <option key={value} value={value}>
-                      {STATUS_LABELS[value]}
-                    </option>
-                  ),
-                )}
-              </select>
-            </div>
+            <StatusChips
+              name="restore-plan-status"
+              statuses={OPEN_STATUSES}
+              value={restoreStatus}
+              disabled={state.pending || readOnly}
+              onChange={setRestoreStatus}
+            />
           )}
           <div className="cherry-modal-actions">
             <Button

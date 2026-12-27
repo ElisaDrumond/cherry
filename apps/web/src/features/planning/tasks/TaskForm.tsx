@@ -1,10 +1,9 @@
 import { useState } from "react";
-import type { FormEvent } from "react";
-import { Button } from "../../../shared/ui/Button";
-import { Snackbar } from "../../../shared/ui/Snackbar";
+import { FormDialog } from "../../../shared/ui/FormDialog";
+import { useDirty } from "../../../shared/ui/useDirty";
 import { civilToday } from "../projects/civil-calendar";
 import { ProjectPeriodFields } from "../projects/ProjectPeriodFields";
-import { ProjectPriorityPicker } from "../projects/ProjectPriority";
+import { PriorityChips } from "../projects/ProjectPriority";
 import { isPriority } from "../projects/projects-api";
 import { TaskChecklistField } from "./TaskChecklistField";
 import type { ChecklistDraft } from "./TaskChecklistField";
@@ -16,7 +15,6 @@ export function TaskForm({
   timezone,
   pending,
   error,
-  onDismissError,
   onSave,
   onCancel,
 }: {
@@ -25,7 +23,6 @@ export function TaskForm({
   timezone: string;
   pending: boolean;
   error: string;
-  onDismissError: () => void;
   onSave: (fields: TaskFields) => void;
   onCancel: () => void;
 }) {
@@ -40,54 +37,50 @@ export function TaskForm({
     () =>
       task?.checklist.map(({ id, label }) => ({ key: id, id, label })) ?? [],
   );
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (pending) return;
-    onSave({
-      title: title.trim(),
-      notes: notes.trim() || null,
-      dueDate: due,
-      ...(priority === ""
-        ? { priority: null }
-        : isPriority(priority)
-          ? { priority }
-          : {}),
-      estimateMinutes: estimate ? Number(estimate) : null,
-      checklist: checklist
-        .map(({ id, label }) => ({
-          ...(id ? { id } : {}),
-          label: label.trim(),
-        }))
-        .filter(({ label }) => label),
-    });
-  }
+  const fields: TaskFields = {
+    title: title.trim(),
+    notes: notes.trim() || null,
+    dueDate: due,
+    // An old value outside the list is left as it is.
+    ...(priority === ""
+      ? { priority: null }
+      : isPriority(priority)
+        ? { priority }
+        : {}),
+    estimateMinutes: estimate ? Number(estimate) : null,
+    checklist: checklist
+      .map(({ id, label }) => ({ ...(id ? { id } : {}), label: label.trim() }))
+      .filter(({ label }) => label),
+  };
 
   return (
-    <form className="cherry-area-form" onSubmit={submit}>
-      <Snackbar tone="error" message={error} onDismiss={onDismissError} />
-      <label htmlFor="task-title">Nome</label>
-      <input
-        data-dialog-initial-focus
-        id="task-title"
-        className="cherry-input"
-        required
-        maxLength={120}
-        value={title}
-        disabled={pending}
-        placeholder="Ex.: Marcar aula experimental"
-        onChange={(event) => setTitle(event.target.value)}
-      />
-      <label htmlFor="task-notes">Notas (opcional)</label>
-      <textarea
-        id="task-notes"
-        className="cherry-input"
-        rows={2}
-        maxLength={10000}
-        value={notes}
-        disabled={pending}
-        onChange={(event) => setNotes(event.target.value)}
-      />
+    <FormDialog
+      title={task ? "Editar tarefa" : "Nova tarefa"}
+      titleId="task-form-title"
+      dirty={useDirty(fields)}
+      pending={pending}
+      canSubmit={fields.title !== ""}
+      submitLabel="Salvar tarefa"
+      error={error}
+      onSubmit={() => onSave(fields)}
+      onClose={onCancel}
+    >
+      <div>
+        <label className="cherry-label" htmlFor="task-title">
+          Nome (obrigatório)
+        </label>
+        <input
+          data-dialog-initial-focus
+          id="task-title"
+          className="cherry-input"
+          required
+          maxLength={120}
+          value={title}
+          disabled={pending}
+          placeholder="Ex.: Marcar aula experimental"
+          onChange={(event) => setTitle(event.target.value)}
+        />
+      </div>
       <ProjectPeriodFields
         prefix="task"
         dueOnly
@@ -97,39 +90,51 @@ export function TaskForm({
         due={due}
         disabled={pending}
         onChange={(_, value) => setDue(value)}
+        beside={
+          <div>
+            <label className="cherry-label" htmlFor="task-estimate">
+              Estimativa em minutos
+            </label>
+            <input
+              id="task-estimate"
+              className="cherry-input"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={2147483647}
+              step={1}
+              value={estimate}
+              disabled={pending}
+              onChange={(event) => setEstimate(event.target.value)}
+            />
+          </div>
+        }
       />
-      <label htmlFor="task-estimate">Estimativa em minutos (opcional)</label>
-      <input
-        id="task-estimate"
-        className="cherry-input"
-        type="number"
-        inputMode="numeric"
-        min={1}
-        max={2147483647}
-        step={1}
-        value={estimate}
-        disabled={pending}
-        onChange={(event) => setEstimate(event.target.value)}
-      />
-      <ProjectPriorityPicker
+      <PriorityChips
         prefix="task"
         value={priority}
         disabled={pending}
         onChange={setPriority}
       />
+      <div>
+        <label className="cherry-label" htmlFor="task-notes">
+          Notas
+        </label>
+        <textarea
+          id="task-notes"
+          className="cherry-input"
+          rows={2}
+          maxLength={10000}
+          value={notes}
+          disabled={pending}
+          onChange={(event) => setNotes(event.target.value)}
+        />
+      </div>
       <TaskChecklistField
         items={checklist}
         disabled={pending}
         onChange={setChecklist}
       />
-      <div className="cherry-modal-actions">
-        <Button variant="secondary" disabled={pending} onClick={onCancel}>
-          Cancelar
-        </Button>
-        <Button type="submit" busy={pending} disabled={!title.trim()}>
-          Salvar tarefa
-        </Button>
-      </div>
-    </form>
+    </FormDialog>
   );
 }

@@ -51,6 +51,11 @@ export async function verifyActionPlans({
     await command("Input.insertText", { text: name });
   }
   const select = (id, value) => selectOption(command, id, value);
+  const choose = async (name, value) => {
+    const option = `document.querySelector('input[name=${name}][value=${value}]')`;
+    await waitFor(`Boolean(${option})`);
+    await evaluate(`${option}.click()`);
+  };
   const titles = () =>
     evaluate(
       "Array.from(document.querySelectorAll('.cherry-plan-name')).map(item => item.textContent)",
@@ -378,14 +383,16 @@ export async function verifyActionPlans({
     "document.querySelector('.cherry-plan-name')?.textContent === 'Plano de estudo'",
   );
   await recordAction("Plano de estudo", "Restaurar");
-  await waitFor("Boolean(document.querySelector('#restore-plan-status'))");
+  await waitFor(
+    "Boolean(document.querySelector('input[name=restore-plan-status]'))",
+  );
   assert.equal(
     await evaluate(
       "Array.from(document.querySelectorAll('dialog:modal button')).find(button => button.textContent === 'Restaurar plano').disabled",
     ),
     true,
   );
-  await select("restore-plan-status", "PAUSED");
+  await choose("restore-plan-status", "PAUSED");
   await click("Restaurar plano");
   await waitFor(
     "document.querySelector('#project-action-plans')?.textContent.includes('Nenhum plano arquivado')",
@@ -591,8 +598,7 @@ export async function verifyActionPlans({
     "document.activeElement?.getAttribute('aria-label') === 'Ver plano Segunda etapa'",
   );
   await recordAction("Projeto de teste", "Restaurar");
-  await waitFor("Boolean(document.querySelector('#restore-project-status'))");
-  await select("restore-project-status", "PAUSED");
+  await choose("restore-project-status", "PAUSED");
   await click("Restaurar projeto");
   await listReady();
   // Recover from an unavailable list without keeping stale content as current.

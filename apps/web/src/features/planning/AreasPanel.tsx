@@ -169,25 +169,14 @@ export function AreasPanel({
       </div>
 
       {editing !== null && (
-        <Modal
-          title={editing === "new" ? "Nova área" : "Editar área"}
-          titleId="area-form-title"
+        <AreaForm
+          key={editing === "new" ? "new" : `${editing.id}:${editing.version}`}
+          area={editing === "new" ? undefined : editing}
           pending={state.pending}
+          error={state.mutationError}
+          onSave={(fields) => void save(fields)}
           onCancel={closeForm}
-        >
-          <AreaForm
-            key={editing === "new" ? "new" : `${editing.id}:${editing.version}`}
-            area={editing === "new" ? undefined : editing}
-            pending={state.pending}
-            onSave={(fields) => void save(fields)}
-            onCancel={closeForm}
-          />
-          <Snackbar
-            tone="error"
-            message={state.mutationError}
-            onDismiss={state.clearMutationError}
-          />
-        </Modal>
+        />
       )}
 
       {deleting && (

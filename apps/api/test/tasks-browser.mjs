@@ -101,9 +101,8 @@ export async function verifyTasks({
   );
   await evaluate("document.querySelector('#task-estimate').focus()");
   await type("15");
-  await evaluate("document.querySelector('#task-priority').click()");
   await evaluate(
-    "document.querySelector('#task-priority-options button[data-priority=HIGH]').click()",
+    "document.querySelector('input[name=task-priority][value=HIGH]').click()",
   );
   await click("Adicionar item");
   await waitFor("document.activeElement?.id.startsWith('task-checklist-')");

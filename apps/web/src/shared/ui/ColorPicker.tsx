@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Icon } from "./Icon";
 
 const PALETTE = [
   ["#861F38", "Morello"],
@@ -48,7 +49,7 @@ export function ColorPicker({
 
   return (
     <div
-      className="cherry-area-field cherry-color-picker"
+      className="cherry-color-picker"
       onKeyDown={(event) => {
         if (event.key === "Escape" && open) {
           event.preventDefault();
@@ -58,13 +59,15 @@ export function ColorPicker({
         }
       }}
     >
-      <label htmlFor={`${prefix}-color`}>Cor (opcional)</label>
+      <label className="cherry-label" htmlFor={`${prefix}-color`}>
+        Cor
+      </label>
       <button
         id={`${prefix}-color`}
         type="button"
         className="cherry-input cherry-color-trigger"
         disabled={disabled}
-        aria-label={`Cor (opcional): ${label}`}
+        aria-label={`Cor: ${label}`}
         aria-expanded={open}
         aria-controls={`${prefix}-color-options`}
         onClick={() => setOpen(!open)}
@@ -75,9 +78,7 @@ export function ColorPicker({
           style={{ backgroundColor: color || emptyColor || undefined }}
         />
         <span>{label}</span>
-        <span className="cherry-color-chevron" aria-hidden="true">
-          {open ? "⌃" : "⌄"}
-        </span>
+        <Icon name="chevron" />
       </button>
       <fieldset
         id={`${prefix}-color-options`}
@@ -107,8 +108,8 @@ export function ColorPicker({
             </label>
           ))}
         </div>
-        <div className="cherry-color-extra">
-          <label className="cherry-color-none">
+        <div className="cherry-chips">
+          <label className="cherry-chip">
             <input
               type="radio"
               name={`${prefix}-color-choice`}
@@ -118,13 +119,13 @@ export function ColorPicker({
             />
             {emptyLabel}
           </label>
-          <label className="cherry-color-custom">
+          <label className="cherry-chip cherry-chip--color">
+            Cor personalizada
             <input
               type="color"
               value={color || "#861F38"}
               onChange={(event) => onChange(event.target.value.toUpperCase())}
             />
-            Personalizada
           </label>
         </div>
       </fieldset>

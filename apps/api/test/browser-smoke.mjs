@@ -588,7 +588,9 @@ try {
     await evaluate("document.querySelector('[aria-label=\"Sálvia\"]').checked"),
     true,
   );
-  await evaluate("document.querySelector('.cherry-area-form').requestSubmit()");
+  await evaluate(
+    "document.querySelector('.cherry-dialog-form').requestSubmit()",
+  );
   await waitFor(
     "document.querySelector('.cherry-areas-list')?.textContent.includes('Área de teste')",
   );
@@ -647,7 +649,9 @@ try {
     ),
     true,
   );
-  await evaluate("document.querySelector('.cherry-area-form').requestSubmit()");
+  await evaluate(
+    "document.querySelector('.cherry-dialog-form').requestSubmit()",
+  );
   await waitFor(
     "document.querySelector('.cherry-areas-list')?.textContent.includes('Área atualizada')",
   );
@@ -699,7 +703,9 @@ try {
   );
   await evaluate("document.querySelector('#area-name').focus()");
   await command("Input.insertText", { text: "Segunda área" });
-  await evaluate("document.querySelector('.cherry-area-form').requestSubmit()");
+  await evaluate(
+    "document.querySelector('.cherry-dialog-form').requestSubmit()",
+  );
   await waitFor(
     "document.querySelectorAll('.cherry-area-record').length === 2",
   );
@@ -852,9 +858,7 @@ try {
   await command("Input.insertText", { text: "Projeto de teste" });
   await evaluate(`
     (() => {
-      const control = document.getElementById("project-status");
-      control.value = "PLANNED";
-      control.dispatchEvent(new Event("change", { bubbles: true }));
+      document.querySelector("input[name=project-status][value=PLANNED]").click();
       document.querySelector("#project-start").click();
     })()
   `);
@@ -918,13 +922,39 @@ try {
   );
   await evaluate("document.querySelector('.cherry-calendar-clear').click()");
   await waitFor("!document.querySelector('#project-calendar')");
-  await evaluate("document.querySelector('#project-priority').click()");
-  await waitFor(
-    "document.querySelectorAll('#project-priority-options button .cherry-priority-dot').length === 4",
+  // Every priority is visible and the arrows move between them.
+  assert.equal(
+    await evaluate(
+      "document.querySelectorAll('input[name=project-priority]').length",
+    ),
+    4,
   );
   await evaluate(
-    "document.querySelector('#project-priority-options button[data-priority=MEDIUM]').click()",
+    "document.querySelector('input[name=project-priority][value=LOW]').focus()",
   );
+  for (const type of ["keyDown", "keyUp"])
+    await command("Input.dispatchKeyEvent", {
+      type,
+      key: "ArrowRight",
+      code: "ArrowRight",
+      windowsVirtualKeyCode: 39,
+    });
+  await waitFor(
+    "document.querySelector('input[name=project-priority]:checked')?.value === 'MEDIUM'",
+  );
+  // Leaving with changes asks first; Escape twice keeps the form.
+  for (const expected of [true, false]) {
+    for (const type of ["keyDown", "keyUp"])
+      await command("Input.dispatchKeyEvent", {
+        type,
+        key: "Escape",
+        code: "Escape",
+        windowsVirtualKeyCode: 27,
+      });
+    await waitFor(
+      `document.querySelector('dialog:modal').textContent.includes('Descartar o que você preencheu?') === ${expected}`,
+    );
+  }
   await click("Salvar projeto");
   await waitFor(
     "document.querySelector('.cherry-project-row')?.textContent.includes('Projeto de teste')",
@@ -978,11 +1008,8 @@ try {
     true,
   );
   await evaluate(`
-    (() => {
-      const area = document.getElementById("project-area");
-      area.value = Array.from(area.options).find(option => option.textContent === "Área atualizada").value;
-      area.dispatchEvent(new Event("change", { bubbles: true }));
-    })()
+    Array.from(document.querySelectorAll("input[name=project-area]"))
+      .find(option => option.closest("label").textContent === "Área atualizada").click()
   `);
   await click("Salvar projeto");
   await waitFor(
@@ -1029,14 +1056,10 @@ try {
   );
   await click("Arquivar projeto");
   await recordAction("Projeto de teste", "Restaurar");
-  await waitFor("Boolean(document.querySelector('#restore-project-status'))");
-  await evaluate(`
-    (() => {
-      const select = document.getElementById("restore-project-status");
-      select.value = "PAUSED";
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    })()
-  `);
+  const paused =
+    "document.querySelector('input[name=restore-project-status][value=PAUSED]')";
+  await waitFor(`Boolean(${paused})`);
+  await evaluate(`${paused}.click()`);
   await click("Restaurar projeto");
   await waitFor(
     "document.querySelector('.cherry-state')?.textContent === 'Pausado'",

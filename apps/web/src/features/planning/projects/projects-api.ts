@@ -11,6 +11,19 @@ export const PROJECT_STATUSES = [
 ] as const;
 
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
+
+export const OPEN_STATUSES = PROJECT_STATUSES.filter(
+  (value) => value !== "ARCHIVED",
+);
+
+// What a form offers: archiving and restoring have their own dialogs.
+export function statusChoices(
+  current: ProjectStatus | undefined,
+): readonly ProjectStatus[] {
+  if (!current) return ["PLANNED", "ACTIVE"];
+  return current === "ARCHIVED" ? ["ARCHIVED"] : OPEN_STATUSES;
+}
+
 export type ProjectFilter = ProjectStatus | "current" | "all";
 export type ProjectPriority = "LOW" | "MEDIUM" | "HIGH";
 

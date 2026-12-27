@@ -29,24 +29,16 @@ export function TaskDialogs({
   if (!modal) return null;
   if (modal.kind === "create" || modal.kind === "edit")
     return (
-      <Modal
-        title={modal.kind === "create" ? "Nova tarefa" : "Editar tarefa"}
-        titleId="task-form-title"
+      <TaskForm
+        key={modal.kind === "edit" ? modal.task.id : "new"}
+        task={modal.kind === "edit" ? modal.task : undefined}
+        initialTitle={modal.kind === "create" ? modal.title : undefined}
+        timezone={timezone}
         pending={state.pending}
+        error={state.error}
+        onSave={(fields) => void actions.save(fields)}
         onCancel={onClose}
-      >
-        <TaskForm
-          key={modal.kind === "edit" ? modal.task.id : "new"}
-          task={modal.kind === "edit" ? modal.task : undefined}
-          initialTitle={modal.kind === "create" ? modal.title : undefined}
-          timezone={timezone}
-          pending={state.pending}
-          error={state.error}
-          onDismissError={state.clearError}
-          onSave={(fields) => void actions.save(fields)}
-          onCancel={onClose}
-        />
-      </Modal>
+      />
     );
   const { task } = modal;
   if (modal.kind === "archive")

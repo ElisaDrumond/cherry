@@ -2,12 +2,13 @@ import { Button } from "../../../shared/ui/Button";
 import { Modal } from "../../../shared/ui/Modal";
 import { Snackbar } from "../../../shared/ui/Snackbar";
 import { ProjectForm } from "./ProjectForm";
-import { PROJECT_STATUSES, STATUS_LABELS } from "./projects-api";
+import { OPEN_STATUSES } from "./projects-api";
 import type {
   ProjectDetail,
   ProjectFields,
   ProjectStatus,
 } from "./projects-api";
+import { StatusChips } from "./StatusChips";
 import type { useProjects } from "./useProjects";
 
 export type ProjectModal =
@@ -45,23 +46,15 @@ export function ProjectDialogs({
   return (
     <>
       {modal && (modal.kind === "create" || modal.kind === "edit") && (
-        <Modal
-          title={modal.kind === "create" ? "Novo projeto" : "Editar projeto"}
-          titleId="project-form-title"
+        <ProjectForm
+          timezone={timezone}
+          project={modal.kind === "edit" ? modal.project : undefined}
+          areas={state.areas}
           pending={state.pending}
+          error={state.error}
+          onSave={(fields) => void save(fields)}
           onCancel={closeModal}
-        >
-          <ProjectForm
-            timezone={timezone}
-            project={modal.kind === "edit" ? modal.project : undefined}
-            areas={state.areas}
-            pending={state.pending}
-            error={state.error}
-            onDismissError={state.clearError}
-            onSave={(fields) => void save(fields)}
-            onCancel={closeModal}
-          />
-        </Modal>
+        />
       )}
 
       {modal?.kind === "delete" && (
@@ -139,27 +132,13 @@ export function ProjectDialogs({
               : "Escolha o estado para o qual o projeto deve retornar."}
           </p>
           {modal.kind === "restore" && (
-            <div className="cherry-area-field">
-              <label htmlFor="restore-project-status">Status</label>
-              <select
-                id="restore-project-status"
-                className="cherry-input"
-                value={restoreStatus}
-                disabled={state.pending}
-                onChange={(event) =>
-                  setRestoreStatus(event.target.value as ProjectStatus | "")
-                }
-              >
-                <option value="">Selecione</option>
-                {PROJECT_STATUSES.filter((value) => value !== "ARCHIVED").map(
-                  (value) => (
-                    <option key={value} value={value}>
-                      {STATUS_LABELS[value]}
-                    </option>
-                  ),
-                )}
-              </select>
-            </div>
+            <StatusChips
+              name="restore-project-status"
+              statuses={OPEN_STATUSES}
+              value={restoreStatus}
+              disabled={state.pending}
+              onChange={setRestoreStatus}
+            />
           )}
           <div className="cherry-modal-actions">
             <Button

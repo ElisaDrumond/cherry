@@ -1,11 +1,10 @@
-import { useCallback, useState } from "react";
-import type { FormEvent } from "react";
-import { Button } from "../../../shared/ui/Button";
-import { Snackbar } from "../../../shared/ui/Snackbar";
+import { useState } from "react";
+import { FormDialog } from "../../../shared/ui/FormDialog";
+import { useDirty } from "../../../shared/ui/useDirty";
 import { ProjectPeriodFields } from "../projects/ProjectPeriodFields";
+import { StatusChips } from "../projects/StatusChips";
 import { civilToday } from "../projects/civil-calendar";
-import { PROJECT_STATUSES, STATUS_LABELS } from "../projects/projects-api";
-import type { ProjectStatus } from "../projects/projects-api";
+import { statusChoices } from "../projects/projects-api";
 import type { ActionPlan, ActionPlanFields } from "./action-plans-api";
 
 export function ActionPlanForm({
@@ -13,7 +12,6 @@ export function ActionPlanForm({
   timezone,
   pending,
   error,
-  onDismissError,
   onSave,
   onCancel,
 }: {
@@ -21,28 +19,24 @@ export function ActionPlanForm({
   timezone: string;
   pending: boolean;
   error: string;
-  onDismissError: () => void;
   onSave: (fields: ActionPlanFields) => void;
   onCancel: () => void;
 }) {
   const [name, setName] = useState(plan?.title ?? "");
   const [description, setDescription] = useState(plan?.description ?? "");
-  const [status, setStatus] = useState<ProjectStatus>(plan?.status ?? "ACTIVE");
+  const [status, setStatus] = useState(plan?.status ?? "ACTIVE");
   const [start, setStart] = useState(plan?.startDate ?? null);
   const [due, setDue] = useState(plan?.dueDate ?? null);
   const [localError, setLocalError] = useState("");
-  const dismissError = useCallback(() => {
-    setLocalError("");
-    onDismissError();
-  }, [onDismissError]);
-  const options = plan
-    ? plan.status === "ARCHIVED"
-      ? ["ARCHIVED" as const]
-      : PROJECT_STATUSES.filter((value) => value !== "ARCHIVED")
-    : (["PLANNED", "ACTIVE"] as const);
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (pending) return;
+  const fields: ActionPlanFields = {
+    title: name.trim(),
+    description: description.trim() || null,
+    status,
+    startDate: start,
+    dueDate: due,
+  };
+
+  function submit() {
     if (
       start &&
       due &&
@@ -53,61 +47,57 @@ export function ActionPlanForm({
       return;
     }
     setLocalError("");
-    onSave({
-      title: name.trim(),
-      description: description.trim() || null,
-      status,
-      startDate: start,
-      dueDate: due,
-    });
+    onSave(fields);
   }
+
   return (
-    <form className="cherry-area-form" onSubmit={submit}>
-      <Snackbar
-        tone="error"
-        message={localError || error}
-        onDismiss={dismissError}
-      />
-      <label htmlFor="plan-name">Nome</label>
-      <input
-        data-dialog-initial-focus
-        id="plan-name"
-        className="cherry-input"
-        required
-        maxLength={120}
-        value={name}
-        disabled={pending}
-        onChange={(event) => setName(event.target.value)}
-      />
-      <label htmlFor="plan-status">Status</label>
-      <select
-        id="plan-status"
-        className="cherry-input"
+    <FormDialog
+      title={plan ? "Editar plano" : "Novo plano"}
+      titleId="plan-form-title"
+      dirty={useDirty(fields)}
+      pending={pending}
+      canSubmit={fields.title !== ""}
+      submitLabel="Salvar plano"
+      error={localError || error}
+      onSubmit={submit}
+      onClose={onCancel}
+    >
+      <div>
+        <label className="cherry-label" htmlFor="plan-name">
+          Nome (obrigatório)
+        </label>
+        <input
+          data-dialog-initial-focus
+          id="plan-name"
+          className="cherry-input"
+          required
+          maxLength={120}
+          value={name}
+          disabled={pending}
+          onChange={(event) => setName(event.target.value)}
+        />
+      </div>
+      <StatusChips
+        name="plan-status"
+        statuses={statusChoices(plan?.status)}
         value={status}
         disabled={pending || plan?.status === "ARCHIVED"}
-        onChange={(event) => {
-          const value = PROJECT_STATUSES.find(
-            (value) => value === event.target.value,
-          );
-          if (value) setStatus(value);
-        }}
-      >
-        {options.map((value) => (
-          <option key={value} value={value}>
-            {STATUS_LABELS[value]}
-          </option>
-        ))}
-      </select>
-      <label htmlFor="plan-description">Descrição (opcional)</label>
-      <textarea
-        id="plan-description"
-        className="cherry-input"
-        rows={3}
-        maxLength={10000}
-        value={description}
-        disabled={pending}
-        onChange={(event) => setDescription(event.target.value)}
+        onChange={setStatus}
       />
+      <div>
+        <label className="cherry-label" htmlFor="plan-description">
+          Descrição
+        </label>
+        <textarea
+          id="plan-description"
+          className="cherry-input"
+          rows={3}
+          maxLength={10000}
+          value={description}
+          disabled={pending}
+          onChange={(event) => setDescription(event.target.value)}
+        />
+      </div>
       <ProjectPeriodFields
         prefix="plan"
         restrictPast={false}
@@ -119,14 +109,6 @@ export function ActionPlanForm({
           field === "start" ? setStart(value) : setDue(value)
         }
       />
-      <div className="cherry-modal-actions">
-        <Button variant="secondary" disabled={pending} onClick={onCancel}>
-          Cancelar
-        </Button>
-        <Button type="submit" busy={pending} disabled={!name.trim()}>
-          Salvar plano
-        </Button>
-      </div>
-    </form>
+    </FormDialog>
   );
 }

@@ -208,11 +208,12 @@ test("'Mais detalhes' opens the full form with the title filled in", async () =>
   type("Comprar pão");
   await press("Mais detalhes");
   let form = within(await screen.findByRole("dialog"));
-  const name = form.getByLabelText<HTMLInputElement>("Nome");
+  const name = form.getByLabelText<HTMLInputElement>("Nome (obrigatório)");
   expect(name.value).toBe("Comprar pão");
   // Cancelling the full form keeps the original draft.
   fireEvent.change(name, { target: { value: "Outro nome" } });
   fireEvent.click(form.getByRole("button", { name: "Cancelar" }));
+  fireEvent.click(form.getByRole("button", { name: "Descartar" }));
   expect(field().value).toBe("Comprar pão");
   await waitFor(() =>
     expect(document.activeElement).toBe(button("Mais detalhes")),
