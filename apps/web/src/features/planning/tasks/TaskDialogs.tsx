@@ -30,20 +30,32 @@ export function TaskDialogs({
   if (modal.kind === "create" || modal.kind === "edit")
     return (
       <TaskForm
-        key={modal.kind === "edit" ? modal.task.id : "new"}
+        key={
+          modal.kind === "edit"
+            ? `${modal.task.id}:${modal.task.version}`
+            : "new"
+        }
         task={modal.kind === "edit" ? modal.task : undefined}
         initialTitle={modal.kind === "create" ? modal.title : undefined}
         timezone={timezone}
         pending={state.pending}
         error={state.error}
-        onSave={(fields) => void actions.save(fields)}
+        onSave={actions.save}
+        onUseLatest={actions.useLatest}
         onCancel={onClose}
       />
     );
   const { task } = modal;
+  // A reviewed confirmation is a new question, with the focus back on it.
+  const review = JSON.stringify([
+    task.version,
+    task.occurrence?.version,
+    task.futureSessions,
+  ]);
   if (modal.kind === "archive")
     return (
       <Modal
+        key={review}
         title={`Arquivar ${task.title}?`}
         titleId="task-archive-title"
         descriptionId="task-archive-description"
@@ -69,18 +81,25 @@ export function TaskDialogs({
           >
             Cancelar
           </Button>
-          <Button
-            busy={state.pending}
-            onClick={() => void actions.archive(task)}
-          >
-            Arquivar tarefa
-          </Button>
+          {state.stale ? (
+            <Button busy={state.pending} onClick={() => void actions.review()}>
+              Atualizar revisão
+            </Button>
+          ) : (
+            <Button
+              busy={state.pending}
+              onClick={() => void actions.archive(task)}
+            >
+              Arquivar tarefa
+            </Button>
+          )}
         </div>
       </Modal>
     );
   const cancelling = modal.status === "CANCELLED";
   return (
     <Modal
+      key={review}
       title={`${cancelling ? "Cancelar" : "Concluir"} ${task.title}?`}
       titleId="task-status-title"
       descriptionId="task-status-description"
@@ -110,12 +129,18 @@ export function TaskDialogs({
         >
           Voltar
         </Button>
-        <Button
-          busy={state.pending}
-          onClick={() => void actions.confirmStatus(task, modal.status)}
-        >
-          {cancelling ? "Cancelar tarefa" : "Concluir tarefa"}
-        </Button>
+        {state.stale ? (
+          <Button busy={state.pending} onClick={() => void actions.review()}>
+            Atualizar revisão
+          </Button>
+        ) : (
+          <Button
+            busy={state.pending}
+            onClick={() => void actions.confirmStatus(task, modal.status)}
+          >
+            {cancelling ? "Cancelar tarefa" : "Concluir tarefa"}
+          </Button>
+        )}
       </div>
     </Modal>
   );

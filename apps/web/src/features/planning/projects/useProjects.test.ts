@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
+import { AuthError } from "../../../shared/api/http";
 import * as api from "./projects-api";
 import type { Project, ProjectDetail, ProjectFields } from "./projects-api";
 import { useProjects } from "./useProjects";
@@ -67,13 +68,50 @@ test("only a confirmed change notifies the workspace", async () => {
 
   vi.mocked(api.createProject).mockRejectedValueOnce(new Error("offline"));
   await act(async () => {
-    expect(await result.current.save({} as ProjectFields)).toBe(false);
+    expect(await result.current.save({} as ProjectFields)).toEqual({
+      kind: "failed",
+    });
   });
   expect(onChanged).not.toHaveBeenCalled();
 
   vi.mocked(api.createProject).mockResolvedValueOnce({} as Project);
   await act(async () => {
-    expect(await result.current.save({} as ProjectFields)).toBe(true);
+    expect(await result.current.save({} as ProjectFields)).toEqual({
+      kind: "saved",
+    });
   });
   expect(onChanged).toHaveBeenCalledTimes(1);
+});
+
+test("409 on save returns the latest record and reports no generic error", async () => {
+  vi.mocked(api.listProjects).mockResolvedValue({
+    items: [],
+    nextCursor: null,
+  });
+  vi.mocked(api.listProjectAreas).mockResolvedValue([]);
+  const { result } = renderHook(() =>
+    useProjects(null, vi.fn, vi.fn(), vi.fn()),
+  );
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  const project = { id: "a", version: 1 } as ProjectDetail;
+  const latest = { id: "a", version: 2 } as ProjectDetail;
+  vi.mocked(api.updateProject).mockRejectedValue(new AuthError(409));
+  vi.mocked(api.getProject).mockResolvedValue(latest);
+  await act(async () => {
+    expect(await result.current.save({} as ProjectFields, project)).toEqual({
+      kind: "conflict",
+      latest,
+    });
+  });
+  expect(result.current.error).toBe("");
+  expect(result.current.stale).toBe(false);
+  await act(async () => {
+    await result.current.remove(project, "");
+  });
+  expect(result.current.stale).toBe(false);
+  vi.mocked(api.deleteProject).mockRejectedValue(new AuthError(409));
+  await act(async () => {
+    await result.current.remove(project, "");
+  });
+  expect(result.current.stale).toBe(true);
 });

@@ -105,12 +105,11 @@ export function ActionPlansSection({
     if (openPlan) setOpenPlan(await state.loadForAction(openPlan.id));
     close();
   }
-  async function save(fields: ActionPlanFields) {
-    if (readOnly || !modal) return;
-    if (
-      await state.save(fields, modal.kind === "edit" ? modal.plan : undefined)
-    )
-      await finish();
+  async function save(fields: ActionPlanFields, plan?: ActionPlanDetail) {
+    const result = await state.save(fields, plan);
+    if (result.kind === "saved") await finish();
+    if (result.kind === "conflict" && openPlan) setOpenPlan(result.latest);
+    return result;
   }
   async function transition() {
     if (readOnly || !modal) return;

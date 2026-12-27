@@ -4,10 +4,67 @@ import { useDirty } from "../../../shared/ui/useDirty";
 import { civilToday } from "../projects/civil-calendar";
 import { ProjectPeriodFields } from "../projects/ProjectPeriodFields";
 import { PriorityChips } from "../projects/ProjectPriority";
-import { isPriority } from "../projects/projects-api";
+import {
+  formatProjectDate,
+  isPriority,
+  PRIORITY_LABELS,
+} from "../projects/projects-api";
+import type { SaveResult } from "../edit-conflict";
+import { useEditConflict } from "../useEditConflict";
+import type { FieldView } from "../useEditConflict";
+import { estimateLabel } from "./task-labels";
 import { TaskChecklistField } from "./TaskChecklistField";
 import type { ChecklistDraft } from "./TaskChecklistField";
-import type { Task, TaskFields } from "./tasks-api";
+import type { Task, TaskDetail, TaskFields } from "./tasks-api";
+
+const VIEWS: FieldView<TaskFields>[] = [
+  { key: "title", label: "Nome", show: ({ title }) => title },
+  {
+    key: "dueDate",
+    label: "Prazo",
+    show: ({ dueDate }) => formatProjectDate(dueDate),
+  },
+  {
+    key: "estimateMinutes",
+    label: "Estimativa",
+    show: ({ estimateMinutes }) =>
+      estimateLabel(estimateMinutes) || "Sem estimativa",
+  },
+  {
+    key: "priority",
+    label: "Prioridade",
+    show: ({ priority }) =>
+      priority
+        ? PRIORITY_LABELS[priority]
+        : priority === null
+          ? "Sem prioridade"
+          : "Valor anterior",
+  },
+  {
+    key: "notes",
+    label: "Notas",
+    show: ({ notes }) => notes ?? "Sem notas",
+  },
+  {
+    key: "checklist",
+    label: "Checklist",
+    show: ({ checklist }) =>
+      checklist.map(({ label }) => label).join(", ") || "Sem itens",
+  },
+];
+
+const toFields = (task: Task): TaskFields => ({
+  title: task.title,
+  notes: task.notes,
+  dueDate: task.dueDate,
+  ...(task.priority === null
+    ? { priority: null }
+    : isPriority(task.priority)
+      ? { priority: task.priority }
+      : {}),
+  estimateMinutes: task.estimateMinutes,
+  checklist: task.checklist.map(({ id, label }) => ({ id, label })),
+});
 
 export function TaskForm({
   task,
@@ -16,14 +73,19 @@ export function TaskForm({
   pending,
   error,
   onSave,
+  onUseLatest,
   onCancel,
 }: {
-  task?: Task;
+  task?: TaskDetail;
   initialTitle?: string;
   timezone: string;
   pending: boolean;
   error: string;
-  onSave: (fields: TaskFields) => void;
+  onSave: (
+    fields: TaskFields,
+    task?: TaskDetail,
+  ) => Promise<SaveResult<TaskDetail>>;
+  onUseLatest: (task: TaskDetail) => void;
   onCancel: () => void;
 }) {
   const [title, setTitle] = useState(task?.title ?? initialTitle);
@@ -52,6 +114,17 @@ export function TaskForm({
       .map(({ id, label }) => ({ ...(id ? { id } : {}), label: label.trim() }))
       .filter(({ label }) => label),
   };
+  const conflict = useEditConflict({
+    noun: "Esta tarefa",
+    record: task,
+    fields,
+    toFields,
+    views: VIEWS,
+    pending,
+    onSave,
+    onUseLatest,
+    onClose: onCancel,
+  });
 
   return (
     <FormDialog
@@ -62,7 +135,8 @@ export function TaskForm({
       canSubmit={fields.title !== ""}
       submitLabel="Salvar tarefa"
       error={error}
-      onSubmit={() => onSave(fields)}
+      notice={conflict.notice}
+      onSubmit={conflict.submit}
       onClose={onCancel}
     >
       <div>

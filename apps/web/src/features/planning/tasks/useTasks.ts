@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AuthError } from "../../../shared/api/http";
+import { resolveConflict } from "../edit-conflict";
+import type { SaveResult } from "../edit-conflict";
 import {
   getOccurrence,
   listOccurrences,
@@ -56,6 +58,8 @@ export function useTasks(
   } | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  // The confirmation on screen was reviewed on data that has changed since.
+  const [stale, setStale] = useState(false);
   const mounted = useRef(false);
   const lock = useRef(false);
   const cursor = cursors.at(-1) ?? null;
@@ -101,17 +105,33 @@ export function useTasks(
   }
 
   // One operation at a time; the outcome of a confirmed change is always told.
-  async function run<T>(action: () => Promise<T>): Promise<T | null> {
+  // `recover` answers for a refused change that needs no error message.
+  async function run<T>(
+    action: () => Promise<T>,
+    recover?: (error: unknown) => Promise<boolean>,
+  ): Promise<T | null> {
     if (lock.current) return null;
     lock.current = true;
     setPending(true);
     setError("");
     try {
-      return await action();
+      const value = await action();
+      if (mounted.current) setStale(false);
+      return value;
     } catch (error) {
+      const recovered = recover ? await recover(error) : false;
       if (error instanceof AuthError && error.status === 401) onSessionEnded();
       else if (mounted.current) {
-        setError(errorMessage(error));
+        if (!recovered) {
+          setError(errorMessage(error));
+          setStale(
+            (stale) =>
+              stale ||
+              (error instanceof AuthError &&
+                error.status === 409 &&
+                error.code === null),
+          );
+        }
         reload();
       }
       return null;
@@ -121,11 +141,15 @@ export function useTasks(
     }
   }
 
-  async function mutate(action: () => Promise<Task>, notice: string) {
+  async function mutate(
+    action: () => Promise<Task>,
+    notice: string,
+    recover?: (error: unknown) => Promise<boolean>,
+  ) {
     const saved = await run(async () => {
       onNotice("");
       return action();
-    });
+    }, recover);
     if (!saved) return false;
     onNotice(notice);
     if (mounted.current) reload();
@@ -141,6 +165,7 @@ export function useTasks(
     loadError: current?.error ?? "",
     pending,
     error,
+    stale,
     clearError,
     reload,
     changeFilter: (value: TaskState) => {
@@ -189,18 +214,34 @@ export function useTasks(
         ? { ...saved, futureSessions: task.futureSessions }
         : null;
     },
-    save: async (fields: TaskFields, task?: Task) => {
-      const saved = await mutate(
-        () =>
-          task ? updateTask(task, fields) : createTask(actionPlanId, fields),
-        task ? "Tarefa atualizada." : "Tarefa criada.",
-      );
-      // A new task is never hidden by the filters in use.
-      if (saved && !task && mounted.current) {
-        setFilter("active");
-        setStatusFilter((value) => (value === "TODO" ? value : "all"));
+    save: async (
+      fields: TaskFields,
+      task?: Task,
+    ): Promise<SaveResult<TaskDetail>> => {
+      if (!task) {
+        const created = await mutate(
+          () => createTask(actionPlanId, fields),
+          "Tarefa criada.",
+        );
+        // A new task is never hidden by the filters in use.
+        if (created && mounted.current) {
+          setFilter("active");
+          setStatusFilter((value) => (value === "TODO" ? value : "all"));
+        }
+        return { kind: created ? "saved" : "failed" };
       }
-      return saved;
+      let refused: SaveResult<TaskDetail> = { kind: "failed" };
+      const saved = await mutate(
+        () => updateTask(task, fields),
+        "Tarefa atualizada.",
+        async (error) => {
+          refused = await resolveConflict(error, task, () =>
+            getTask(actionPlanId, task.id),
+          );
+          return refused.kind !== "failed";
+        },
+      );
+      return saved ? { kind: "saved" } : refused;
     },
     archive: (task: TaskDetail) =>
       mutate(

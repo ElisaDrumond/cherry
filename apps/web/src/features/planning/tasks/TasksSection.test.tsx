@@ -10,6 +10,7 @@ import {
 import { useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installDialog } from "../../../test/dialog";
+import { AuthError } from "../../../shared/api/http";
 import * as occurrences from "./occurrences-api";
 import { TaskSelectionContext } from "./task-selection";
 import { TasksSection } from "./TasksSection";
@@ -227,4 +228,32 @@ test("a task without priority shows the neutral marker beside its label", async 
   const marker = label.querySelector(".cherry-priority-dot");
   expect(marker?.getAttribute("data-priority")).toBe("");
   expect(marker?.getAttribute("aria-hidden")).toBe("true");
+});
+
+test("'Atualizar revisão' appears only after a 409 and refreshes the session count", async () => {
+  futureSessions = 1;
+  vi.mocked(occurrences.updateOccurrence).mockRejectedValueOnce(
+    new AuthError(409),
+  );
+  render(<Host />);
+  await screen.findByText("Tarefa a");
+  await press("Concluir Tarefa a");
+  await screen.findByRole("dialog");
+  expect(
+    screen.queryByRole("button", { name: "Atualizar revisão" }),
+  ).toBeNull();
+  futureSessions = 3;
+  await press("Concluir tarefa");
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Atualizar revisão" }),
+  );
+  await screen.findByText(/3 sessão\(ões\)/);
+  expect(occurrences.updateOccurrence).toHaveBeenCalledTimes(1);
+  await press("Concluir tarefa");
+  await waitFor(() =>
+    expect(occurrences.updateOccurrence).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "a" }),
+      { status: "DONE", expectedFutureSessions: 3 },
+    ),
+  );
 });

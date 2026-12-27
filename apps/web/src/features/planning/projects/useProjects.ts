@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AuthError } from "../../../shared/api/http";
 import type { Area } from "../areas-api";
+import { resolveConflict } from "../edit-conflict";
+import type { SaveResult } from "../edit-conflict";
 import {
   createProject,
   deleteProject,
@@ -45,6 +47,8 @@ export function useProjects(
   const [detail, setDetail] = useState<DetailResult | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  // The confirmation on screen was reviewed on data that has changed since.
+  const [stale, setStale] = useState(false);
   const [shownId, setShownId] = useState(selectedId);
   const locked = useRef(false);
   // Opening or leaving a project reads fresh data.
@@ -120,11 +124,17 @@ export function useProjects(
     setRevision((value) => value + 1);
   }
 
-  async function mutate(action: () => Promise<unknown>, notice: string) {
+  // `recover` answers for a refused change that needs no error message.
+  async function mutate(
+    action: () => Promise<unknown>,
+    notice: string,
+    recover?: (error: unknown) => Promise<boolean>,
+  ) {
     if (locked.current) return false;
     locked.current = true;
     setPending(true);
     setError("");
+    setStale(false);
     onNotice("");
     try {
       await action();
@@ -134,7 +144,13 @@ export function useProjects(
       reload();
       return true;
     } catch (error) {
+      const recovered = recover ? await recover(error) : false;
       if (!mounted.current) return false;
+      if (recovered) {
+        reload();
+        return false;
+      }
+      setStale(error instanceof AuthError && error.status === 409);
       if (error instanceof AuthError && error.status === 401) {
         onSessionEnded();
       } else if (error instanceof AuthError && error.status === 400) {
@@ -174,6 +190,7 @@ export function useProjects(
     detailError: currentDetail?.error ?? "",
     pending,
     error,
+    stale,
     clearError,
     reload,
     refreshDetail: async () => {
@@ -195,7 +212,9 @@ export function useProjects(
       setError("");
       try {
         const project = await getProject(id);
-        return mounted.current ? project : null;
+        if (!mounted.current) return null;
+        setStale(false);
+        return project;
       } catch (error) {
         if (!mounted.current) return null;
         if (error instanceof AuthError && error.status === 401)
@@ -221,12 +240,27 @@ export function useProjects(
       const next = current?.page?.nextCursor;
       if (next) setCursors((history) => [...history, next]);
     },
-    save: (fields: ProjectFields, project?: Project) =>
-      mutate(
-        () =>
-          project ? updateProject(project, fields) : createProject(fields),
-        project ? "Projeto atualizado." : "Projeto criado.",
-      ),
+    save: async (
+      fields: ProjectFields,
+      project?: Project,
+    ): Promise<SaveResult<ProjectDetail>> => {
+      if (!project)
+        return (await mutate(() => createProject(fields), "Projeto criado."))
+          ? { kind: "saved" }
+          : { kind: "failed" };
+      let refused: SaveResult<ProjectDetail> = { kind: "failed" };
+      const saved = await mutate(
+        () => updateProject(project, fields),
+        "Projeto atualizado.",
+        async (error) => {
+          refused = await resolveConflict(error, project, () =>
+            getProject(project.id),
+          );
+          return refused.kind !== "failed";
+        },
+      );
+      return saved ? { kind: "saved" } : refused;
+    },
     remove: (project: Project, confirmation: string) =>
       mutate(() => deleteProject(project, confirmation), "Projeto excluído."),
     transition: (

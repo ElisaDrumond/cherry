@@ -82,8 +82,8 @@ export function TasksSection({
       estimateMinutes: null,
       checklist: [],
     });
-    setCaptureFailed(!saved);
-    return saved;
+    setCaptureFailed(saved.kind !== "saved");
+    return saved.kind === "saved";
   }
 
   return (

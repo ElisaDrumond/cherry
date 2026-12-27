@@ -4,7 +4,12 @@ import { Button } from "../../../shared/ui/Button";
 import { Snackbar } from "../../../shared/ui/Snackbar";
 import type { ActionPlanDetail } from "../action-plans/action-plans-api";
 import { ProjectActionsMenu } from "./ProjectActionsMenu";
-import type { Project, ProjectFields, ProjectStatus } from "./projects-api";
+import type {
+  Project,
+  ProjectDetail,
+  ProjectFields,
+  ProjectStatus,
+} from "./projects-api";
 import { useProjects } from "./useProjects";
 import { ProjectsToolbar } from "./ProjectsToolbar";
 import { ProjectsList } from "./ProjectsList";
@@ -158,14 +163,10 @@ export function ProjectsPanel({
     state.reload();
   }
 
-  async function save(fields: ProjectFields) {
-    if (
-      await state.save(
-        fields,
-        modal?.kind === "edit" ? modal.project : undefined,
-      )
-    )
-      closeModal();
+  async function save(fields: ProjectFields, project?: ProjectDetail) {
+    const result = await state.save(fields, project);
+    if (result.kind === "saved") closeModal();
+    return result;
   }
 
   async function remove() {
@@ -285,6 +286,7 @@ export function ProjectsPanel({
         restoreStatus={restoreStatus}
         setRestoreStatus={setRestoreStatus}
         closeModal={closeModal}
+        setModal={setModal}
         save={save}
         transition={transition}
         remove={remove}

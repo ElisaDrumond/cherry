@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { colorName } from "../../../shared/ui/color-palette";
 import { ColorPicker } from "../../../shared/ui/ColorPicker";
 import { FormDialog } from "../../../shared/ui/FormDialog";
 import { OptionChips } from "../../../shared/ui/OptionChips";
@@ -7,9 +8,86 @@ import type { Area } from "../areas-api";
 import { civilToday, isSelectableStart } from "./civil-calendar";
 import { ProjectPeriodFields } from "./ProjectPeriodFields";
 import { PriorityChips } from "./ProjectPriority";
-import { isPriority, statusChoices } from "./projects-api";
-import type { Project, ProjectFields } from "./projects-api";
+import {
+  formatProjectDate,
+  isPriority,
+  PRIORITY_LABELS,
+  STATUS_LABELS,
+  statusChoices,
+} from "./projects-api";
+import type { Project, ProjectDetail, ProjectFields } from "./projects-api";
 import { StatusChips } from "./StatusChips";
+import type { SaveResult } from "../edit-conflict";
+import { useEditConflict } from "../useEditConflict";
+import type { FieldView } from "../useEditConflict";
+
+const views = (areas: Area[]): FieldView<ProjectFields>[] => [
+  { key: "title", label: "Nome", show: ({ title }) => title },
+  {
+    key: "areaId",
+    label: "Área",
+    show: ({ areaId }) =>
+      areaId
+        ? (areas.find(({ id }) => id === areaId)?.name ?? "Outra área")
+        : "Sem área",
+  },
+  {
+    key: "status",
+    label: "Status",
+    show: ({ status }) => STATUS_LABELS[status],
+  },
+  {
+    key: "objective",
+    label: "Objetivo",
+    show: ({ objective }) => objective ?? "Sem objetivo",
+  },
+  {
+    key: "description",
+    label: "Descrição",
+    show: ({ description }) => description ?? "Sem descrição",
+  },
+  {
+    key: "startDate",
+    label: "Início previsto",
+    show: ({ startDate }) => formatProjectDate(startDate),
+  },
+  {
+    key: "dueDate",
+    label: "Término previsto",
+    show: ({ dueDate }) => formatProjectDate(dueDate),
+  },
+  {
+    key: "priority",
+    label: "Prioridade",
+    show: ({ priority }) =>
+      priority
+        ? PRIORITY_LABELS[priority]
+        : priority === null
+          ? "Sem prioridade"
+          : "Valor anterior",
+  },
+  {
+    key: "color",
+    label: "Cor",
+    show: ({ color }) => (color ? colorName(color) : "Sem cor própria"),
+  },
+];
+
+const toFields = (project: Project): ProjectFields => ({
+  title: project.title,
+  areaId: project.areaId,
+  objective: project.objective,
+  description: project.description,
+  color: project.color,
+  ...(project.priority === null
+    ? { priority: null }
+    : isPriority(project.priority)
+      ? { priority: project.priority }
+      : {}),
+  startDate: project.startDate,
+  dueDate: project.dueDate,
+  status: project.status,
+});
 
 export function ProjectForm({
   timezone,
@@ -18,14 +96,19 @@ export function ProjectForm({
   pending,
   error,
   onSave,
+  onUseLatest,
   onCancel,
 }: {
   timezone: string;
-  project?: Project;
+  project?: ProjectDetail;
   areas: Area[];
   pending: boolean;
   error: string;
-  onSave: (fields: ProjectFields) => void;
+  onSave: (
+    fields: ProjectFields,
+    project?: ProjectDetail,
+  ) => Promise<SaveResult<ProjectDetail>>;
+  onUseLatest: (project: ProjectDetail) => void;
   onCancel: () => void;
 }) {
   const [name, setName] = useState(project?.title ?? "");
@@ -55,6 +138,17 @@ export function ProjectForm({
     dueDate,
     status,
   };
+  const conflict = useEditConflict({
+    noun: "Este projeto",
+    record: project,
+    fields,
+    toFields,
+    views: views(areas),
+    pending,
+    onSave,
+    onUseLatest,
+    onClose: onCancel,
+  });
 
   function submit() {
     if (
@@ -75,7 +169,7 @@ export function ProjectForm({
       return;
     }
     setLocalError("");
-    onSave(fields);
+    conflict.submit();
   }
 
   return (
@@ -87,6 +181,7 @@ export function ProjectForm({
       canSubmit={fields.title !== ""}
       submitLabel="Salvar projeto"
       error={localError || error}
+      notice={conflict.notice}
       onSubmit={submit}
       onClose={onCancel}
     >

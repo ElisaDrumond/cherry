@@ -191,9 +191,13 @@ export async function verifyTasks({
   });
   await click("Salvar tarefa");
   await waitFor(
-    "document.querySelector('dialog:modal [role=alert]')?.textContent.includes('mudou')",
+    "document.querySelector('dialog:modal .cherry-conflict')?.textContent.includes('Edição externa')",
   );
   assert.equal((await load()).notes, "Edição externa");
+  await click("Usar a versão atual");
+  await waitFor(
+    "document.querySelector('dialog:modal #task-notes')?.value === 'Edição externa' && !document.querySelector('.cherry-conflict')",
+  );
   await click("Cancelar");
   await ready();
 

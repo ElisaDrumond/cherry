@@ -10,9 +10,12 @@ import {
 } from "./action-plans-api";
 import type {
   ActionPlan,
+  ActionPlanDetail,
   ActionPlanFields,
   ActionPlanPage,
 } from "./action-plans-api";
+import { resolveConflict } from "../edit-conflict";
+import type { SaveResult } from "../edit-conflict";
 import type { ProjectDetail, ProjectFilter } from "../projects/projects-api";
 
 export function useActionPlans(
@@ -32,6 +35,8 @@ export function useActionPlans(
   } | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  // The confirmation on screen was reviewed on data that has changed since.
+  const [stale, setStale] = useState(false);
   const mounted = useRef(false);
   const lock = useRef(false);
   const cursor = cursors.at(-1) ?? null;
@@ -74,6 +79,11 @@ export function useActionPlans(
       onSessionEnded();
       return;
     }
+    setStale(
+      error instanceof AuthError &&
+        error.status === 409 &&
+        error.code !== "PLAN_HAS_TASKS",
+    );
     setError(
       error instanceof AuthError && error.status === 400
         ? "Revise os campos e o período previsto do plano."
@@ -102,11 +112,17 @@ export function useActionPlans(
         : "stale";
     }
   }
-  async function mutate(action: () => Promise<unknown>, notice: string) {
+  // `recover` answers for a refused change that needs no error message.
+  async function mutate(
+    action: () => Promise<unknown>,
+    notice: string,
+    recover?: (error: unknown) => Promise<boolean>,
+  ) {
     if (lock.current) return false;
     lock.current = true;
     setPending(true);
     setError("");
+    setStale(false);
     onNotice("");
     try {
       const project = await refreshProject();
@@ -129,7 +145,9 @@ export function useActionPlans(
       }
       return true;
     } catch (error) {
-      await failure(error);
+      if (recover && (await recover(error))) {
+        if (mounted.current) reload();
+      } else await failure(error);
       return false;
     } finally {
       lock.current = false;
@@ -144,6 +162,7 @@ export function useActionPlans(
     loadError: current?.error ?? "",
     pending,
     error,
+    stale,
     clearError,
     reload,
     changeFilter: (value: ProjectFilter) => {
@@ -166,7 +185,9 @@ export function useActionPlans(
           getActionPlan(projectId, id),
           refreshProject(),
         ]);
-        return mounted.current ? plan : null;
+        if (!mounted.current) return null;
+        setStale(false);
+        return plan;
       } catch (error) {
         await failure(error);
         return null;
@@ -175,14 +196,30 @@ export function useActionPlans(
         if (mounted.current) setPending(false);
       }
     },
-    save: (fields: ActionPlanFields, plan?: ActionPlan) =>
-      mutate(
-        () =>
-          plan
-            ? updateActionPlan(plan, fields)
-            : createActionPlan(projectId, fields),
-        plan ? "Plano atualizado." : "Plano criado.",
-      ),
+    save: async (
+      fields: ActionPlanFields,
+      plan?: ActionPlan,
+    ): Promise<SaveResult<ActionPlanDetail>> => {
+      if (!plan)
+        return (await mutate(
+          () => createActionPlan(projectId, fields),
+          "Plano criado.",
+        ))
+          ? { kind: "saved" }
+          : { kind: "failed" };
+      let refused: SaveResult<ActionPlanDetail> = { kind: "failed" };
+      const saved = await mutate(
+        () => updateActionPlan(plan, fields),
+        "Plano atualizado.",
+        async (error) => {
+          refused = await resolveConflict(error, plan, () =>
+            getActionPlan(projectId, plan.id),
+          );
+          return refused.kind !== "failed";
+        },
+      );
+      return saved ? { kind: "saved" } : refused;
+    },
     remove: (plan: ActionPlan) =>
       mutate(() => deleteActionPlan(plan), "Plano excluído."),
     transition: (

@@ -4,8 +4,51 @@ import { useDirty } from "../../../shared/ui/useDirty";
 import { ProjectPeriodFields } from "../projects/ProjectPeriodFields";
 import { StatusChips } from "../projects/StatusChips";
 import { civilToday } from "../projects/civil-calendar";
-import { statusChoices } from "../projects/projects-api";
-import type { ActionPlan, ActionPlanFields } from "./action-plans-api";
+import {
+  formatProjectDate,
+  STATUS_LABELS,
+  statusChoices,
+} from "../projects/projects-api";
+import type { SaveResult } from "../edit-conflict";
+import { useEditConflict } from "../useEditConflict";
+import type { FieldView } from "../useEditConflict";
+import type {
+  ActionPlan,
+  ActionPlanDetail,
+  ActionPlanFields,
+} from "./action-plans-api";
+
+const VIEWS: FieldView<ActionPlanFields>[] = [
+  { key: "title", label: "Nome", show: ({ title }) => title },
+  {
+    key: "status",
+    label: "Status",
+    show: ({ status }) => STATUS_LABELS[status],
+  },
+  {
+    key: "description",
+    label: "Descrição",
+    show: ({ description }) => description ?? "Sem descrição",
+  },
+  {
+    key: "startDate",
+    label: "Início previsto",
+    show: ({ startDate }) => formatProjectDate(startDate),
+  },
+  {
+    key: "dueDate",
+    label: "Término previsto",
+    show: ({ dueDate }) => formatProjectDate(dueDate),
+  },
+];
+
+const toFields = (plan: ActionPlan): ActionPlanFields => ({
+  title: plan.title,
+  description: plan.description,
+  status: plan.status,
+  startDate: plan.startDate,
+  dueDate: plan.dueDate,
+});
 
 export function ActionPlanForm({
   plan,
@@ -13,13 +56,18 @@ export function ActionPlanForm({
   pending,
   error,
   onSave,
+  onUseLatest,
   onCancel,
 }: {
-  plan?: ActionPlan;
+  plan?: ActionPlanDetail;
   timezone: string;
   pending: boolean;
   error: string;
-  onSave: (fields: ActionPlanFields) => void;
+  onSave: (
+    fields: ActionPlanFields,
+    plan?: ActionPlanDetail,
+  ) => Promise<SaveResult<ActionPlanDetail>>;
+  onUseLatest: (plan: ActionPlanDetail) => void;
   onCancel: () => void;
 }) {
   const [name, setName] = useState(plan?.title ?? "");
@@ -35,6 +83,17 @@ export function ActionPlanForm({
     startDate: start,
     dueDate: due,
   };
+  const conflict = useEditConflict({
+    noun: "Este plano",
+    record: plan,
+    fields,
+    toFields,
+    views: VIEWS,
+    pending,
+    onSave,
+    onUseLatest,
+    onClose: onCancel,
+  });
 
   function submit() {
     if (
@@ -47,7 +106,7 @@ export function ActionPlanForm({
       return;
     }
     setLocalError("");
-    onSave(fields);
+    conflict.submit();
   }
 
   return (
@@ -59,6 +118,7 @@ export function ActionPlanForm({
       canSubmit={fields.title !== ""}
       submitLabel="Salvar plano"
       error={localError || error}
+      notice={conflict.notice}
       onSubmit={submit}
       onClose={onCancel}
     >

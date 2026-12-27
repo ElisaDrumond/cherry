@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { isOpenStatus } from "./task-labels";
 import { useTaskSelection } from "./task-selection";
 import type { TaskModal } from "./TaskDialogs";
 import type {
@@ -145,18 +146,40 @@ export function useTaskActions(
       if (current) show({ kind, task: current }, returnTo);
       else focusTarget.current = returnTo;
     },
+    // After a 409: the same question again, about what is there now.
+    review: async () => {
+      if (modal?.kind !== "archive" && modal?.kind !== "status") return;
+      const current =
+        modal.kind === "archive"
+          ? await state.loadForAction(modal.task.id)
+          : await load(modal.task);
+      if (!current) return;
+      setDetail((shown) => (shown?.id === current.id ? current : shown));
+      const settled =
+        modal.kind === "archive"
+          ? current.archivedAt !== null
+          : !current.occurrence || !isOpenStatus(current.occurrence.status);
+      setModal(settled ? null : { ...modal, task: current });
+    },
+    // The form starts over from the version saved elsewhere.
+    useLatest: (task: TaskDetail) => setModal({ kind: "edit", task }),
     editOpened: () => {
       if (opened) show({ kind: "edit", task: opened }, PANEL_TITLE);
     },
     create: (title: string, returnTo: string) =>
       show({ kind: "create", title }, returnTo),
     dismissPanel: () => select(null),
-    save: async (fields: TaskFields) => {
-      const task = modal?.kind === "edit" ? modal.task : undefined;
-      if (!(await state.save(fields, task))) return;
+    save: async (fields: TaskFields, task?: TaskDetail) => {
+      const result = await state.save(fields, task);
+      if (result.kind === "conflict") {
+        const { latest } = result;
+        setDetail((shown) => (shown?.id === latest.id ? latest : shown));
+      }
+      if (result.kind !== "saved") return result;
       close();
       if (task) await refreshPanel(task);
       else if (onCreated) focusTarget.current = onCreated();
+      return result;
     },
     archive: async (task: TaskDetail) => {
       if (!(await state.archive(task))) return;

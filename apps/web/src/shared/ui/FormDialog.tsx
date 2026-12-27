@@ -13,6 +13,7 @@ export function FormDialog({
   canSubmit,
   submitLabel,
   error,
+  notice,
   onSubmit,
   onClose,
   children,
@@ -24,6 +25,8 @@ export function FormDialog({
   canSubmit: boolean;
   submitLabel: string;
   error: string;
+  /** Takes the place of the buttons and brings its own. */
+  notice?: ReactNode;
   onSubmit: () => void;
   onClose: () => void;
   children: ReactNode;
@@ -83,6 +86,8 @@ export function FormDialog({
               Continuar editando
             </Button>
           </div>
+        ) : notice ? (
+          notice
         ) : (
           <div key="actions" className="cherry-dialog-foot">
             <Button

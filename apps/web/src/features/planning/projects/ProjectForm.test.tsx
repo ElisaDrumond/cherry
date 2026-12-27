@@ -10,7 +10,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installDialog } from "../../../test/dialog";
 import type { Area } from "../areas-api";
 import { ProjectForm } from "./ProjectForm";
-import type { Project } from "./projects-api";
+import type { ProjectDetail } from "./projects-api";
 
 const instant = "2026-12-20T15:00:00.000Z";
 const area = (id: string, name: string, archivedAt: string | null): Area => ({
@@ -23,7 +23,7 @@ const area = (id: string, name: string, archivedAt: string | null): Area => ({
   updatedAt: instant,
   version: 1,
 });
-const project: Project = {
+const project: ProjectDetail = {
   id: "p",
   title: "Aprender inglês",
   areaId: "old",
@@ -39,16 +39,20 @@ const project: Project = {
   createdAt: instant,
   updatedAt: instant,
   version: 1,
+  futureSessions: 0,
+  linkedPlans: 0,
 };
 const onSave = vi.fn();
+const onUseLatest = vi.fn();
 const onCancel = vi.fn();
 beforeEach(() => {
   installDialog();
   vi.resetAllMocks();
+  onSave.mockResolvedValue({ kind: "saved" });
 });
 afterEach(cleanup);
 
-function open(value?: Project) {
+function open(value?: ProjectDetail) {
   render(
     <ProjectForm
       timezone="UTC"
@@ -61,6 +65,7 @@ function open(value?: Project) {
       pending={false}
       error=""
       onSave={onSave}
+      onUseLatest={onUseLatest}
       onCancel={onCancel}
     />,
   );
@@ -96,6 +101,7 @@ test("area, status and priority are visible options", () => {
       status: "PLANNED",
       priority: "HIGH",
     }),
+    undefined,
   );
 });
 

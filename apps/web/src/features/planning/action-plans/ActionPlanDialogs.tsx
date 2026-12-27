@@ -5,6 +5,7 @@ import { OPEN_STATUSES } from "../projects/projects-api";
 import type { ProjectStatus } from "../projects/projects-api";
 import { StatusChips } from "../projects/StatusChips";
 import { ActionPlanForm } from "./ActionPlanForm";
+import type { SaveResult } from "../edit-conflict";
 import type { ActionPlanDetail, ActionPlanFields } from "./action-plans-api";
 import type { useActionPlans } from "./useActionPlans";
 
@@ -35,9 +36,37 @@ export function ActionPlanDialogs({
   readOnly: boolean;
   timezone: string;
   close: () => void;
-  save: (fields: ActionPlanFields) => Promise<void>;
+  save: (
+    fields: ActionPlanFields,
+    plan?: ActionPlanDetail,
+  ) => Promise<SaveResult<ActionPlanDetail>>;
   transition: () => Promise<void>;
 }) {
+  // After a 409: the same question again, about what is there now.
+  async function review() {
+    if (!modal || modal.kind === "create") return;
+    const plan = await state.loadForAction(modal.plan.id);
+    if (!plan) return;
+    setModal({
+      kind:
+        modal.kind === "delete"
+          ? "delete"
+          : plan.status === "ARCHIVED"
+            ? "restore"
+            : "archive",
+      plan,
+    });
+  }
+  const refresh = (
+    <Button busy={state.pending} onClick={() => void review()}>
+      Atualizar revisão
+    </Button>
+  );
+  // A reviewed confirmation is a new question, with the focus back on it.
+  const key =
+    modal && modal.kind !== "create"
+      ? `${modal.plan.id}:${modal.plan.version}:${modal.plan.futureSessions}`
+      : "new";
   return (
     <>
       {modal &&
@@ -62,17 +91,19 @@ export function ActionPlanDialogs({
           </Modal>
         ) : (
           <ActionPlanForm
-            key={modal.kind === "edit" ? modal.plan.id : "new"}
+            key={key}
             plan={modal.kind === "edit" ? modal.plan : undefined}
             timezone={timezone}
             pending={state.pending}
             error={state.error}
-            onSave={(fields) => void save(fields)}
+            onSave={save}
+            onUseLatest={(plan) => setModal({ kind: "edit", plan })}
             onCancel={close}
           />
         ))}
       {modal?.kind === "delete" && (
         <Modal
+          key={key}
           title={`Excluir ${modal.plan.title}?`}
           titleId="plan-delete-title"
           pending={state.pending}
@@ -96,18 +127,23 @@ export function ActionPlanDialogs({
             >
               Cancelar
             </Button>
-            <Button
-              busy={state.pending}
-              disabled={readOnly}
-              onClick={() => void transition()}
-            >
-              Excluir plano
-            </Button>
+            {state.stale ? (
+              refresh
+            ) : (
+              <Button
+                busy={state.pending}
+                disabled={readOnly}
+                onClick={() => void transition()}
+              >
+                Excluir plano
+              </Button>
+            )}
           </div>
         </Modal>
       )}
       {modal && (modal.kind === "archive" || modal.kind === "restore") && (
         <Modal
+          key={key}
           title={`${modal.kind === "archive" ? "Arquivar" : "Restaurar"} ${modal.plan.title}?`}
           titleId="plan-transition-title"
           descriptionId="plan-transition-description"
@@ -149,33 +185,21 @@ export function ActionPlanDialogs({
             >
               Cancelar
             </Button>
-            {modal.kind === "archive" && (
+            {state.stale ? (
+              refresh
+            ) : (
               <Button
-                variant="secondary"
-                disabled={state.pending || readOnly}
-                onClick={() => {
-                  void state.loadForAction(modal.plan.id).then((plan) => {
-                    if (plan)
-                      setModal({
-                        kind:
-                          plan.status === "ARCHIVED" ? "restore" : "archive",
-                        plan,
-                      });
-                  });
-                }}
+                busy={state.pending}
+                disabled={
+                  readOnly || (modal.kind === "restore" && !restoreStatus)
+                }
+                onClick={() => void transition()}
               >
-                Atualizar revisão
+                {modal.kind === "archive"
+                  ? "Arquivar plano"
+                  : "Restaurar plano"}
               </Button>
             )}
-            <Button
-              busy={state.pending}
-              disabled={
-                readOnly || (modal.kind === "restore" && !restoreStatus)
-              }
-              onClick={() => void transition()}
-            >
-              {modal.kind === "archive" ? "Arquivar plano" : "Restaurar plano"}
-            </Button>
           </div>
         </Modal>
       )}

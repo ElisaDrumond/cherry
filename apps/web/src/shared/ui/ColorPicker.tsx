@@ -1,28 +1,6 @@
 import { useState } from "react";
+import { colorName, PALETTE } from "./color-palette";
 import { Icon } from "./Icon";
-
-const PALETTE = [
-  ["#861F38", "Morello"],
-  ["#B84A72", "Framboesa"],
-  ["#C98E9B", "Rosa"],
-  ["#D66D5C", "Coral"],
-  ["#CB9165", "Terracota"],
-  ["#BA7547", "Cobre"],
-  ["#D4BB76", "Dourado"],
-  ["#BDA347", "Mostarda"],
-  ["#819783", "Sálvia"],
-  ["#527D52", "Floresta"],
-  ["#3A887B", "Jade"],
-  ["#709B9E", "Azul"],
-  ["#4688BA", "Céu"],
-  ["#586CB2", "Índigo"],
-  ["#8E93AD", "Lavanda"],
-  ["#A88DAF", "Lilás"],
-  ["#80579A", "Ameixa"],
-  ["#8C7674", "Taupe"],
-  ["#686B72", "Grafite"],
-  ["#A7A29B", "Pedra"],
-];
 
 type ColorPickerProps = {
   prefix: string;
@@ -44,8 +22,7 @@ export function ColorPicker({
   onChange,
 }: ColorPickerProps) {
   const [open, setOpen] = useState(false);
-  const selected = PALETTE.find(([value]) => value === color);
-  const label = selected?.[1] ?? (color || emptyLabel);
+  const label = color ? colorName(color) : emptyLabel;
 
   return (
     <div

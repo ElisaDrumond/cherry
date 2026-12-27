@@ -2495,6 +2495,46 @@ body {
   font-weight: 600;
 }
 
+/* A record changed elsewhere: both values, then the ways out. */
+.cherry-conflict {
+  display: flex;
+  max-height: 55dvh;
+  min-height: 0;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-6);
+  border-top: 1px solid var(--brand-200);
+  background: var(--surface-100);
+}
+
+.cherry-conflict strong {
+  color: var(--brand-900);
+  font-weight: 700;
+}
+
+.cherry-conflict dl {
+  display: grid;
+  min-height: 0;
+  gap: var(--space-3);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.cherry-conflict dt {
+  color: var(--brand-900);
+  font-weight: 600;
+}
+
+.cherry-conflict-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
 .cherry-label {
   display: block;
   margin-bottom: 6px;
@@ -2874,6 +2914,14 @@ body {
 
   .cherry-dialog-error {
     margin-inline: 20px;
+  }
+
+  .cherry-conflict {
+    padding-inline: 20px;
+  }
+
+  .cherry-conflict-actions .cherry-button {
+    flex: 1;
   }
 
   .cherry-dialog-foot strong {

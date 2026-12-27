@@ -295,24 +295,41 @@ export async function verifyActionPlans({
   // A concurrent editor wins; the modal cannot silently overwrite it.
   await recordAction("Plano de estudo", "Editar");
   await waitFor("Boolean(document.querySelector('#plan-name'))");
-  await prisma.actionPlan.update({
-    where: { id: plan.id },
-    data: {
-      title: "Estudo atualizado externamente",
-      version: { increment: 1 },
-    },
-  });
-  await click("Salvar plano");
-  await waitFor(
-    "document.querySelector('dialog:modal [role=alert]')?.textContent.includes('mudou')",
+  await evaluate("document.querySelector('#plan-description').focus()");
+  await command("Input.insertText", { text: "Escrita com o form aberto. " });
+  const mine = await evaluate(
+    "document.querySelector('#plan-description').value.trim()",
   );
   assert.equal(
-    (await prisma.actionPlan.findUniqueOrThrow({ where: { id: plan.id } }))
-      .title,
-    "Estudo atualizado externamente",
+    await evaluate(`
+      fetch('/api/v1/plans/${plan.id}')
+        .then(response => response.json())
+        .then(({ version }) => fetch('/api/v1/plans/${plan.id}', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ version, title: 'Estudo atualizado externamente' }),
+        }))
+        .then(response => response.status)
+    `),
+    200,
   );
-  await click("Cancelar");
+  await click("Salvar plano");
+  await waitFor(
+    "document.activeElement?.id === 'edit-conflict-title' && document.querySelector('dialog:modal .cherry-conflict').textContent.includes('Estudo atualizado externamente')",
+  );
+  const refused = await prisma.actionPlan.findUniqueOrThrow({
+    where: { id: plan.id },
+  });
+  assert.equal(refused.title, "Estudo atualizado externamente");
+  assert.notEqual(refused.description, mine);
+  // Only the field changed here replaces the version saved elsewhere.
+  await click("Salvar minhas alterações");
   await listReady();
+  const merged = await prisma.actionPlan.findUniqueOrThrow({
+    where: { id: plan.id },
+  });
+  assert.equal(merged.title, "Estudo atualizado externamente");
+  assert.equal(merged.description, mine);
   await recordAction("Estudo atualizado externamente", "Editar");
   await waitFor("Boolean(document.querySelector('#plan-name'))");
   await evaluate(
