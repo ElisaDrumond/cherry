@@ -5,8 +5,14 @@ import { PlanningActionsMenu } from "../PlanningActionsMenu";
 import { ProjectPriorityTag } from "../projects/ProjectPriority";
 import { TaskDialogs } from "./TaskDialogs";
 import type { TaskModal } from "./TaskDialogs";
-import { taskStatusLabel, taskSummary } from "./task-labels";
-import type { Task, TaskDetail, TaskFields } from "./tasks-api";
+import { OCCURRENCE_LABELS, taskStatusLabel, taskSummary } from "./task-labels";
+import { OCCURRENCE_STATUSES } from "./tasks-api";
+import type {
+  OccurrenceStatus,
+  Task,
+  TaskDetail,
+  TaskFields,
+} from "./tasks-api";
 import { useTasks } from "./useTasks";
 
 export function TasksSection({
@@ -48,7 +54,9 @@ export function TasksSection({
   async function open(task: Task, kind: "view" | "edit" | "archive") {
     focusTarget.current =
       kind === "view" ? `task-open-${task.id}` : `task-menu-trigger-${task.id}`;
-    const current = await state.loadForAction(task.id);
+    const current = await (kind === "view" && task.occurrence
+      ? state.loadOccurrence(task)
+      : state.loadForAction(task.id));
     if (current) setModal({ kind, task: current });
   }
 
@@ -62,6 +70,31 @@ export function TasksSection({
 
   async function archive(task: TaskDetail) {
     if (await state.archive(task)) close();
+  }
+
+  async function confirmStatus(task: TaskDetail, status: OccurrenceStatus) {
+    if (await state.changeStatus(task, status)) close();
+  }
+
+  // Cancelling is always confirmed; completing only when time is reserved.
+  function changeStatus(task: TaskDetail, status: OccurrenceStatus) {
+    if (
+      status === "CANCELLED" ||
+      (status === "DONE" && task.futureSessions > 0)
+    ) {
+      state.clearError();
+      setModal({ kind: "status", status, task });
+    } else void confirmStatus(task, status);
+  }
+
+  async function mark(task: TaskDetail, itemId: string, isDone: boolean) {
+    const updated = await state.markItem(task, itemId, isDone);
+    if (updated)
+      setModal((current) =>
+        current?.kind === "view" && current.task.id === updated.id
+          ? { kind: "view", task: updated }
+          : current,
+      );
   }
 
   return (
@@ -92,22 +125,47 @@ export function TasksSection({
         </Button>
       </div>
       {readOnly && <p className="cherry-muted">{readOnlyReason}</p>}
-      <div className="cherry-area-field cherry-plan-filter">
-        <label htmlFor="task-filter">Mostrar tarefas</label>
-        <select
-          id="task-filter"
-          className="cherry-input"
-          value={state.filter}
-          disabled={state.pending || busy || modal !== null}
-          onChange={(event) =>
-            state.changeFilter(
-              event.target.value === "archived" ? "archived" : "active",
-            )
-          }
-        >
-          <option value="active">Não arquivadas</option>
-          <option value="archived">Arquivadas</option>
-        </select>
+      <div className="cherry-task-filters">
+        <div className="cherry-area-field cherry-plan-filter">
+          <label htmlFor="task-filter">Mostrar tarefas</label>
+          <select
+            id="task-filter"
+            className="cherry-input"
+            value={state.filter}
+            disabled={state.pending || busy || modal !== null}
+            onChange={(event) =>
+              state.changeFilter(
+                event.target.value === "archived" ? "archived" : "active",
+              )
+            }
+          >
+            <option value="active">Não arquivadas</option>
+            <option value="archived">Arquivadas</option>
+          </select>
+        </div>
+        <div className="cherry-area-field cherry-plan-filter">
+          <label htmlFor="task-status-filter">Estado</label>
+          <select
+            id="task-status-filter"
+            className="cherry-input"
+            value={state.statusFilter}
+            disabled={state.pending || busy || modal !== null}
+            onChange={(event) =>
+              state.changeStatusFilter(
+                OCCURRENCE_STATUSES.find(
+                  (status) => status === event.target.value,
+                ) ?? "all",
+              )
+            }
+          >
+            <option value="all">Todos os estados</option>
+            {OCCURRENCE_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {OCCURRENCE_LABELS[status]}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
       {!modal && (
         <Snackbar
@@ -130,11 +188,13 @@ export function TasksSection({
         )}
         {state.page?.items.length === 0 && (
           <p className="cherry-muted">
-            {state.filter === "archived"
-              ? "Nenhuma tarefa arquivada."
-              : readOnly
-                ? "Nenhuma tarefa por aqui."
-                : emptyMessage}
+            {state.statusFilter !== "all"
+              ? "Nenhuma tarefa neste estado."
+              : state.filter === "archived"
+                ? "Nenhuma tarefa arquivada."
+                : readOnly
+                  ? "Nenhuma tarefa por aqui."
+                  : emptyMessage}
           </p>
         )}
         <ul className="cherry-areas-list">
@@ -219,6 +279,9 @@ export function TasksSection({
         onClose={close}
         onSave={(fields) => void save(fields)}
         onArchive={(task) => void archive(task)}
+        onStatus={changeStatus}
+        onConfirmStatus={(task, status) => void confirmStatus(task, status)}
+        onMark={(task, itemId, isDone) => void mark(task, itemId, isDone)}
       />
     </section>
   );

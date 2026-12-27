@@ -37,7 +37,7 @@ export type TaskFields = {
   checklist: { id?: string; label: string }[];
 };
 
-const OCCURRENCE_STATUSES = [
+export const OCCURRENCE_STATUSES = [
   "TODO",
   "IN_PROGRESS",
   "DONE",
