@@ -219,6 +219,85 @@ export async function verifyTasks({
   await ready();
   assert.deepEqual(await titles(), ["Marcar aula experimental"]);
 
+  // Marking every item by keyboard keeps the task open; only the person completes it.
+  const occurrence = () =>
+    prisma.taskOccurrence.findUniqueOrThrow({
+      where: { id: created.occurrences[0].id },
+      include: {
+        checklist: { where: { isDone: true } },
+        transitions: { orderBy: { occurredAt: "asc" } },
+      },
+    });
+  const openTask = async (title) => {
+    await evaluate(
+      `document.querySelector('[aria-label="Ver tarefa ${title}"]').click()`,
+    );
+    await waitFor(
+      "Boolean(document.querySelector('dialog:modal #task-detail-title'))",
+    );
+  };
+  const chip = () =>
+    evaluate(
+      "document.querySelector('#tasks [data-task-id] .cherry-project-status').textContent",
+    );
+  await openTask("Marcar aula experimental");
+  for (const index of [0, 1]) {
+    await evaluate(
+      `document.querySelectorAll('.cherry-task-items input')[${index}].focus()`,
+    );
+    await press(" ", 32);
+    await waitFor(
+      `document.querySelectorAll('.cherry-task-items input')[${index}].checked && document.querySelector('.cherry-task-items').getAttribute('aria-busy') === 'false' && document.activeElement === document.querySelectorAll('.cherry-task-items input')[${index}]`,
+    );
+  }
+  const marked = await occurrence();
+  assert.equal(marked.checklist.length, 2);
+  assert.equal(marked.status, "TODO");
+  assert.equal(marked.transitions.length, 0);
+  await click("Iniciar");
+  await ready();
+  assert.equal(await chip(), "Em andamento");
+
+  // Completing with reserved time asks first and leaves the session alone.
+  await openTask("Marcar aula experimental");
+  await click("Concluir");
+  await waitFor(
+    "document.querySelector('#task-status-description')?.textContent.includes('1 sessão')",
+  );
+  assert.equal((await occurrence()).status, "IN_PROGRESS");
+  await click("Concluir tarefa");
+  await ready();
+  assert.equal(await chip(), "Concluída");
+  assert.deepEqual(
+    await prisma.session.findUniqueOrThrow({ where: { id: session.id } }),
+    session,
+  );
+  await selectOption(command, "task-status-filter", "TODO");
+  await ready();
+  assert.deepEqual(await titles(), []);
+  await selectOption(command, "task-status-filter", "DONE");
+  await ready();
+  assert.deepEqual(await titles(), ["Marcar aula experimental"]);
+  await openTask("Marcar aula experimental");
+  assert.equal(
+    await evaluate(
+      "document.querySelector('dialog:modal').textContent.includes('Concluída em') && Array.from(document.querySelectorAll('.cherry-task-items input')).every(item => item.checked && item.disabled)",
+    ),
+    true,
+  );
+  await click("Reabrir");
+  await ready();
+  assert.deepEqual(await titles(), []);
+  await selectOption(command, "task-status-filter", "all");
+  await ready();
+  assert.equal(await chip(), "A fazer");
+  const reopened = await occurrence();
+  assert.equal(reopened.completedAt, null);
+  assert.deepEqual(
+    reopened.transitions.map(({ toStatus }) => toStatus),
+    ["IN_PROGRESS", "DONE", "TODO"],
+  );
+
   // Inbox captures without a plan and stays usable on narrow screens.
   await viewport(390, true);
   await fits("plan screen at 390px");
@@ -244,6 +323,34 @@ export async function verifyTasks({
   });
   assert.equal(captured.actionPlanId, null);
   assert.equal(captured.occurrences.length, 1);
+
+  // Cancelling is confirmed, differs from archiving and can be undone.
+  await openTask("Ideia solta");
+  await fits("task details at 320px");
+  await click("Cancelar tarefa");
+  await waitFor(
+    "Boolean(document.querySelector('dialog:modal #task-status-title'))",
+  );
+  await fits("status confirmation at 320px");
+  await click("Voltar");
+  await ready();
+  assert.equal(await chip(), "A fazer");
+  await openTask("Ideia solta");
+  await click("Cancelar tarefa");
+  await waitFor(
+    "Boolean(document.querySelector('dialog:modal #task-status-title'))",
+  );
+  await click("Cancelar tarefa");
+  await ready();
+  assert.equal(await chip(), "Cancelada");
+  const cancelled = await prisma.task.findUniqueOrThrow({
+    where: { id: captured.id },
+  });
+  assert.equal(cancelled.archivedAt, null);
+  await openTask("Ideia solta");
+  await click("Reabrir");
+  await ready();
+  assert.equal(await chip(), "A fazer");
 
   await selectNavigation(evaluate, "projects");
   await waitFor(
