@@ -9,6 +9,7 @@ export type TaskOccurrence = {
   dueDate: string | null;
   completedAt: string | null;
   version: number;
+  checklist: { id: string; isDone: boolean }[];
 };
 export type Task = {
   id: string;
@@ -43,13 +44,13 @@ const OCCURRENCE_STATUSES = [
   "CANCELLED",
 ] as const;
 
-function record(value: unknown): value is Record<string, unknown> {
+export function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
-function integer(value: unknown, min = 0): value is number {
+export function integer(value: unknown, min = 0): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= min;
 }
-function textOrNull(value: unknown): value is string | null {
+export function textOrNull(value: unknown): value is string | null {
   return value === null || typeof value === "string";
 }
 function instant(value: unknown): value is string {
@@ -76,6 +77,16 @@ function readChecklistItem(value: unknown): ChecklistItem {
   return { id: value.id, label: value.label, position: value.position };
 }
 
+function readMark(value: unknown) {
+  if (
+    !record(value) ||
+    typeof value.id !== "string" ||
+    typeof value.isDone !== "boolean"
+  )
+    throw new Error("Não foi possível ler o checklist.");
+  return { id: value.id, isDone: value.isDone };
+}
+
 function readOccurrence(value: unknown): TaskOccurrence | null {
   if (value === null) return null;
   const status = record(value)
@@ -87,7 +98,8 @@ function readOccurrence(value: unknown): TaskOccurrence | null {
     typeof value.id !== "string" ||
     !dayOrNull(value.dueDate) ||
     (value.completedAt !== null && !instant(value.completedAt)) ||
-    !integer(value.version, 1)
+    !integer(value.version, 1) ||
+    !Array.isArray(value.checklist)
   )
     throw new Error("Não foi possível ler o estado da tarefa.");
   return {
@@ -96,10 +108,11 @@ function readOccurrence(value: unknown): TaskOccurrence | null {
     dueDate: value.dueDate,
     completedAt: value.completedAt,
     version: value.version,
+    checklist: value.checklist.map(readMark),
   };
 }
 
-function readTask(value: unknown, actionPlanId: string | null): Task {
+export function readTask(value: unknown, actionPlanId: string | null): Task {
   if (
     !record(value) ||
     typeof value.id !== "string" ||
@@ -130,30 +143,6 @@ function readTask(value: unknown, actionPlanId: string | null): Task {
     createdAt: value.createdAt,
     updatedAt: value.updatedAt,
     version: value.version,
-  };
-}
-
-export async function listTasks(
-  actionPlanId: string | null,
-  state: TaskState,
-  cursor: string | null,
-): Promise<TaskPage> {
-  const query = new URLSearchParams({
-    actionPlanId: actionPlanId ?? "null",
-    state,
-  });
-  if (cursor) query.set("cursor", cursor);
-  const value = await request(`/tasks?${query}`);
-  if (
-    !record(value) ||
-    !Array.isArray(value.items) ||
-    !textOrNull(value.nextCursor) ||
-    (value.nextCursor !== null && value.nextCursor === cursor)
-  )
-    throw new Error("Não foi possível ler a lista de tarefas.");
-  return {
-    items: value.items.map((item: unknown) => readTask(item, actionPlanId)),
-    nextCursor: value.nextCursor,
   };
 }
 
