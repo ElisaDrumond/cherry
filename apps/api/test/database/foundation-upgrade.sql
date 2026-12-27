@@ -24,6 +24,9 @@ INSERT INTO "Task" (id, "ownerId", "actionPlanId", title, "estimateMinutes") VAL
 INSERT INTO "TaskOccurrence" (id, "ownerId", "taskId", "recurrenceKey", "plannedDate") VALUES
   ('f0040000-0000-4000-8000-000000000008', 'f0040000-0000-4000-8000-000000000001', 'f0040000-0000-4000-8000-000000000007', 'single', '2027-01-11');
 
+INSERT INTO "TaskOccurrence" (id, "ownerId", "taskId", "recurrenceKey", status, "completedAt") VALUES
+  ('f0040000-0000-4000-8000-000000000010', 'f0040000-0000-4000-8000-000000000001', 'f0040000-0000-4000-8000-000000000007', '2027-01-04', 'DONE', '2027-01-04T12:00:00Z');
+
 INSERT INTO "Session" (id, "ownerId", "occurrenceId", "startAt", "endAt", timezone) VALUES
   ('f0040000-0000-4000-8000-000000000009', 'f0040000-0000-4000-8000-000000000001', 'f0040000-0000-4000-8000-000000000008', '2027-01-11T12:00:00Z', '2027-01-11T12:30:00Z', 'America/Sao_Paulo');
 

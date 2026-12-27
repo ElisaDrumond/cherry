@@ -161,6 +161,26 @@ test("PostgreSQL enforces ownership, history and temporal invariants", async (t)
   );
 
   await t.test(
+    "transitions belong to the occurrence owner, change state and block deletion",
+    async () => {
+      const insert =
+        'INSERT INTO "OccurrenceTransition" ("ownerId","occurrenceId","fromStatus","toStatus") VALUES ($1,$2,$3,$4)';
+      await rejects(insert, [ids.b, ids.occurrence, "TODO", "DONE"], "23503");
+      await rejects(insert, [ids.a, ids.occurrence, "DONE", "DONE"], "23514");
+      await query(insert, [ids.a, ids.occurrence, "TODO", "IN_PROGRESS"]);
+      await rejects(
+        'DELETE FROM "TaskOccurrence" WHERE id=$1',
+        [ids.occurrence],
+        "23001",
+      );
+      await query(
+        'DELETE FROM "OccurrenceTransition" WHERE "occurrenceId"=$1',
+        [ids.occurrence],
+      );
+    },
+  );
+
+  await t.test(
     "duration, recurrence bounds and completed timestamps are constrained",
     async () => {
       await rejects(

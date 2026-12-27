@@ -254,6 +254,20 @@ try {
     throw new Error(
       "Upgrade did not preserve the precision of legacy action plans.",
     );
+  const fabricatedTransitions = docker(
+    "exec",
+    container,
+    "psql",
+    "-U",
+    "cherry_test",
+    "-d",
+    "cherry_upgrade",
+    "-At",
+    "-c",
+    'SELECT count(*) FROM "OccurrenceTransition"',
+  );
+  if (fabricatedTransitions !== "0")
+    throw new Error("Upgrade fabricated occurrence transitions.");
   run(["node_modules/prisma/build/index.js", "migrate", "status"], upgradeEnv);
   console.info(
     "FND-04 upgrade preserved existing user, identity and planning rows.",
