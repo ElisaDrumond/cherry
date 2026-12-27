@@ -2091,6 +2091,14 @@ body {
   margin-top: 22px;
 }
 
+.cherry-task-panel-actions .cherry-button--secondary {
+  padding-inline: var(--space-3);
+}
+
+.cherry-task-panel .cherry-priority-dot[data-priority=""] {
+  background: var(--control-border);
+}
+
 @media (min-width: 1241px) {
   .cherry-layout--account:has(.cherry-task-panel) {
     grid-template-columns: 240px minmax(0, 1fr) 400px;
@@ -2356,11 +2364,51 @@ body {
     min-height: 44px;
   }
 }
+.cherry-task-items label:has(:disabled) {
+  cursor: not-allowed;
+}
 .cherry-task-items input {
-  flex: 0 0 18px;
+  display: grid;
   width: 18px;
   height: 18px;
-  accent-color: var(--brand-700);
+  flex: 0 0 18px;
+  place-items: center;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  appearance: none;
+  background: var(--panel);
+  cursor: inherit;
+}
+.cherry-task-items label:hover input:not(:disabled) {
+  border-color: var(--brand-700);
+}
+.cherry-task-items input:checked {
+  border-color: var(--brand-700);
+  background: var(--brand-700);
+}
+.cherry-task-items input:checked::before {
+  width: 5px;
+  height: 9px;
+  margin-top: -2px;
+  border: solid var(--on-action);
+  border-width: 0 2px 2px 0;
+  content: "";
+  transform: rotate(45deg);
+}
+.cherry-task-items input:disabled {
+  background: var(--surface-200);
+}
+.cherry-task-items input:disabled:checked {
+  border-color: var(--text-secondary);
+  background: var(--text-secondary);
+}
+.cherry-task-items li:has(:disabled) span {
+  color: var(--text-secondary);
+}
+@media (forced-colors: active) {
+  .cherry-task-items input {
+    appearance: auto;
+  }
 }
 
 /* Forms: one window for every record, with its options in sight. */

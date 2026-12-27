@@ -18,7 +18,7 @@ export function ProjectPriorityTag({ value }: { value: string }) {
       data-priority={isPriority(value) ? value : ""}
     >
       <PriorityDot value={value} />
-      {isPriority(value) ? PRIORITY_LABELS[value] : value}
+      {isPriority(value) ? PRIORITY_LABELS[value] : value || "Sem prioridade"}
     </span>
   );
 }

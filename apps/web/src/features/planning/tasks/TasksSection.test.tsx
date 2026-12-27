@@ -219,3 +219,12 @@ test("the list stays visible while a change is reloaded", async () => {
   release();
   await screen.findByRole("button", { name: "Reabrir Tarefa a" });
 });
+
+test("a task without priority shows the neutral marker beside its label", async () => {
+  render(<Host />);
+  await openTask("a");
+  const label = within(panel()).getByText("Sem prioridade");
+  const marker = label.querySelector(".cherry-priority-dot");
+  expect(marker?.getAttribute("data-priority")).toBe("");
+  expect(marker?.getAttribute("aria-hidden")).toBe("true");
+});

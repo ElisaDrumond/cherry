@@ -112,11 +112,7 @@ export function TaskPanel({
         <dd>{estimateLabel(task.estimateMinutes) || "Sem estimativa"}</dd>
         <dt>Prioridade</dt>
         <dd>
-          {task.priority ? (
-            <ProjectPriorityTag value={task.priority} />
-          ) : (
-            "Sem prioridade"
-          )}
+          <ProjectPriorityTag value={task.priority ?? ""} />
         </dd>
         {completion && (
           <>
