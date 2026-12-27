@@ -1,20 +1,30 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import { Button } from "../../shared/ui/Button";
+import { Icon } from "../../shared/ui/Icon";
 import { Modal } from "../../shared/ui/Modal";
 import { Snackbar } from "../../shared/ui/Snackbar";
 import { AreaActionsMenu } from "./AreaActionsMenu";
 import { AreaForm } from "./AreaForm";
+import { AreaProjects } from "./AreaProjects";
 import type { Area, AreaFields, AreaState } from "./areas-api";
+import type { Project } from "./projects/projects-api";
 import { useAreas } from "./useAreas";
 
 type DropTarget = { id: string; placement: "before" | "after" };
 
 export function AreasPanel({
+  projects,
+  onOpenProject,
+  onShowProjects,
   onSessionEnded,
   onNotice,
   onChanged,
 }: {
+  /** Every current project, from the navigation index; empty if it failed. */
+  projects: Project[];
+  onOpenProject: (id: string) => void;
+  onShowProjects: (areaId: string) => void;
   onSessionEnded: () => void;
   onNotice: (message: string) => void;
   onChanged: () => void;
@@ -34,16 +44,15 @@ export function AreasPanel({
   const isFormOpen = editing !== null || deleting !== null;
   const moveDisabled = disabled || isFormOpen;
 
-  useEffect(() => {
+  // Before paint: a late effect could consume the target of the next action.
+  useLayoutEffect(() => {
     if (state.loading || state.pending || !focusAfterMove.current) return;
-    const handle = document.getElementById(
-      `area-handle-${focusAfterMove.current}`,
-    );
+    const control = document.getElementById(focusAfterMove.current);
     focusAfterMove.current = null;
-    if (handle && !handle.closest("[hidden]")) handle.focus();
+    if (control && !control.closest("[hidden]")) control.focus();
   }, [state.loading, state.pending]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (isFormOpen || disabled || !focusAfterForm.current) return;
     const target = document.getElementById(focusAfterForm.current);
     focusAfterForm.current = null;
@@ -129,13 +138,24 @@ export function AreasPanel({
       void state.move(area, other, target.placement);
   }
 
-  function moveBy(area: Area, offset: -1 | 1) {
-    const index = items.findIndex((item) => item.id === area.id);
-    const target = items[index + offset];
+  // Focus returns to the control that moved the area: its handle or its menu.
+  function moveBy(area: Area, offset: -1 | 1, control: string) {
+    const target = neighbour(area, offset);
     if (target && !moveDisabled) {
-      focusAfterMove.current = area.id;
+      focusAfterMove.current = control;
       void state.move(area, target, offset === -1 ? "before" : "after");
     }
+  }
+
+  function neighbour(area: Area, offset: -1 | 1) {
+    if (!canMove) return undefined;
+    return items[items.findIndex((item) => item.id === area.id) + offset];
+  }
+
+  function moveAction(area: Area, offset: -1 | 1) {
+    return neighbour(area, offset)
+      ? () => moveBy(area, offset, `area-menu-trigger-${area.id}`)
+      : undefined;
   }
 
   return (
@@ -144,9 +164,8 @@ export function AreasPanel({
       aria-labelledby="planning-areas-title"
       className="cherry-stack cherry-areas"
     >
-      <div className="cherry-account-header">
+      <div className="cherry-page-head">
         <div>
-          <p className="cherry-eyebrow cherry-muted">Planejamento</p>
           <h1
             ref={title}
             tabIndex={-1}
@@ -159,13 +178,33 @@ export function AreasPanel({
             Organize seus projetos nas áreas da sua vida.
           </p>
         </div>
-        <Button
-          id="new-area-button"
-          disabled={state.pending || isFormOpen}
-          onClick={() => openForm("new")}
-        >
-          Nova área
-        </Button>
+        <div className="cherry-areas-controls">
+          <label className="sr-only" htmlFor="area-filter">
+            Exibir
+          </label>
+          <select
+            id="area-filter"
+            value={state.filter}
+            className="cherry-select"
+            disabled={state.pending}
+            onChange={(event) => {
+              setEditing(null);
+              setDeleting(null);
+              state.changeFilter(event.target.value as AreaState);
+            }}
+          >
+            <option value="active">Áreas ativas</option>
+            <option value="archived">Áreas arquivadas</option>
+            <option value="all">Todas as áreas</option>
+          </select>
+          <Button
+            id="new-area-button"
+            disabled={state.pending || isFormOpen}
+            onClick={() => openForm("new")}
+          >
+            Nova área
+          </Button>
+        </div>
       </div>
 
       {editing !== null && (
@@ -215,25 +254,6 @@ export function AreasPanel({
         />
       )}
 
-      <div className="cherry-area-filter">
-        <label htmlFor="area-filter">Exibir</label>
-        <select
-          id="area-filter"
-          value={state.filter}
-          className="cherry-input"
-          disabled={state.pending}
-          onChange={(event) => {
-            setEditing(null);
-            setDeleting(null);
-            state.changeFilter(event.target.value as AreaState);
-          }}
-        >
-          <option value="active">Áreas ativas</option>
-          <option value="archived">Áreas arquivadas</option>
-          <option value="all">Todas as áreas</option>
-        </select>
-      </div>
-
       <div aria-busy={state.loading}>
         {state.loading && <p role="status">Carregando áreas…</p>}
         {state.loadError && (
@@ -253,19 +273,10 @@ export function AreasPanel({
               : "Nenhuma área por aqui ainda."}
           </p>
         )}
-        {canMove && (
-          <p
-            id="area-order-help"
-            className="cherry-muted cherry-area-order-help"
-          >
-            Arraste pela alça para organizar. No teclado, use as setas para cima
-            e para baixo.
-          </p>
-        )}
         <ul className="cherry-areas-list">
           {items.map((area) => (
             <li
-              className="cherry-record cherry-area-record"
+              className="cherry-area-record"
               key={area.id}
               data-area-id={area.id}
               data-dragging={dragging === area.id ? "" : undefined}
@@ -289,35 +300,54 @@ export function AreasPanel({
                     if (event.key !== "ArrowUp" && event.key !== "ArrowDown")
                       return;
                     event.preventDefault();
-                    moveBy(area, event.key === "ArrowUp" ? -1 : 1);
+                    moveBy(
+                      area,
+                      event.key === "ArrowUp" ? -1 : 1,
+                      `area-handle-${area.id}`,
+                    );
                   }}
                 >
-                  <span aria-hidden="true">⠿</span>
+                  <Icon name="grip" />
                 </button>
               )}
-              <div className="cherry-area-details">
-                <div className="cherry-area-name">
-                  <span
-                    aria-hidden="true"
-                    className="cherry-area-marker"
-                    style={{ backgroundColor: area.color ?? undefined }}
-                  />
-                  <strong>{area.name}</strong>
-                </div>
-                <p className="cherry-muted">
-                  {area.archivedAt ? "Arquivada" : "Ativa"}
-                </p>
+              <div className="cherry-area-name">
+                <span
+                  aria-hidden="true"
+                  className="cherry-area-marker"
+                  style={{ backgroundColor: area.color ?? undefined }}
+                />
+                <strong>{area.name}</strong>
+                {area.archivedAt && (
+                  <span className="cherry-muted">Arquivada</span>
+                )}
               </div>
+              <AreaProjects
+                area={area}
+                projects={projects.filter(({ areaId }) => areaId === area.id)}
+                onOpenProject={onOpenProject}
+                onShowAll={() => onShowProjects(area.id)}
+              />
               <AreaActionsMenu
                 area={area}
                 disabled={moveDisabled}
                 onEdit={() => openForm(area)}
                 onArchive={() => void state.archive(area)}
                 onDelete={() => confirmDelete(area)}
+                onMoveUp={moveAction(area, -1)}
+                onMoveDown={moveAction(area, 1)}
               />
             </li>
           ))}
         </ul>
+        {canMove && (
+          <p
+            id="area-order-help"
+            className="cherry-muted cherry-area-order-help"
+          >
+            Arraste pela alça para organizar. No teclado, use as setas para cima
+            e para baixo.
+          </p>
+        )}
         {(state.hasPrevious || state.page?.nextCursor) && (
           <div className="cherry-area-actions">
             <Button

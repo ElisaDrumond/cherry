@@ -10,6 +10,8 @@ export function AreaActionsMenu({
   onEdit: () => void;
   onArchive: () => void;
   onDelete: () => void;
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
 }) {
   return (
     <PlanningActionsMenu

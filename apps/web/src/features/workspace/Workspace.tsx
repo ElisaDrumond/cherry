@@ -115,6 +115,7 @@ export function Workspace({
             <ProjectsPanel
               timezone={user.timezone}
               projectId={place.projectId}
+              initialArea={place.areaFilter}
               onOpenProject={openProject}
               onSessionEnded={endSession}
               onNotice={showNotice}
@@ -123,6 +124,15 @@ export function Workspace({
           )}
           <div hidden={view !== "areas"}>
             <AreasPanel
+              projects={index.projects}
+              onOpenProject={(id) => {
+                openProject(id);
+                window.scrollTo(0, 0);
+              }}
+              onShowProjects={(areaFilter) => {
+                setPlace({ view: "projects", projectId: null, areaFilter });
+                window.scrollTo(0, 0);
+              }}
               onSessionEnded={endSession}
               onNotice={showNotice}
               onChanged={index.reload}

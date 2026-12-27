@@ -15,6 +15,7 @@ import type { ProjectModal } from "./ProjectDialogs";
 export function ProjectsPanel({
   timezone,
   projectId,
+  initialArea,
   onOpenProject,
   onSessionEnded,
   onNotice,
@@ -22,12 +23,19 @@ export function ProjectsPanel({
 }: {
   timezone: string;
   projectId: string | null;
+  initialArea?: string;
   onOpenProject: (id: string | null) => void;
   onSessionEnded: () => void;
   onNotice: (message: string) => void;
   onChanged: () => void;
 }) {
-  const state = useProjects(projectId, onSessionEnded, onNotice, onChanged);
+  const state = useProjects(
+    projectId,
+    onSessionEnded,
+    onNotice,
+    onChanged,
+    initialArea,
+  );
   const [view, setView] = useState<"cards" | "list">("list");
   const [modal, setModal] = useState<ProjectModal | null>(null);
   const [restoreStatus, setRestoreStatus] = useState<ProjectStatus | "">("");

@@ -687,6 +687,22 @@ try {
     await evaluate("document.documentElement.scrollWidth <= innerWidth"),
     true,
   );
+  // On a phone the menu stays at the right edge of its row, large enough to touch.
+  assert.deepEqual(
+    await evaluate(`
+      (() => {
+        const row = document.querySelector('.cherry-area-record').getBoundingClientRect();
+        const menu = document.querySelector('.cherry-area-menu-trigger').getBoundingClientRect();
+        return {
+          mobile: innerWidth === 390,
+          right: Math.abs(row.right - menu.right) <= 1,
+          touch: menu.width >= 44 && menu.height >= 44,
+          fits: document.documentElement.scrollWidth <= innerWidth,
+        };
+      })()
+    `),
+    { mobile: true, right: true, touch: true, fits: true },
+  );
   // Exercise a real pointer reorder and keyboard alternative in the desktop shell.
   await command("Emulation.setDeviceMetricsOverride", {
     width: 1200,

@@ -1081,8 +1081,7 @@ body {
   }
 }
 
-.cherry-area-field,
-.cherry-area-filter {
+.cherry-area-field {
   display: grid;
   min-width: 0;
   gap: var(--space-2);
@@ -1109,36 +1108,6 @@ body {
   border: 1px solid var(--control-border);
   border-radius: 50%;
   background: var(--surface-200);
-}
-
-.cherry-area-order-help {
-  margin-bottom: var(--space-2);
-  font-size: 14px;
-}
-
-.cherry-areas-list {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.cherry-area-record {
-  position: relative;
-  flex-wrap: nowrap;
-}
-
-.cherry-area-record[data-dragging] {
-  opacity: 0.6;
-}
-
-.cherry-area-record[data-drop="before"] {
-  box-shadow: 0 -3px var(--brand-700);
-}
-
-.cherry-area-record[data-drop="after"] {
-  box-shadow: 0 3px var(--brand-700);
 }
 
 .cherry-area-handle {
@@ -1170,10 +1139,6 @@ body {
 .cherry-area-handle:disabled {
   cursor: default;
   opacity: 0.5;
-}
-
-.cherry-area-record > .cherry-area-details {
-  flex: 1 1 120px;
 }
 
 .cherry-area-menu {
@@ -2878,5 +2843,181 @@ body {
 
   .cherry-task-checklist li button {
     width: 44px;
+  }
+}
+
+/* Areas: one compact line with its first projects. */
+.cherry-areas-controls {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.cherry-areas-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cherry-area-record {
+  position: relative;
+  display: grid;
+  min-height: 42px;
+  align-items: center;
+  grid-template-columns: 20px minmax(120px, 200px) minmax(0, 1fr) 32px;
+  column-gap: 10px;
+  border-bottom: 1px solid var(--surface-200);
+}
+
+.cherry-area-record:hover {
+  background: var(--surface-hover);
+}
+
+.cherry-area-record[data-dragging] {
+  opacity: 0.6;
+}
+
+.cherry-area-record[data-drop="before"] {
+  box-shadow: 0 -2px var(--brand-700);
+}
+
+.cherry-area-record[data-drop="after"] {
+  box-shadow: 0 2px var(--brand-700);
+}
+
+/* Fixed places: a row may have no handle or no projects. */
+.cherry-area-record .cherry-area-handle {
+  width: 20px;
+  height: 32px;
+  grid-column: 1;
+  border-radius: var(--radius-control);
+}
+
+.cherry-area-record .cherry-area-name {
+  grid-column: 2;
+}
+
+.cherry-area-projects {
+  display: flex;
+  min-width: 0;
+  grid-column: 3;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cherry-area-projects li {
+  min-width: 0;
+}
+
+.cherry-area-projects li:last-child {
+  flex: none;
+  max-width: 100%;
+}
+
+.cherry-area-projects button {
+  max-width: 100%;
+  min-height: 28px;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cherry-area-projects button:hover {
+  color: var(--brand-700);
+  text-decoration: underline;
+}
+
+.cherry-area-record > .cherry-area-menu {
+  grid-column: 4;
+}
+
+.cherry-area-record .cherry-area-menu-trigger {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-control);
+}
+
+.cherry-area-order-help {
+  max-width: 68ch;
+  margin-top: var(--space-3);
+  font-size: 13px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cherry-area-record .cherry-area-handle {
+    opacity: 0;
+  }
+
+  .cherry-area-record:hover .cherry-area-handle,
+  .cherry-area-record:focus-within .cherry-area-handle {
+    opacity: 1;
+  }
+}
+
+@media (pointer: coarse) {
+  .cherry-area-record {
+    min-height: 44px;
+    grid-template-columns: 44px minmax(120px, 200px) minmax(0, 1fr) 44px;
+  }
+
+  .cherry-area-record .cherry-area-handle,
+  .cherry-area-record .cherry-area-menu-trigger {
+    width: 44px;
+    height: 44px;
+  }
+
+  .cherry-area-projects button {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 760px) {
+  .cherry-page-head:has(> .cherry-areas-controls) {
+    flex-wrap: wrap;
+  }
+
+  .cherry-areas-controls {
+    width: 100%;
+  }
+
+  /* Without room to drag, the menu moves the area. */
+  .cherry-area-record .cherry-area-handle,
+  .cherry-area-order-help {
+    display: none;
+  }
+
+  .cherry-area-record {
+    min-height: 60px;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    padding-top: var(--space-2);
+    align-content: center;
+  }
+
+  .cherry-area-record .cherry-area-name,
+  .cherry-area-projects {
+    grid-column: 1;
+  }
+
+  .cherry-area-projects {
+    padding-left: 20px;
+  }
+
+  .cherry-area-projects button {
+    min-height: 44px;
+  }
+
+  .cherry-area-record > .cherry-area-menu {
+    grid-row: 1 / 3;
+    grid-column: 2;
+  }
+
+  .cherry-area-record .cherry-area-menu-trigger {
+    width: 44px;
+    height: 44px;
+    opacity: 1;
   }
 }

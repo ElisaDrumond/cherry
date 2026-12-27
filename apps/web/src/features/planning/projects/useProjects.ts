@@ -35,9 +35,10 @@ export function useProjects(
   onSessionEnded: () => void,
   onNotice: (message: string) => void,
   onChanged: () => void,
+  initialArea = "all",
 ) {
   const [status, setStatus] = useState<ProjectFilter>("current");
-  const [area, setArea] = useState("all");
+  const [area, setArea] = useState(initialArea);
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [revision, setRevision] = useState(0);
   const [list, setList] = useState<ListResult | null>(null);

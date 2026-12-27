@@ -91,6 +91,28 @@ const onSessionEnded = vi.fn();
 const onNotice = vi.fn();
 const onChanged = vi.fn();
 
+test("arriving from an area filters the list, and the filter can be changed", async () => {
+  render(
+    <ProjectsPanel
+      timezone="America/Sao_Paulo"
+      projectId={null}
+      initialArea="none"
+      onOpenProject={vi.fn()}
+      onSessionEnded={onSessionEnded}
+      onNotice={onNotice}
+      onChanged={onChanged}
+    />,
+  );
+  await screen.findByRole("button", { name: "Ver projeto Projeto A" });
+  const requested = () =>
+    fetchMock.mock.calls
+      .map(([url]) => String(url))
+      .filter((url) => url.includes("/projects?"));
+  expect(requested().every((url) => url.includes("area=none"))).toBe(true);
+  fireEvent.change(screen.getByLabelText("Área"), { target: { value: "all" } });
+  await waitFor(() => expect(requested().at(-1)).toContain("area=all"));
+});
+
 test("changing projectId from outside closes the open plan and its dialogs", async () => {
   const { rerender } = render(panel("a"));
   fireEvent.click(
