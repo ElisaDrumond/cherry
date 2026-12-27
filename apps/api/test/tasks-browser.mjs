@@ -363,5 +363,5 @@ export async function verifyTasks({
 
 const selectNavigation = (evaluate, view) =>
   evaluate(
-    `(() => { const nav = document.querySelector(".cherry-mobile-nav"); nav.value = "${view}"; nav.dispatchEvent(new Event("change", { bubbles: true })); })()`,
+    `document.querySelector('.cherry-tabs [data-view=${view}]').click()`,
   );

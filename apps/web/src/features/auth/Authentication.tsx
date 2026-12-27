@@ -1,27 +1,16 @@
-import { useState } from "react";
 import { Button } from "../../shared/ui/Button";
-import { AccountMethods } from "../account/AccountMethods";
-import { ConnectedDevices } from "../account/ConnectedDevices";
 import { ConfirmEmailPanel } from "./ConfirmEmailPanel";
 import { SignInForm } from "./SignInForm";
-import { CalendarPoc } from "../calendar/CalendarPoc";
-import { AreasPanel } from "../planning/AreasPanel";
-import { InboxPanel } from "../planning/tasks/InboxPanel";
-import { ProjectsPanel } from "../planning/projects/ProjectsPanel";
 import { Layout } from "../../shared/layouts/Layout";
-import type { WorkspaceView } from "../../shared/layouts/Layout";
 import { Snackbar } from "../../shared/ui/Snackbar";
+import { Workspace } from "../workspace/Workspace";
 import { useAuthentication } from "./useAuthentication";
 
 type AuthenticationProps = {
-  connection: "loading" | "connected" | "unavailable";
-  connectionMessage: string;
+  connectionError: string;
 };
 
-export function Authentication({
-  connection,
-  connectionMessage,
-}: AuthenticationProps) {
+export function Authentication({ connectionError }: AuthenticationProps) {
   const auth = useAuthentication();
   const {
     user,
@@ -51,11 +40,7 @@ export function Authentication({
 
   if (invalidLink) {
     return (
-      <Layout
-        isAuthenticated={false}
-        connection={connection}
-        connectionMessage={connectionMessage}
-      >
+      <Layout connectionError={connectionError}>
         <section
           className="cherry-stack cherry-session-ended"
           aria-labelledby="auth-title"
@@ -78,11 +63,7 @@ export function Authentication({
 
   if (sessionEnded) {
     return (
-      <Layout
-        isAuthenticated={false}
-        connection={connection}
-        connectionMessage={connectionMessage}
-      >
+      <Layout connectionError={connectionError}>
         <section
           className="cherry-stack cherry-session-ended"
           aria-labelledby="auth-title"
@@ -105,12 +86,7 @@ export function Authentication({
 
   if (isChecking || pendingAction === "confirm") {
     return (
-      <Layout
-        isAuthenticated={false}
-        isChecking
-        connection={connection}
-        connectionMessage={connectionMessage}
-      >
+      <Layout isChecking connectionError={connectionError}>
         <p role="status">
           {pendingAction === "confirm"
             ? "Confirmando sua entrada…"
@@ -122,21 +98,12 @@ export function Authentication({
 
   if (user && !token) {
     return (
-      <Workspace
-        key={user.id}
-        auth={auth}
-        connection={connection}
-        connectionMessage={connectionMessage}
-      />
+      <Workspace key={user.id} auth={auth} connectionError={connectionError} />
     );
   }
 
   return (
-    <Layout
-      isAuthenticated={false}
-      connection={connection}
-      connectionMessage={connectionMessage}
-    >
+    <Layout connectionError={connectionError}>
       <section aria-labelledby="auth-title" className="cherry-stack">
         <div>
           <p className="cherry-eyebrow cherry-muted">
@@ -181,136 +148,6 @@ export function Authentication({
           />
         )}
       </section>
-      <Snackbar message={notice} onDismiss={dismissNotice} />
-    </Layout>
-  );
-}
-
-function Workspace({
-  auth,
-  connection,
-  connectionMessage,
-}: AuthenticationProps & { auth: ReturnType<typeof useAuthentication> }) {
-  const [view, setView] = useState<WorkspaceView>("projects");
-  const {
-    user,
-    endSession,
-    methods,
-    sessions,
-    isGoogleEnabled,
-    isBusy,
-    pendingAction,
-    secondsUntilResend,
-    notice,
-    dismissNotice,
-    showNotice,
-    message,
-    hasError,
-    logout,
-    removeMethod,
-    linkGoogle,
-    linkEmail,
-    startCalendar,
-    revokeSession,
-    refreshSessions,
-  } = auth;
-
-  if (!user) return null;
-
-  return (
-    <Layout
-      isAuthenticated
-      view={view}
-      onNavigate={(next) => {
-        setView(next);
-        window.scrollTo(0, 0);
-      }}
-      connection={connection}
-      connectionMessage={connectionMessage}
-    >
-      {message && (
-        <p
-          role="status"
-          aria-live="polite"
-          className={`cherry-feedback${hasError ? " cherry-feedback--error" : ""}`}
-        >
-          {message}
-        </p>
-      )}
-      {view === "projects" && (
-        <ProjectsPanel
-          timezone={user.timezone}
-          onSessionEnded={endSession}
-          onNotice={showNotice}
-          onManageAreas={() => {
-            setView("areas");
-            window.scrollTo(0, 0);
-          }}
-        />
-      )}
-      <div hidden={view !== "areas"}>
-        <AreasPanel onSessionEnded={endSession} onNotice={showNotice} />
-      </div>
-      {view === "inbox" && (
-        <InboxPanel
-          timezone={user.timezone}
-          onSessionEnded={endSession}
-          onNotice={showNotice}
-        />
-      )}
-      {view === "overview" && (
-        <section className="cherry-stack" aria-labelledby="auth-title">
-          <div>
-            <p className="cherry-eyebrow cherry-muted">Minha conta</p>
-            <h1 id="auth-title" className="cherry-heading">
-              Sua conta
-            </h1>
-          </div>
-          <div className="cherry-panel cherry-account-header">
-            <div>
-              <span className="cherry-status-label">Conta autenticada</span>
-              <p className="mt-3">
-                Sessão ativa: <strong>{user.email}</strong>
-              </p>
-            </div>
-            <Button
-              variant="secondary"
-              blocked={isBusy}
-              busy={pendingAction === "logout"}
-              onClick={logout}
-            >
-              Sair
-            </Button>
-          </div>
-          <CalendarPoc
-            key={user.id}
-            blocked={isBusy}
-            busy={pendingAction === "calendar-poc"}
-            onStart={startCalendar}
-          />
-        </section>
-      )}
-      {view === "methods" && (
-        <AccountMethods
-          methods={methods}
-          isGoogleEnabled={isGoogleEnabled}
-          isBusy={isBusy}
-          pendingAction={pendingAction}
-          secondsUntilResend={secondsUntilResend}
-          onRemove={removeMethod}
-          onLinkGoogle={linkGoogle}
-          onLinkEmail={linkEmail}
-        />
-      )}
-      {view === "devices" && (
-        <ConnectedDevices
-          sessions={sessions}
-          isBusy={isBusy}
-          pendingAction={pendingAction}
-          onRevoke={revokeSession}
-          onRefresh={refreshSessions}
-        />
-      )}
       <Snackbar message={notice} onDismiss={dismissNotice} />
     </Layout>
   );

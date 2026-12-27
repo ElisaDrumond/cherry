@@ -193,6 +193,16 @@ try {
     await waitFor(`${button}?.disabled === false`);
     await evaluate(`${button}.click()`);
   }
+  // Account screens live in the sidebar menu; on mobile, inside the Conta tab.
+  async function openAccount(label) {
+    await evaluate("document.querySelector('#account-menu-trigger').click()");
+    await waitFor("Boolean(document.querySelector('#account-menu'))");
+    await click(label);
+  }
+  const openTab = (view) =>
+    evaluate(
+      `document.querySelector('.cherry-tabs [data-view=${view}]').click()`,
+    );
   async function recordAction(name, action) {
     const trigger = JSON.stringify(`[aria-label="Opções de ${name}"]`);
     const item = JSON.stringify(`[aria-label="${action} ${name}"]`);
@@ -325,6 +335,27 @@ try {
     assert.ok(sample.visible > 0, `Empty asset at ${sample.width}px`);
     assert.ok(sample.dot > 0, `Missing final dot at ${sample.width}px`);
   }
+  // The narrow workspace has tabs instead of the wordmark, so check it here.
+  for (const width of [320, 390]) {
+    await command("Emulation.setDeviceMetricsOverride", {
+      width,
+      height: 844,
+      deviceScaleFactor: 1,
+      mobile: true,
+    });
+    await waitFor(`innerWidth === ${width}`);
+    assert.equal(
+      await evaluate("document.documentElement.scrollWidth <= innerWidth"),
+      true,
+    );
+    assert.ok(
+      (await evaluate(
+        "document.querySelector('.cherry-wordmark').getBoundingClientRect().width",
+      )) >= 96,
+      `Wordmark below minimum at ${width}px viewport`,
+    );
+  }
+  await command("Emulation.clearDeviceMetricsOverride");
   assert.equal(
     await evaluate(
       "document.querySelector('#login-email').getBoundingClientRect().height >= 44",
@@ -432,7 +463,7 @@ try {
   await evaluate(
     "void (window.cherryNavigationMarker = document.querySelector('.cherry-sidebar'))",
   );
-  await click("Visão geral");
+  await openAccount("Visão geral");
   await waitFor("document.body.textContent.includes('Sessão ativa:')");
   assert.equal(
     await evaluate(
@@ -440,7 +471,7 @@ try {
     ),
     true,
   );
-  await click("Métodos de entrada");
+  await openAccount("Métodos de entrada");
   await waitFor("Boolean(document.querySelector('#auth-methods'))");
   assert.equal(
     await evaluate(
@@ -482,28 +513,28 @@ try {
       await evaluate("document.documentElement.scrollWidth <= innerWidth"),
       true,
     );
-    assert.ok(
-      (await evaluate(
-        "document.querySelector('.cherry-wordmark').getBoundingClientRect().width",
-      )) >= 96,
-      `Wordmark below minimum at ${width}px viewport`,
+    assert.deepEqual(
+      await evaluate(
+        "Array.from(document.querySelectorAll('.cherry-tabs button')).map(tab => [tab.dataset.view, tab.getBoundingClientRect().height >= 44])",
+      ),
+      [
+        ["inbox", true],
+        ["projects", true],
+        ["areas", true],
+        ["overview", true],
+      ],
+    );
+    assert.equal(
+      await evaluate(
+        "getComputedStyle(document.querySelector('.cherry-sidebar')).display",
+      ),
+      "none",
     );
   }
-  await evaluate(`
-    (() => {
-      const nav = document.querySelector(".cherry-mobile-nav");
-      nav.value = "devices";
-      nav.dispatchEvent(new Event("change", { bubbles: true }));
-    })()
-  `);
+  await openTab("overview");
+  await click("Dispositivos conectados");
   await waitFor("Boolean(document.querySelector('#auth-sessions'))");
-  await evaluate(`
-    (() => {
-      const nav = document.querySelector(".cherry-mobile-nav");
-      nav.value = "areas";
-      nav.dispatchEvent(new Event("change", { bubbles: true }));
-    })()
-  `);
+  await openTab("areas");
   await waitFor(
     "!document.querySelector('#planning-areas').closest('[hidden]')",
   );
@@ -1071,7 +1102,7 @@ try {
       return window.originalCherryFetch(...args);
     };
   `);
-  await click("Dispositivos conectados");
+  await openAccount("Dispositivos conectados");
   await waitFor("Boolean(document.querySelector('#auth-sessions'))");
   await click("Revogar esta sessão");
   await waitFor("Boolean(document.querySelector('button[data-busy]'))");
@@ -1131,9 +1162,7 @@ try {
   );
   await click("Confirmar entrada");
   await waitFor("Boolean(document.querySelector('#planning-areas'))");
-  await click("Visão geral");
-  await waitFor("document.body.textContent.includes('Sessão ativa:')");
-  await click("Sair");
+  await openAccount("Sair");
   await waitFor("document.body.textContent.includes('Você saiu da Cherry.')");
   assert.equal(
     await evaluate("fetch('/api/v1/me').then(response => response.status)"),

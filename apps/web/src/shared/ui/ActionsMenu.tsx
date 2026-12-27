@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { KeyboardEvent } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { Icon } from "./Icon";
 
 export type MenuItem = {
@@ -17,6 +17,8 @@ export function ActionsMenu({
   menuLabel,
   disabled,
   items,
+  trigger: content,
+  current = false,
 }: {
   id: string;
   triggerId: string;
@@ -24,6 +26,9 @@ export function ActionsMenu({
   menuLabel: string;
   disabled: boolean;
   items: MenuItem[];
+  /** Replaces the default three-dot icon. */
+  trigger?: ReactNode;
+  current?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -86,7 +91,7 @@ export function ActionsMenu({
   return (
     <div
       ref={root}
-      className="cherry-area-menu"
+      className={content ? "cherry-account-menu" : "cherry-area-menu"}
       onKeyDown={navigate}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
@@ -96,12 +101,15 @@ export function ActionsMenu({
         ref={trigger}
         id={triggerId}
         type="button"
-        className="cherry-area-menu-trigger"
+        className={
+          content ? "cherry-account-trigger" : "cherry-area-menu-trigger"
+        }
+        aria-current={current || undefined}
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={visible}
         aria-controls={visible ? id : undefined}
-        title="Mais opções"
+        title={content ? undefined : "Mais opções"}
         disabled={disabled}
         onClick={() => setOpen(!visible)}
         onKeyDown={(event) => {
@@ -111,7 +119,7 @@ export function ActionsMenu({
           }
         }}
       >
-        <Icon name="more" />
+        {content ?? <Icon name="more" />}
       </button>
       {visible && (
         <div

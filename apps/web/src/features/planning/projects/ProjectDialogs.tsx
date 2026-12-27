@@ -28,6 +28,7 @@ export function ProjectDialogs({
   closeModal,
   save,
   transition,
+  remove,
 }: {
   modal: ProjectModal | null;
   state: ReturnType<typeof useProjects>;
@@ -39,6 +40,7 @@ export function ProjectDialogs({
   closeModal: () => void;
   save: (fields: ProjectFields) => Promise<void>;
   transition: () => Promise<void>;
+  remove: () => Promise<void>;
 }) {
   return (
     <>
@@ -108,13 +110,7 @@ export function ProjectDialogs({
                 modal.project.linkedPlans > 0 &&
                 confirmation !== modal.project.title
               }
-              onClick={() => {
-                void state
-                  .remove(modal.project, confirmation)
-                  .then((removed) => {
-                    if (removed) closeModal();
-                  });
-              }}
+              onClick={() => void remove()}
             >
               Excluir projeto
             </Button>

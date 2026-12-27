@@ -13,11 +13,13 @@ type DropTarget = { id: string; placement: "before" | "after" };
 export function AreasPanel({
   onSessionEnded,
   onNotice,
+  onChanged,
 }: {
   onSessionEnded: () => void;
   onNotice: (message: string) => void;
+  onChanged: () => void;
 }) {
-  const state = useAreas(onSessionEnded, onNotice);
+  const state = useAreas(onSessionEnded, onNotice, onChanged);
   const [editing, setEditing] = useState<Area | "new" | null>(null);
   const [deleting, setDeleting] = useState<Area | null>(null);
   const focusAfterForm = useRef<string | null>(null);

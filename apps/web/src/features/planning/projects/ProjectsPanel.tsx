@@ -13,20 +13,36 @@ import type { ProjectModal } from "./ProjectDialogs";
 
 export function ProjectsPanel({
   timezone,
+  projectId,
+  onOpenProject,
   onSessionEnded,
   onNotice,
+  onChanged,
 }: {
   timezone: string;
+  projectId: string | null;
+  onOpenProject: (id: string | null) => void;
   onSessionEnded: () => void;
   onNotice: (message: string) => void;
-  onManageAreas: () => void;
+  onChanged: () => void;
 }) {
-  const state = useProjects(onSessionEnded, onNotice);
+  const state = useProjects(projectId, onSessionEnded, onNotice, onChanged);
   const [view, setView] = useState<"cards" | "list">("cards");
   const [modal, setModal] = useState<ProjectModal | null>(null);
   const [restoreStatus, setRestoreStatus] = useState<ProjectStatus | "">("");
   const [confirmation, setConfirmation] = useState("");
   const [openPlan, setOpenPlan] = useState<ActionPlanDetail | null>(null);
+  const [shownId, setShownId] = useState(projectId);
+  // The sidebar may switch projects; nothing of the previous one may remain.
+  if (shownId !== projectId) {
+    setShownId(projectId);
+    setOpenPlan(null);
+    setModal(null);
+  }
+  const currentId = useRef(projectId);
+  useEffect(() => {
+    currentId.current = projectId;
+  }, [projectId]);
   const title = useRef<HTMLHeadingElement>(null);
   const focusTarget = useRef<string | null>(null);
   const disabled = state.pending || state.loading || modal !== null;
@@ -59,7 +75,7 @@ export function ProjectsPanel({
     kind: "edit" | "archive" | "restore" | "delete",
   ) {
     const latest = await state.loadForAction(project.id);
-    if (latest)
+    if (latest && currentId.current === projectId)
       openModal(
         { kind, project: latest },
         `project-menu-trigger-${project.id}`,
@@ -100,13 +116,13 @@ export function ProjectsPanel({
 
   function selectProject(id: string) {
     focusTarget.current = "planning-projects-title";
-    state.select(id);
+    onOpenProject(id);
     window.scrollTo(0, 0);
   }
 
   function back() {
-    focusTarget.current = `project-open-${state.selectedId}`;
-    state.select(null);
+    focusTarget.current = `project-open-${projectId}`;
+    onOpenProject(null);
     window.scrollTo(0, 0);
   }
 
@@ -124,6 +140,14 @@ export function ProjectsPanel({
       )
     )
       closeModal();
+  }
+
+  async function remove() {
+    if (modal?.kind !== "delete") return;
+    if (await state.remove(modal.project, confirmation)) {
+      closeModal();
+      onOpenProject(null);
+    }
   }
 
   async function transition() {
@@ -148,7 +172,7 @@ export function ProjectsPanel({
   }
 
   const detail = state.detail;
-  const isDetail = state.selectedId !== null;
+  const isDetail = projectId !== null;
 
   return (
     <section
@@ -245,6 +269,7 @@ export function ProjectsPanel({
         closeModal={closeModal}
         save={save}
         transition={transition}
+        remove={remove}
       />
     </section>
   );

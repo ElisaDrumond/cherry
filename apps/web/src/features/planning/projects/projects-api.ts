@@ -164,6 +164,10 @@ export async function listProjects(
 ): Promise<ProjectPage> {
   const query = new URLSearchParams({ status, area });
   if (cursor) query.set("cursor", cursor);
+  return readPage(query);
+}
+
+async function readPage(query: URLSearchParams): Promise<ProjectPage> {
   const value = await request(`/projects?${query}`);
   if (
     !record(value) ||
@@ -172,6 +176,24 @@ export async function listProjects(
   )
     throw new Error("Não foi possível ler a lista de projetos.");
   return { items: value.items.map(readProject), nextCursor: value.nextCursor };
+}
+
+export async function listAllProjects(
+  status: ProjectFilter,
+): Promise<Project[]> {
+  // A project that moves between pages while reading must not appear twice.
+  const result = new Map<string, Project>();
+  let cursor: string | null = null;
+  do {
+    const query = new URLSearchParams({ status, area: "all", limit: "100" });
+    if (cursor) query.set("cursor", cursor);
+    const page = await readPage(query);
+    for (const item of page.items) result.set(item.id, item);
+    if (page.nextCursor && page.nextCursor === cursor)
+      throw new Error("A lista de projetos mudou.");
+    cursor = page.nextCursor;
+  } while (cursor);
+  return [...result.values()];
 }
 
 export async function getProject(id: string): Promise<ProjectDetail> {

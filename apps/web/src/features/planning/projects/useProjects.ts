@@ -31,19 +31,27 @@ type DetailResult = {
 };
 
 export function useProjects(
+  selectedId: string | null,
   onSessionEnded: () => void,
   onNotice: (message: string) => void,
+  onChanged: () => void,
 ) {
   const [status, setStatus] = useState<ProjectFilter>("current");
   const [area, setArea] = useState("all");
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [revision, setRevision] = useState(0);
   const [list, setList] = useState<ListResult | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<DetailResult | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [shownId, setShownId] = useState(selectedId);
   const locked = useRef(false);
+  // Opening or leaving a project reads fresh data.
+  if (shownId !== selectedId) {
+    setShownId(selectedId);
+    setError("");
+    setRevision((value) => value + 1);
+  }
   const mounted = useRef(false);
   const cursor = cursors.at(-1) ?? null;
   const key = JSON.stringify([status, area, cursor, revision]);
@@ -119,6 +127,7 @@ export function useProjects(
     onNotice("");
     try {
       await action();
+      onChanged();
       if (!mounted.current) return false;
       onNotice(notice);
       reload();
@@ -159,7 +168,6 @@ export function useProjects(
     areas: current?.areas ?? list?.areas ?? [],
     loadError: current?.error ?? "",
     loading: current === null,
-    selectedId,
     detail: currentDetail?.detail ?? null,
     detailLoading: selectedId !== null && currentDetail === null,
     detailError: currentDetail?.error ?? "",
@@ -198,11 +206,6 @@ export function useProjects(
         if (mounted.current) setPending(false);
       }
     },
-    select: (id: string | null) => {
-      setError("");
-      setSelectedId(id);
-      setRevision((value) => value + 1);
-    },
     changeStatus: (value: ProjectFilter) => {
       setStatus(value);
       setCursors([null]);
@@ -223,14 +226,8 @@ export function useProjects(
           project ? updateProject(project, fields) : createProject(fields),
         project ? "Projeto atualizado." : "Projeto criado.",
       ),
-    remove: async (project: Project, confirmation: string) => {
-      const removed = await mutate(
-        () => deleteProject(project, confirmation),
-        "Projeto excluído.",
-      );
-      if (removed) setSelectedId(null);
-      return removed;
-    },
+    remove: (project: Project, confirmation: string) =>
+      mutate(() => deleteProject(project, confirmation), "Projeto excluído."),
     transition: (
       project: Project,
       fields: Partial<ProjectFields> & { expectedFutureSessions?: number },

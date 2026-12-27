@@ -4,6 +4,7 @@ import {
   deleteProject,
   formatProjectDate,
   getProject,
+  listAllProjects,
   listProjects,
   updateProject,
 } from "../src/features/planning/projects/projects-api.ts";
@@ -113,4 +114,29 @@ test("project detail requires a valid linked plan count", async (t) => {
     );
     await assert.rejects(getProject(project.id));
   }
+});
+
+test("reading every project follows the cursor and rejects a repeated one", async (t) => {
+  const urls = [];
+  const pages = [
+    { items: [project], nextCursor: "next" },
+    { items: [project, { ...project, id: "second" }], nextCursor: null },
+  ];
+  const fetch = t.mock.method(globalThis, "fetch", async (url) => {
+    urls.push(url);
+    return Response.json(pages[urls.length - 1]);
+  });
+  const items = await listAllProjects("current");
+  assert.deepEqual(
+    items.map(({ id }) => id),
+    [project.id, "second"],
+  );
+  assert.deepEqual(urls, [
+    "/api/v1/projects?status=current&area=all&limit=100",
+    "/api/v1/projects?status=current&area=all&limit=100&cursor=next",
+  ]);
+  fetch.mock.mockImplementation(async () =>
+    Response.json({ items: [], nextCursor: "same" }),
+  );
+  await assert.rejects(listAllProjects("current"), /lista de projetos mudou/);
 });

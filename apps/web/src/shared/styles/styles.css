@@ -413,35 +413,24 @@ body {
   background: var(--panel);
 }
 
-.cherry-health {
-  display: flex;
-  max-width: 100%;
-  align-items: flex-start;
-  gap: var(--space-2);
-  color: var(--text-secondary);
-  font-size: 12px;
+.cherry-offline {
+  position: sticky;
+  z-index: 5;
+  bottom: var(--space-4);
+  padding: 10px 14px;
+  border: 1px solid var(--brand-200);
+  border-radius: 6px;
+  background: var(--error-bg);
+  color: var(--error-text);
+  font-size: 14px;
+  font-weight: 600;
 }
 
-.cherry-health::before {
-  width: 8px;
-  height: 8px;
-  flex: 0 0 8px;
-  margin-top: 5px;
-  border-radius: 50%;
-  background: var(--control-border);
-  content: "";
-}
-
-.cherry-health--connected::before {
-  background: var(--success-text);
-}
-
-.cherry-health--unavailable::before {
-  background: var(--error-text);
-}
-
+/* Signed-in workspace: compact sidebar, or bottom tabs on narrow screens. */
 .cherry-layout--account {
-  grid-template-columns: 248px minmax(0, 1fr);
+  grid-template-columns: 240px minmax(0, 1fr);
+  font-size: 14px;
+  line-height: 20px;
 }
 
 .cherry-layout--account .cherry-sidebar {
@@ -450,78 +439,227 @@ body {
   align-self: start;
   height: 100dvh;
   overflow-y: auto;
-  padding: var(--space-6);
+  padding: 20px 12px 12px;
+}
+
+.cherry-layout--account .cherry-wordmark {
+  width: 112px;
+  flex: none;
+  margin: 0 0 20px 10px;
 }
 
 .cherry-layout--account .cherry-main {
   justify-content: flex-start;
   align-items: stretch;
+  padding: 28px 40px 64px;
 }
 
-.cherry-layout--account .cherry-content,
-.cherry-layout--account .cherry-health {
-  width: min(100%, 900px);
-  margin-inline: auto;
+.cherry-layout--account .cherry-content {
+  width: min(100%, 1120px);
 }
 
-.cherry-mobile-nav {
-  display: none;
+.cherry-layout--account .cherry-content > :not(.cherry-projects) {
+  max-width: 880px;
+}
+
+.cherry-layout--account .cherry-heading {
+  margin-block: 0;
+  font-size: 34px;
+  font-variation-settings: "opsz" 22;
+  font-weight: 500;
+  line-height: 42px;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.cherry-layout--account .cherry-button {
+  min-height: 36px;
+  padding: 6px 14px;
+  line-height: 20px;
+}
+
+.cherry-layout--account .cherry-input {
+  min-height: 36px;
+  padding: 6px 10px;
 }
 
 .cherry-nav {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin-block: var(--space-6) 0;
-}
-
-.cherry-nav-group {
   display: grid;
-  gap: 2px;
 }
 
-.cherry-nav-group + .cherry-nav-group {
-  margin-top: auto;
-  padding-top: var(--space-3);
-}
-
-.cherry-nav button {
-  display: flex;
-  min-height: 36px;
-  align-items: center;
-  padding: var(--space-1) var(--space-3);
-  line-height: 1.3;
+.cherry-nav-item,
+.cherry-nav-project,
+.cherry-account-trigger {
+  width: 100%;
+  min-width: 0;
   border-radius: var(--radius-control);
-  color: var(--surface-100);
-  font-size: 14px;
-  border: 0;
-  background: transparent;
   text-align: left;
   cursor: pointer;
 }
 
-/* Touch keeps the 44px target; compact rows also apply without a pointer. */
-@media (pointer: coarse) {
-  .cherry-nav button {
-    min-height: 44px;
-    padding-block: var(--space-2);
-    line-height: 1.5;
-  }
+.cherry-nav-item,
+.cherry-account-trigger {
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 10px;
+  padding-inline: 10px;
 }
 
-.cherry-nav button:hover,
-.cherry-nav button[aria-current="page"] {
+.cherry-nav-item:hover,
+.cherry-nav-project:hover,
+.cherry-account-trigger:hover {
+  background: rgb(217 185 189 / 12%);
+}
+
+.cherry-nav-item[aria-current],
+.cherry-nav-project[aria-current],
+.cherry-account-trigger[aria-current] {
   background: var(--brand-700);
-}
-
-.cherry-nav button[aria-current="page"] {
+  color: var(--surface-100);
   font-weight: 700;
 }
 
-.cherry-nav .cherry-eyebrow {
-  padding-inline: var(--space-3);
+.cherry-nav-heading {
+  margin: 22px 0 6px;
+  padding-inline: 10px;
   color: var(--brand-200);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.cherry-nav-area {
+  min-height: 30px;
+}
+
+.cherry-nav-label,
+.cherry-nav-project {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cherry-nav-area .cherry-area-marker {
+  width: 10px;
+  height: 10px;
+  flex-basis: 10px;
+  border-color: rgb(250 248 245 / 50%);
+}
+
+.cherry-nav-area .cherry-icon {
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+  opacity: 0.7;
+  transition: transform var(--transition-fast);
+}
+
+.cherry-nav-area[aria-expanded="true"] .cherry-icon {
+  transform: rotate(90deg);
+}
+
+.cherry-nav-project {
+  display: block;
+  min-height: 30px;
+  padding: 0 10px 0 30px;
+  color: #e9d7d9;
+}
+
+.cherry-nav-note {
+  padding: 0 10px 10px;
+  color: var(--brand-200);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.cherry-nav-retry {
+  min-height: 30px;
+  color: var(--surface-100);
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.cherry-nav-retry:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.cherry-sidebar-account {
+  margin-top: auto;
+  padding-top: var(--space-4);
+}
+
+.cherry-account-menu {
+  position: relative;
+  padding-top: 1px;
+  border-top: 1px solid rgb(217 185 189 / 28%);
+}
+
+.cherry-account-trigger {
+  min-height: 44px;
+  font-size: 13px;
+}
+
+.cherry-account-initial {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--brand-200);
+  color: var(--brand-900);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.cherry-account-menu .cherry-area-menu-popover {
+  top: auto;
+  right: auto;
+  bottom: 52px;
+  left: 0;
+  width: 212px;
+}
+
+.cherry-account-menu .cherry-area-menu-popover :focus-visible {
+  outline-color: var(--focus);
+}
+
+.cherry-account-links {
+  display: grid;
+}
+
+.cherry-account-links button {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--surface-200);
+  color: var(--brand-900);
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cherry-account-links button:hover {
+  background: var(--surface-hover);
+}
+
+.cherry-tabs,
+.cherry-mobile-only {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .cherry-nav-item,
+  .cherry-nav-project,
+  .cherry-nav-retry,
+  .cherry-layout--account .cherry-button,
+  .cherry-layout--account .cherry-input {
+    min-height: 44px;
+  }
 }
 
 .cherry-account-header {
@@ -593,8 +731,7 @@ body {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .cherry-sidebar,
-  .cherry-layout--account .cherry-sidebar {
+  .cherry-sidebar {
     padding: var(--space-6);
   }
 
@@ -627,35 +764,72 @@ body {
     padding: var(--space-8) var(--space-6);
   }
 
-  .cherry-layout--account {
-    grid-template-rows: auto 1fr;
-  }
-
   .cherry-layout--account .cherry-sidebar {
-    z-index: 2;
-    height: auto;
-    max-height: 45dvh;
-    padding: var(--space-3) var(--space-4);
-    flex-direction: row;
-    align-items: center;
-    gap: var(--space-3);
-  }
-
-  .cherry-nav {
     display: none;
   }
 
-  .cherry-mobile-nav {
-    display: block;
-    min-width: 0;
+  .cherry-layout--account .cherry-main {
+    padding: 20px 16px calc(94px + env(safe-area-inset-bottom));
+  }
+
+  .cherry-layout--account .cherry-heading {
+    font-size: 28px;
+    line-height: 35px;
+  }
+
+  .cherry-layout--account .cherry-button {
     min-height: 44px;
-    flex: 1;
-    padding: var(--space-2);
-    border: 1px solid var(--brand-200);
-    border-radius: var(--radius-control);
+  }
+
+  /* 16px keeps mobile browsers from zooming into the field. */
+  .cherry-layout--account .cherry-input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .cherry-layout--account .cherry-snackbar,
+  .cherry-layout--account .cherry-offline {
+    bottom: calc(78px + env(safe-area-inset-bottom));
+  }
+
+  .cherry-mobile-only {
+    display: block;
+  }
+
+  .cherry-tabs {
+    position: fixed;
+    z-index: 7;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding: 6px 8px calc(8px + env(safe-area-inset-bottom));
     background: var(--brand-900);
+    color: #e9d7d9;
+  }
+
+  .cherry-tabs button {
+    display: grid;
+    min-height: 48px;
+    place-content: center;
+    justify-items: center;
+    gap: 2px;
+    border-radius: var(--radius-control);
+    font-size: 12px;
+    line-height: 16px;
+    cursor: pointer;
+  }
+
+  .cherry-tabs button[aria-current] {
+    background: var(--brand-700);
     color: var(--surface-100);
-    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .cherry-tabs :focus-visible {
+    outline-color: var(--surface-100);
+    outline-offset: -4px;
   }
 
   .cherry-panel {
@@ -1051,7 +1225,7 @@ body {
 }
 
 .cherry-area-menu-popover button {
-  min-height: 44px;
+  min-height: 36px;
   padding-inline: var(--space-3);
   border-radius: var(--radius-control);
   color: var(--text-primary);
@@ -1059,9 +1233,15 @@ body {
   cursor: pointer;
 }
 
-.cherry-area-menu-popover button:hover,
+.cherry-area-menu-popover button:hover:not(:disabled),
 .cherry-area-menu-popover button:focus-visible {
-  background: var(--surface-100);
+  background: var(--surface-hover);
+}
+
+@media (pointer: coarse), (max-width: 760px) {
+  .cherry-area-menu-popover button {
+    min-height: 44px;
+  }
 }
 
 .cherry-area-menu-popover button:disabled {
@@ -1723,12 +1903,6 @@ body {
 }
 
 /* Reference layout: scope planning changes to projects, not Areas. */
-.cherry-projects .cherry-heading {
-  font-family: inherit;
-  font-size: clamp(1.65rem, 3vw, 2.25rem);
-  font-weight: 650;
-  letter-spacing: -0.025em;
-}
 .cherry-project-back {
   color: var(--brand-700);
   text-align: left;
@@ -1780,22 +1954,6 @@ body {
   color: #246b43;
   border-radius: 999px;
 }
-.cherry-nav button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.cherry-nav button:disabled {
-  opacity: 0.48;
-  cursor: default;
-  background: transparent;
-}
-.cherry-nav-icon {
-  width: 18px;
-  text-align: center;
-  font-size: 17px;
-}
-
 /* Task checklist: ordered inputs with labelled 44px controls. */
 .cherry-task-checklist {
   display: grid;
