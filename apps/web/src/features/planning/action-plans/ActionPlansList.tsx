@@ -15,6 +15,7 @@ type Drop = { id: string; placement: "before" | "after" };
 export function ActionPlansList({
   state,
   disclosure,
+  timezone,
   readOnly,
   disabled,
   mutationDisabled,
@@ -25,6 +26,7 @@ export function ActionPlansList({
 }: {
   state: ReturnType<typeof useActionPlans>;
   disclosure: ReturnType<typeof usePlanDisclosure>;
+  timezone: string;
   readOnly: boolean;
   disabled: boolean;
   mutationDisabled: boolean;
@@ -219,6 +221,9 @@ export function ActionPlansList({
                 >
                   <PlanTasks
                     plan={plan}
+                    timezone={timezone}
+                    readOnly={readOnly || plan.status === "ARCHIVED"}
+                    busy={disabled}
                     onOpenPlan={() => void open(plan, "view")}
                     onSessionEnded={onSessionEnded}
                     onNotice={onNotice}

@@ -6,6 +6,8 @@ type LayoutProps = {
   /** Sidebar content of the signed-in workspace; the entry has none. */
   navigation?: ReactNode;
   tabs?: ReactNode;
+  /** Beside the content: a detail panel and notices, never inside main. */
+  panel?: ReactNode;
   connectionError: string;
   children: ReactNode;
 };
@@ -14,6 +16,7 @@ export function Layout({
   isChecking = false,
   navigation,
   tabs,
+  panel,
   connectionError,
   children,
 }: LayoutProps) {
@@ -60,6 +63,7 @@ export function Layout({
           </p>
         )}
       </main>
+      {panel}
       {tabs}
     </div>
   );

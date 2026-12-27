@@ -50,7 +50,7 @@ export async function verifyTasks({
     );
   const titles = () =>
     evaluate(
-      "Array.from(document.querySelectorAll('.cherry-tasks .cherry-plan-name')).map(item => item.textContent)",
+      "Array.from(document.querySelectorAll('.cherry-tasks .cherry-task-name')).map(item => item.textContent)",
     );
 
   await viewport(1200, false);
@@ -110,7 +110,7 @@ export async function verifyTasks({
   const row = await evaluate(
     "document.querySelector('.cherry-tasks [data-task-id]').textContent",
   );
-  for (const text of ["A fazer", "15 min", "Checklist: 2 itens", "Alta"])
+  for (const text of ["A fazer", "15 min", "2 itens", "Alta"])
     assert.ok(row.includes(text), text);
   const load = () =>
     prisma.task.findFirstOrThrow({
@@ -150,17 +150,29 @@ export async function verifyTasks({
     created.checklist.map(({ id }) => id).reverse(),
   );
 
-  // Reading returns focus to the task name.
-  await evaluate(
-    "document.querySelector('[aria-label=\"Ver tarefa Marcar aula experimental\"]').click()",
-  );
+  // Reading happens beside the list, by keyboard, and returns to the task name.
+  const openTask = async (title) => {
+    await evaluate(
+      `document.querySelector('[aria-label="Ver tarefa ${title}"]').click()`,
+    );
+    await waitFor("document.activeElement?.id === 'task-panel-title'");
+  };
+  const closePanel = async (title) => {
+    await press("Escape", 27);
+    await waitFor(
+      `!document.querySelector('#task-panel') && document.activeElement?.getAttribute('aria-label') === 'Ver tarefa ${title}'`,
+    );
+  };
+  await openTask("Marcar aula experimental");
   await waitFor(
-    "document.querySelector('dialog:modal .cherry-task-items')?.textContent === 'Confirmar presençaComparar horários'",
+    "document.querySelector('#task-panel .cherry-task-items')?.textContent === 'Confirmar presençaComparar horários'",
   );
-  await click("Fechar");
-  await waitFor(
-    "document.activeElement?.getAttribute('aria-label') === 'Ver tarefa Marcar aula experimental'",
+  assert.equal(
+    await evaluate("document.querySelector('.cherry-main').inert"),
+    false,
   );
+  await fits("task panel beside the list");
+  await closePanel("Marcar aula experimental");
 
   // A stale form cannot overwrite a concurrent edit.
   await recordAction("Marcar aula experimental", "Editar");
@@ -228,17 +240,13 @@ export async function verifyTasks({
         transitions: { orderBy: { occurredAt: "asc" } },
       },
     });
-  const openTask = async (title) => {
-    await evaluate(
-      `document.querySelector('[aria-label="Ver tarefa ${title}"]').click()`,
-    );
-    await waitFor(
-      "Boolean(document.querySelector('dialog:modal #task-detail-title'))",
-    );
-  };
   const chip = () =>
     evaluate(
-      "document.querySelector('.cherry-tasks [data-task-id] .cherry-project-status').textContent",
+      "document.querySelector('.cherry-tasks [data-task-id] .cherry-state').textContent",
+    );
+  const panelState = (text) =>
+    waitFor(
+      `document.querySelector('#task-panel .cherry-state')?.textContent === '${text}'`,
     );
   await openTask("Marcar aula experimental");
   for (const index of [0, 1]) {
@@ -257,9 +265,9 @@ export async function verifyTasks({
   await click("Iniciar");
   await ready();
   assert.equal(await chip(), "Em andamento");
+  await panelState("Em andamento");
 
   // Completing with reserved time asks first and leaves the session alone.
-  await openTask("Marcar aula experimental");
   await click("Concluir");
   await waitFor(
     "document.querySelector('#task-status-description')?.textContent.includes('1 sessão')",
@@ -268,6 +276,8 @@ export async function verifyTasks({
   await click("Concluir tarefa");
   await ready();
   assert.equal(await chip(), "Concluída");
+  await panelState("Concluída");
+  await closePanel("Marcar aula experimental");
   assert.deepEqual(
     await prisma.session.findUniqueOrThrow({ where: { id: session.id } }),
     session,
@@ -281,11 +291,12 @@ export async function verifyTasks({
   await openTask("Marcar aula experimental");
   assert.equal(
     await evaluate(
-      "document.querySelector('dialog:modal').textContent.includes('Concluída em') && Array.from(document.querySelectorAll('.cherry-task-items input')).every(item => item.checked && item.disabled)",
+      "document.querySelector('#task-panel').textContent.includes('Conclusão') && Array.from(document.querySelectorAll('.cherry-task-items input')).every(item => item.checked && item.disabled)",
     ),
     true,
   );
   await click("Reabrir");
+  await panelState("A fazer");
   await ready();
   assert.deepEqual(await titles(), []);
   await selectOption(command, `task-status-filter-${plan.id}`, "all");
@@ -297,6 +308,29 @@ export async function verifyTasks({
     reopened.transitions.map(({ toStatus }) => toStatus),
     ["IN_PROGRESS", "DONE", "TODO"],
   );
+
+  // The row control completes and reopens without opening the task.
+  await evaluate(
+    "document.querySelector('[aria-label=\"Fechar detalhe\"]').click()",
+  );
+  const toggle = (label) =>
+    evaluate(
+      `document.querySelector('[aria-label="${label} Marcar aula experimental"]').click()`,
+    );
+  await toggle("Concluir");
+  await waitFor(
+    "document.querySelector('#task-status-description')?.textContent.includes('1 sessão')",
+  );
+  await click("Concluir tarefa");
+  await waitFor(
+    "document.activeElement?.getAttribute('aria-label') === 'Reabrir Marcar aula experimental'",
+  );
+  assert.equal((await occurrence()).status, "DONE");
+  await toggle("Reabrir");
+  await waitFor(
+    "document.activeElement?.getAttribute('aria-label') === 'Concluir Marcar aula experimental'",
+  );
+  assert.equal((await occurrence()).status, "TODO");
 
   // Inbox captures without a plan and stays usable on narrow screens.
   await viewport(390, true);
@@ -327,6 +361,12 @@ export async function verifyTasks({
   // Cancelling is confirmed, differs from archiving and can be undone.
   await openTask("Ideia solta");
   await fits("task details at 320px");
+  assert.equal(
+    await evaluate(
+      "Array.from(document.querySelectorAll('.cherry-main, .cherry-tabs')).every(item => item.inert)",
+    ),
+    true,
+  );
   await click("Cancelar tarefa");
   await waitFor(
     "Boolean(document.querySelector('dialog:modal #task-status-title'))",
@@ -335,7 +375,6 @@ export async function verifyTasks({
   await click("Voltar");
   await ready();
   assert.equal(await chip(), "A fazer");
-  await openTask("Ideia solta");
   await click("Cancelar tarefa");
   await waitFor(
     "Boolean(document.querySelector('dialog:modal #task-status-title'))",
@@ -347,10 +386,16 @@ export async function verifyTasks({
     where: { id: captured.id },
   });
   assert.equal(cancelled.archivedAt, null);
-  await openTask("Ideia solta");
+  await panelState("Cancelada");
   await click("Reabrir");
+  await panelState("A fazer");
   await ready();
   assert.equal(await chip(), "A fazer");
+  await closePanel("Ideia solta");
+  assert.equal(
+    await evaluate("document.querySelector('.cherry-main').inert"),
+    false,
+  );
 
   await selectNavigation(evaluate, "projects");
   await waitFor(

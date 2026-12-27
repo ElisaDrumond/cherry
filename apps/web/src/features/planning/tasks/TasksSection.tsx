@@ -1,22 +1,14 @@
-import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../shared/ui/Button";
 import { Snackbar } from "../../../shared/ui/Snackbar";
-import { PlanningActionsMenu } from "../PlanningActionsMenu";
-import { ProjectPriorityTag } from "../projects/ProjectPriority";
-import { TaskDialogs } from "./TaskDialogs";
-import type { TaskModal } from "./TaskDialogs";
-import { OCCURRENCE_LABELS, taskStatusLabel, taskSummary } from "./task-labels";
+import { TaskList } from "./TaskList";
+import { OCCURRENCE_LABELS } from "./task-labels";
 import { OCCURRENCE_STATUSES } from "./tasks-api";
-import type {
-  OccurrenceStatus,
-  Task,
-  TaskDetail,
-  TaskFields,
-} from "./tasks-api";
+import { useTaskActions } from "./useTaskActions";
 import { useTasks } from "./useTasks";
 
 export function TasksSection({
   actionPlanId,
+  planTitle,
   timezone,
   readOnlyReason = "",
   busy = false,
@@ -25,6 +17,7 @@ export function TasksSection({
   onNotice,
 }: {
   actionPlanId: string | null;
+  planTitle: string;
   timezone: string;
   readOnlyReason?: string;
   busy?: boolean;
@@ -33,90 +26,41 @@ export function TasksSection({
   onNotice: (message: string) => void;
 }) {
   const state = useTasks(actionPlanId, onSessionEnded, onNotice);
-  const [modal, setModal] = useState<TaskModal | null>(null);
-  const title = useRef<HTMLHeadingElement>(null);
-  const focusTarget = useRef<string | null>(null);
   // Several plans may be open at once, so every id carries its scope.
   const scope = actionPlanId ?? "inbox";
+  const titleId = `tasks-title-${scope}`;
+  const newTaskId = `new-task-button-${scope}`;
+  const actions = useTaskActions(state, { busy, fallbackFocusId: titleId });
+  const { modal, disabled } = actions;
   const readOnly = readOnlyReason !== "";
-  const disabled = busy || state.pending || state.loading || modal !== null;
-
-  useEffect(() => {
-    if (modal || state.pending || state.loading || !focusTarget.current) return;
-    const target = document.getElementById(focusTarget.current);
-    focusTarget.current = null;
-    if (target instanceof HTMLButtonElement && !target.disabled) target.focus();
-    else title.current?.focus();
-  }, [modal, state.pending, state.loading]);
-
-  function close() {
-    setModal(null);
-  }
-
-  async function open(task: Task, kind: "view" | "edit" | "archive") {
-    focusTarget.current =
-      kind === "view" ? `task-open-${task.id}` : `task-menu-trigger-${task.id}`;
-    const current = await (kind === "view" && task.occurrence
-      ? state.loadOccurrence(task)
-      : state.loadForAction(task.id));
-    if (current) setModal({ kind, task: current });
-  }
-
-  async function save(fields: TaskFields) {
-    if (!modal) return;
-    if (
-      await state.save(fields, modal.kind === "edit" ? modal.task : undefined)
-    )
-      close();
-  }
-
-  async function archive(task: TaskDetail) {
-    if (await state.archive(task)) close();
-  }
-
-  async function confirmStatus(task: TaskDetail, status: OccurrenceStatus) {
-    if (await state.changeStatus(task, status)) close();
-  }
-
-  // Cancelling is always confirmed; completing only when time is reserved.
-  function changeStatus(task: TaskDetail, status: OccurrenceStatus) {
-    if (
-      status === "CANCELLED" ||
-      (status === "DONE" && task.futureSessions > 0)
-    ) {
-      state.clearError();
-      setModal({ kind: "status", status, task });
-    } else void confirmStatus(task, status);
-  }
-
-  async function mark(task: TaskDetail, itemId: string, isDone: boolean) {
-    const updated = await state.markItem(task, itemId, isDone);
-    if (updated)
-      setModal((current) =>
-        current?.kind === "view" && current.task.id === updated.id
-          ? { kind: "view", task: updated }
-          : current,
-      );
-  }
 
   return (
     <section
       id={`tasks-${scope}`}
       className="cherry-stack cherry-tasks"
-      aria-labelledby={`tasks-title-${scope}`}
+      aria-labelledby={titleId}
     >
-      <div className="cherry-section-head">
-        <h2 id={`tasks-title-${scope}`} ref={title} tabIndex={-1}>
-          Tarefas
-        </h2>
+      <div
+        className={actionPlanId ? "cherry-section-head" : "cherry-page-head"}
+      >
+        {actionPlanId ? (
+          <h2 id={titleId} tabIndex={-1}>
+            Tarefas
+          </h2>
+        ) : (
+          <div>
+            <h1 id={titleId} tabIndex={-1} className="cherry-heading">
+              Inbox
+            </h1>
+            <p className="cherry-muted">
+              Guarde aqui o que ainda não faz parte de um plano.
+            </p>
+          </div>
+        )}
         <Button
-          id={`new-task-button-${scope}`}
+          id={newTaskId}
           disabled={disabled || readOnly || Boolean(state.loadError)}
-          onClick={() => {
-            state.clearError();
-            focusTarget.current = `new-task-button-${scope}`;
-            setModal({ kind: "create" });
-          }}
+          onClick={() => actions.create(newTaskId)}
         >
           Nova tarefa
         </Button>
@@ -164,7 +108,7 @@ export function TasksSection({
           ))}
         </select>
       </div>
-      {!modal && (
+      {!modal && !actions.opened && (
         <Snackbar
           tone="error"
           message={state.error}
@@ -172,7 +116,9 @@ export function TasksSection({
         />
       )}
       <div aria-busy={state.loading}>
-        {state.loading && <p role="status">Carregando tarefas…</p>}
+        {state.loading && !state.page && (
+          <p role="status">Carregando tarefas…</p>
+        )}
         {state.loadError && (
           <div className="cherry-area-field">
             <p role="alert" className="cherry-muted">
@@ -194,57 +140,14 @@ export function TasksSection({
                   : emptyMessage}
           </p>
         )}
-        <ul className="cherry-areas-list">
-          {state.page?.items.map((task) => (
-            <li
-              key={task.id}
-              className="cherry-record cherry-area-record cherry-plan-record"
-              data-task-id={task.id}
-            >
-              <div className="cherry-plan-content">
-                <button
-                  type="button"
-                  id={`task-open-${task.id}`}
-                  className="cherry-plan-name"
-                  disabled={disabled}
-                  aria-label={`Ver tarefa ${task.title}`}
-                  onClick={() => void open(task, "view")}
-                >
-                  {task.title}
-                </button>
-                <p className="cherry-muted cherry-plan-period">
-                  {taskSummary(task)}
-                </p>
-                {task.priority && <ProjectPriorityTag value={task.priority} />}
-              </div>
-              {taskStatusLabel(task) && (
-                <span className="cherry-project-status">
-                  {taskStatusLabel(task)}
-                </span>
-              )}
-              {!readOnly && (
-                <PlanningActionsMenu
-                  record={{
-                    id: task.id,
-                    title: task.title,
-                    status: task.archivedAt ? "ARCHIVED" : "ACTIVE",
-                  }}
-                  prefix="task"
-                  disabled={disabled}
-                  onEdit={() => void open(task, "edit")}
-                  onArchive={() => {
-                    if (!task.archivedAt) {
-                      void open(task, "archive");
-                      return;
-                    }
-                    focusTarget.current = `task-menu-trigger-${task.id}`;
-                    void state.restore(task);
-                  }}
-                />
-              )}
-            </li>
-          ))}
-        </ul>
+        <TaskList
+          state={state}
+          actions={actions}
+          label="Tarefas"
+          planTitle={planTitle}
+          timezone={timezone}
+          readOnly={readOnly}
+        />
         {(state.hasPrevious || state.page?.nextCursor) && (
           <div className="cherry-area-actions">
             <Button
@@ -264,22 +167,6 @@ export function TasksSection({
           </div>
         )}
       </div>
-      <TaskDialogs
-        modal={modal}
-        state={state}
-        readOnly={readOnly}
-        timezone={timezone}
-        onEdit={(task) => {
-          state.clearError();
-          setModal({ kind: "edit", task });
-        }}
-        onClose={close}
-        onSave={(fields) => void save(fields)}
-        onArchive={(task) => void archive(task)}
-        onStatus={changeStatus}
-        onConfirmStatus={(task, status) => void confirmStatus(task, status)}
-        onMark={(task, itemId, isDone) => void mark(task, itemId, isDone)}
-      />
     </section>
   );
 }

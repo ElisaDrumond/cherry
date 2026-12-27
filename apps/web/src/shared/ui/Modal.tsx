@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 type ModalProps = {
   title: string;
@@ -28,7 +29,8 @@ export function Modal({
     return () => element.close();
   }, []);
 
-  return (
+  // On the body, so an inert or hidden ancestor cannot disable the dialog.
+  return createPortal(
     <dialog
       ref={dialog}
       className="cherry-modal"
@@ -43,6 +45,7 @@ export function Modal({
         {title}
       </h2>
       {children}
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }

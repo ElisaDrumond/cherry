@@ -66,7 +66,7 @@ test.each([
   ["Tarefa atualizada.", "save", [fields, task]],
   ["Tarefa arquivada.", "archive", [detail]],
   ["Tarefa restaurada.", "restore", [task]],
-  ["Tarefa marcada como a fazer.", "changeStatus", [detail, "TODO"]],
+  ["Tarefa marcada como pendente.", "changeStatus", [detail, "TODO"]],
   ["Tarefa em andamento.", "changeStatus", [detail, "IN_PROGRESS"]],
   ["Tarefa concluída.", "changeStatus", [detail, "DONE"]],
   ["Tarefa cancelada.", "changeStatus", [detail, "CANCELLED"]],

@@ -189,7 +189,8 @@ try {
     "(element => { const copy = element.cloneNode(true); copy.querySelectorAll('[aria-hidden=true]').forEach(item => item.remove()); return copy.textContent; })";
   // A disabled button ignores clicks, so wait for pending operations first.
   async function click(label) {
-    const button = `Array.from(document.querySelectorAll('button')).find(button => ${visibleLabel}(button) === ${JSON.stringify(label)})`;
+    // An open dialog makes everything behind it unreachable.
+    const button = `Array.from((document.querySelector('dialog:modal') ?? document).querySelectorAll('button')).find(button => ${visibleLabel}(button) === ${JSON.stringify(label)})`;
     await waitFor(`${button}?.disabled === false`);
     await evaluate(`${button}.click()`);
   }

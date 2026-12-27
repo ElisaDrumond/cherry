@@ -165,6 +165,7 @@ export function ActionPlansSection({
           <TasksSection
             key={openPlan.id}
             actionPlanId={openPlan.id}
+            planTitle={openPlan.title}
             timezone={timezone}
             busy={disabled}
             readOnlyReason={
@@ -230,6 +231,7 @@ export function ActionPlansSection({
           <ActionPlansList
             state={state}
             disclosure={disclosure}
+            timezone={timezone}
             readOnly={readOnly}
             disabled={disabled}
             mutationDisabled={mutationDisabled}

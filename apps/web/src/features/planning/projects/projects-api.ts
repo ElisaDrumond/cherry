@@ -267,7 +267,7 @@ export function projectAreaName({ area }: Project) {
   return area.archivedAt ? `${area.name} (arquivada)` : area.name;
 }
 
-function formatShortDate(value: string) {
+export function formatShortDate(value: string) {
   const [year, month, day] = value.split("-").map(Number);
   const name = new Intl.DateTimeFormat("pt-BR", {
     month: "short",

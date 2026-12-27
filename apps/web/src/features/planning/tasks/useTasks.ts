@@ -18,7 +18,7 @@ import type {
 } from "./tasks-api";
 
 const STATUS_NOTICES: Record<OccurrenceStatus, string> = {
-  TODO: "Tarefa marcada como a fazer.",
+  TODO: "Tarefa marcada como pendente.",
   IN_PROGRESS: "Tarefa em andamento.",
   DONE: "Tarefa concluída.",
   CANCELLED: "Tarefa cancelada.",
@@ -50,6 +50,7 @@ export function useTasks(
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<{
     key: string;
+    query: string;
     page: TaskPage | null;
     error: string;
   } | null>(null);
@@ -58,14 +59,11 @@ export function useTasks(
   const mounted = useRef(false);
   const lock = useRef(false);
   const cursor = cursors.at(-1) ?? null;
-  const key = JSON.stringify([
-    actionPlanId,
-    filter,
-    statusFilter,
-    cursor,
-    revision,
-  ]);
+  const query = JSON.stringify([actionPlanId, filter, statusFilter, cursor]);
+  const key = `${revision}:${query}`;
   const current = result?.key === key ? result : null;
+  // Reloading the same query keeps its rows on screen until the new ones come.
+  const shown = result?.query === query ? result.page : null;
 
   useEffect(() => {
     mounted.current = true;
@@ -78,7 +76,7 @@ export function useTasks(
     let active = true;
     listOccurrences(actionPlanId, filter, statusFilter, cursor)
       .then((page) => {
-        if (active) setResult({ key, page, error: "" });
+        if (active) setResult({ key, query, page, error: "" });
       })
       .catch((error: unknown) => {
         if (!active) return;
@@ -87,6 +85,7 @@ export function useTasks(
         else
           setResult({
             key,
+            query,
             page: null,
             error: "Não foi possível carregar as tarefas. Tente novamente.",
           });
@@ -94,7 +93,7 @@ export function useTasks(
     return () => {
       active = false;
     };
-  }, [actionPlanId, filter, statusFilter, cursor, key, onSessionEnded]);
+  }, [actionPlanId, filter, statusFilter, cursor, query, key, onSessionEnded]);
 
   function reload() {
     setCursors([null]);
@@ -137,7 +136,7 @@ export function useTasks(
 
   return {
     filter,
-    page: current?.page ?? null,
+    page: shown,
     loading: current === null,
     loadError: current?.error ?? "",
     pending,
