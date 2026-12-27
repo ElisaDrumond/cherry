@@ -232,3 +232,35 @@ test("from a plan, the link reads 'Voltar para Projeto A'", async () => {
     screen.getByRole("button", { name: "Voltar para Projetos" }),
   ).toBeTruthy();
 });
+
+test("leaving a plan while the list reloads still returns focus to its row", async () => {
+  render(<Host initial="a" />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Ver plano Plano de A" }),
+  );
+  await screen.findByRole("heading", { level: 1, name: "Plano de A" });
+  const menu = screen.getByRole("button", { name: "Opções de Plano de A" });
+  await waitFor(() => expect(menu.hasAttribute("disabled")).toBe(false));
+  fireEvent.click(menu);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Editar Plano de A" }));
+  await screen.findByRole("dialog");
+  let release: () => void = () => {};
+  fetchMock.mockImplementation((url: string) =>
+    url.includes("/plans?")
+      ? new Promise((resolve) => {
+          release = () => resolve(Response.json(respond(url)));
+        })
+      : Promise.resolve(Response.json(respond(url))),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Salvar plano" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  fireEvent.click(
+    screen.getByRole("button", { name: "Voltar para Projeto A" }),
+  );
+  await screen.findByRole("heading", { level: 1, name: "Projeto A" });
+  release();
+  const row = await screen.findByRole("button", {
+    name: "Ver plano Plano de A",
+  });
+  await waitFor(() => expect(document.activeElement).toBe(row));
+});

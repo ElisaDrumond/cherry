@@ -121,12 +121,11 @@ export function ProjectsPanel({
     setModal(null);
   }
 
-  // Editing the open plan keeps the screen; entering or leaving moves focus.
+  // Editing the open plan keeps the screen. Entering focuses the title; the
+  // plan list answers for the way back, once it is loaded.
   function showPlan(plan: ActionPlanDetail | null) {
     if (plan?.id !== openPlan?.id) {
-      focusTarget.current = plan
-        ? "planning-projects-title"
-        : `plan-open-${openPlan?.id}`;
+      focusTarget.current = plan ? "planning-projects-title" : null;
       window.scrollTo(0, 0);
     }
     setOpenPlan(plan);

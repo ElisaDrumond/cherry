@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../../../shared/ui/Button";
 import { Snackbar } from "../../../shared/ui/Snackbar";
 import type { ProjectDetail, ProjectStatus } from "../projects/projects-api";
@@ -56,13 +56,20 @@ export function ActionPlansSection({
   const readOnly = project.status === "ARCHIVED";
   const disabled = busy || state.pending || state.loading || modal !== null;
   const mutationDisabled = disabled || readOnly;
-  useEffect(() => {
+  const shownPlan = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (shownPlan.current && !openPlan)
+      focusTarget.current = `plan-open-${shownPlan.current}`;
+    shownPlan.current = openPlan?.id ?? null;
+  }, [openPlan]);
+  // Before paint: a late effect could consume the target of the next action.
+  useLayoutEffect(() => {
     if (modal || state.pending || state.loading || !focusTarget.current) return;
     const target = document.getElementById(focusTarget.current);
     focusTarget.current = null;
     if (target instanceof HTMLButtonElement && !target.disabled) target.focus();
     else title.current?.focus();
-  }, [modal, state.pending, state.loading]);
+  }, [modal, openPlan, state.pending, state.loading]);
   function close() {
     setModal(null);
   }
