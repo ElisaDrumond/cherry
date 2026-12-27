@@ -485,9 +485,10 @@ body {
 
 .cherry-nav button {
   display: flex;
-  min-height: 44px;
+  min-height: 36px;
   align-items: center;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  line-height: 1.3;
   border-radius: var(--radius-control);
   color: var(--surface-100);
   font-size: 14px;
@@ -497,12 +498,12 @@ body {
   cursor: pointer;
 }
 
-/* Compact rows need a precise pointer; touch keeps the 44px target. */
-@media (pointer: fine) {
+/* Touch keeps the 44px target; compact rows also apply without a pointer. */
+@media (pointer: coarse) {
   .cherry-nav button {
-    min-height: 36px;
-    padding-block: var(--space-1);
-    line-height: 1.3;
+    min-height: 44px;
+    padding-block: var(--space-2);
+    line-height: 1.5;
   }
 }
 
