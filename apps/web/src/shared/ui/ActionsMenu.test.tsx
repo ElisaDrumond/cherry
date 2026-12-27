@@ -79,3 +79,24 @@ test("choosing an item closes the menu before calling onSelect once", () => {
   expect(focused).toEqual([trigger]);
   expect(screen.queryByRole("menu")).toBeNull();
 });
+
+test.each([
+  ["down when it fits below", 100, null],
+  ["up when the bottom of the page would hide it", 600, "up"],
+])("opens %s", (_, top, side) => {
+  const height = 200;
+  document.documentElement.style.scrollPaddingBottom = "64px";
+  vi.spyOn(window, "innerHeight", "get").mockReturnValue(700);
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+    function (this: HTMLElement) {
+      return this.getAttribute("role") === "menu"
+        ? new DOMRect(0, top + 44, 176, height)
+        : new DOMRect(0, top, 44, 44);
+    },
+  );
+  const { trigger } = setup();
+  fireEvent.click(trigger);
+  expect(screen.getByRole("menu").getAttribute("data-side")).toBe(side);
+  vi.restoreAllMocks();
+  document.documentElement.style.scrollPaddingBottom = "";
+});

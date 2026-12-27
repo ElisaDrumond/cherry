@@ -703,6 +703,37 @@ try {
     `),
     { mobile: true, right: true, touch: true, fits: true },
   );
+  // Near the foot of a short phone the menu opens upwards, clear of the tabs.
+  await command("Emulation.setDeviceMetricsOverride", {
+    width: 390,
+    height: 420,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+  await waitFor("innerHeight === 420");
+  await evaluate(`
+    (() => {
+      const trigger = document.querySelector('.cherry-area-menu-trigger');
+      trigger.closest('li').style.marginTop = '400px';
+      scrollTo(0, document.documentElement.scrollHeight);
+      trigger.click();
+    })()
+  `);
+  await waitFor("Boolean(document.querySelector('[role=menu]'))");
+  assert.equal(
+    await evaluate(
+      "document.querySelector('[role=menu]').getBoundingClientRect().bottom <= document.querySelector('.cherry-tabs').getBoundingClientRect().top && document.querySelector('[role=menu]').getBoundingClientRect().top >= 0",
+    ),
+    true,
+  );
+  await evaluate(`
+    (() => {
+      const trigger = document.querySelector('.cherry-area-menu-trigger');
+      trigger.click();
+      trigger.closest('li').style.marginTop = '';
+      scrollTo(0, 0);
+    })()
+  `);
   // Exercise a real pointer reorder and keyboard alternative in the desktop shell.
   await command("Emulation.setDeviceMetricsOverride", {
     width: 1200,

@@ -811,6 +811,11 @@ body {
     display: block;
   }
 
+  /* Focus and menus stay clear of the fixed tabs. */
+  html {
+    scroll-padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+
   .cherry-tabs {
     position: fixed;
     z-index: 7;
@@ -1203,6 +1208,11 @@ body {
   border-radius: var(--radius-panel);
   background: var(--panel);
   box-shadow: 0 6px 20px rgb(69 19 34 / 10%);
+}
+
+.cherry-area-menu-popover[data-side="up"] {
+  top: auto;
+  bottom: calc(100% + var(--space-1));
 }
 
 .cherry-area-menu-popover button {
@@ -3002,7 +3012,10 @@ body {
     grid-column: 1;
   }
 
+  /* Whole names matter more than a single line here. */
   .cherry-area-projects {
+    flex-wrap: wrap;
+    row-gap: 0;
     padding-left: 20px;
   }
 

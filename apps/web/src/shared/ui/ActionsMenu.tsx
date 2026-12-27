@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { Icon } from "./Icon";
 
@@ -35,6 +35,21 @@ export function ActionsMenu({
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const visible = open && !disabled;
+
+  // Opens upwards when the window, or the bar fixed at its foot, would hide it.
+  useLayoutEffect(() => {
+    if (!visible || !menu.current || !trigger.current) return;
+    const { bottom, height } = menu.current.getBoundingClientRect();
+    const reserved =
+      parseFloat(
+        getComputedStyle(document.documentElement).scrollPaddingBottom,
+      ) || 0;
+    if (
+      bottom > window.innerHeight - reserved &&
+      trigger.current.getBoundingClientRect().top >= height
+    )
+      menu.current.dataset.side = "up";
+  }, [visible]);
 
   useEffect(() => {
     if (!visible) return;
