@@ -7,7 +7,7 @@ import type { useTaskActions } from "./useTaskActions";
 import type { useTasks } from "./useTasks";
 
 export type TaskModal =
-  | { kind: "create" }
+  | { kind: "create"; title: string }
   | { kind: "edit"; task: TaskDetail }
   | { kind: "archive"; task: TaskDetail }
   | { kind: "status"; status: OccurrenceStatus; task: TaskDetail };
@@ -38,6 +38,7 @@ export function TaskDialogs({
         <TaskForm
           key={modal.kind === "edit" ? modal.task.id : "new"}
           task={modal.kind === "edit" ? modal.task : undefined}
+          initialTitle={modal.kind === "create" ? modal.title : undefined}
           timezone={timezone}
           pending={state.pending}
           error={state.error}

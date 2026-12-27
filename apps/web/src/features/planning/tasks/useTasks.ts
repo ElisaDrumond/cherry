@@ -189,12 +189,19 @@ export function useTasks(
         ? { ...saved, futureSessions: task.futureSessions }
         : null;
     },
-    save: (fields: TaskFields, task?: Task) =>
-      mutate(
+    save: async (fields: TaskFields, task?: Task) => {
+      const saved = await mutate(
         () =>
           task ? updateTask(task, fields) : createTask(actionPlanId, fields),
         task ? "Tarefa atualizada." : "Tarefa criada.",
-      ),
+      );
+      // A new task is never hidden by the filters in use.
+      if (saved && !task && mounted.current) {
+        setFilter("active");
+        setStatusFilter((value) => (value === "TODO" ? value : "all"));
+      }
+      return saved;
+    },
     archive: (task: TaskDetail) =>
       mutate(
         () =>

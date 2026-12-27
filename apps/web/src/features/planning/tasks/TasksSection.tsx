@@ -1,6 +1,9 @@
+import { useState } from "react";
 import { Button } from "../../../shared/ui/Button";
 import { Snackbar } from "../../../shared/ui/Snackbar";
+import { QuickCapture } from "./QuickCapture";
 import { TaskList } from "./TaskList";
+import { useTaskDrafts } from "./task-drafts";
 import { OCCURRENCE_LABELS } from "./task-labels";
 import { OCCURRENCE_STATUSES } from "./tasks-api";
 import { useTaskActions } from "./useTaskActions";
@@ -30,9 +33,58 @@ export function TasksSection({
   const scope = actionPlanId ?? "inbox";
   const titleId = `tasks-title-${scope}`;
   const newTaskId = `new-task-button-${scope}`;
-  const actions = useTaskActions(state, { busy, fallbackFocusId: titleId });
+  const drafts = useTaskDrafts();
+  const hasDraft = drafts.read(scope).trim() !== "";
+  const [capturing, setCapturing] = useState(false);
+  const [captureFailed, setCaptureFailed] = useState(false);
+  const actions = useTaskActions(state, {
+    busy,
+    fallbackFocusId: titleId,
+    onCreated: () => {
+      drafts.write(scope, "");
+      setCapturing(false);
+      return newTaskId;
+    },
+  });
   const { modal, disabled } = actions;
   const readOnly = readOnlyReason !== "";
+
+  function forgetFailure() {
+    if (!captureFailed) return;
+    setCaptureFailed(false);
+    state.clearError();
+  }
+
+  function closeCapture() {
+    setCapturing(false);
+    forgetFailure();
+    document.getElementById(newTaskId)?.focus();
+  }
+
+  function keepDraft() {
+    closeCapture();
+    if (hasDraft)
+      onNotice("Rascunho guardado. Abra Nova tarefa para continuar.");
+  }
+
+  function openCapture() {
+    actions.dismissPanel();
+    setCapturing(true);
+  }
+
+  async function capture(title: string) {
+    setCaptureFailed(false);
+    const saved = await state.save({
+      title,
+      notes: null,
+      dueDate: null,
+      priority: null,
+      estimateMinutes: null,
+      checklist: [],
+    });
+    setCaptureFailed(!saved);
+    return saved;
+  }
 
   return (
     <section
@@ -59,10 +111,15 @@ export function TasksSection({
         )}
         <Button
           id={newTaskId}
-          disabled={disabled || readOnly || Boolean(state.loadError)}
-          onClick={() => actions.create(newTaskId)}
+          aria-expanded={capturing}
+          disabled={
+            readOnly ||
+            state.pending ||
+            (!capturing && (disabled || Boolean(state.loadError)))
+          }
+          onClick={capturing ? keepDraft : openCapture}
         >
-          Nova tarefa
+          {!capturing && hasDraft ? "Continuar rascunho" : "Nova tarefa"}
         </Button>
       </div>
       {readOnly && <p className="cherry-note">{readOnlyReason}</p>}
@@ -108,7 +165,24 @@ export function TasksSection({
           ))}
         </select>
       </div>
-      {!modal && !actions.opened && (
+      {capturing && !readOnly && (
+        <QuickCapture
+          scope={scope}
+          pending={state.pending}
+          error={captureFailed ? state.error : ""}
+          onEdit={forgetFailure}
+          onAdd={capture}
+          onDetails={(title) =>
+            actions.create(title, `quick-task-details-${scope}`)
+          }
+          onClose={keepDraft}
+          onDiscard={() => {
+            drafts.write(scope, "");
+            closeCapture();
+          }}
+        />
+      )}
+      {!modal && !actions.opened && !captureFailed && (
         <Snackbar
           tone="error"
           message={state.error}

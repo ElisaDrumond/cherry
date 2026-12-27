@@ -64,9 +64,18 @@ export async function verifyTasks({
   );
 
   // Create with every field; Enter adds checklist items instead of submitting.
+  const capture = async (title) => {
+    await waitFor(
+      "document.activeElement?.matches('.cherry-quick-capture input')",
+    );
+    await type(title);
+  };
   await click("Nova tarefa");
-  await waitFor("document.activeElement?.id === 'task-title'");
-  await type("Marcar aula");
+  await capture("Marcar aula");
+  await click("Mais detalhes");
+  await waitFor(
+    "document.activeElement?.id === 'task-title' && document.activeElement.value === 'Marcar aula'",
+  );
   await evaluate("document.querySelector('#task-due').click()");
   await waitFor("Boolean(document.querySelector('#task-calendar'))");
   assert.equal(
@@ -339,8 +348,10 @@ export async function verifyTasks({
   await waitFor("Boolean(document.querySelector('#planning-inbox'))");
   await ready();
   await click("Nova tarefa");
+  await capture("Ideia solta");
+  await fits("quick capture at 390px");
+  await click("Mais detalhes");
   await waitFor("document.activeElement?.id === 'task-title'");
-  await type("Ideia solta");
   await click("Adicionar item");
   await waitFor("document.activeElement?.id.startsWith('task-checklist-')");
   await type("Anotar detalhes");
@@ -392,6 +403,29 @@ export async function verifyTasks({
   await ready();
   assert.equal(await chip(), "A fazer");
   await closePanel("Ideia solta");
+
+  // The quick capture keeps its text across screens and adds with Enter.
+  await click("Nova tarefa");
+  await capture("Captura rápida");
+  await fits("quick capture at 320px");
+  await press("Escape", 27);
+  await selectNavigation(evaluate, "areas");
+  await waitFor("!document.querySelector('#planning-inbox')");
+  await selectNavigation(evaluate, "inbox");
+  await click("Continuar rascunho");
+  await waitFor(
+    "document.querySelector('.cherry-quick-capture input')?.value === 'Captura rápida'",
+  );
+  await press("Enter", 13);
+  await waitFor(
+    "Boolean(document.querySelector('[aria-label=\"Ver tarefa Captura rápida\"]')) && document.activeElement === document.querySelector('.cherry-quick-capture input') && document.activeElement.value === ''",
+  );
+  assert.equal(
+    await prisma.task.count({
+      where: { ownerId: owner.id, title: "Captura rápida", actionPlanId: null },
+    }),
+    1,
+  );
   assert.equal(
     await evaluate("document.querySelector('.cherry-main').inert"),
     false,

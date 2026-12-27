@@ -14,7 +14,16 @@ const PANEL_TITLE = "task-panel-title";
 // Rules shared by the plan, the Inbox and the expanded plan.
 export function useTaskActions(
   state: ReturnType<typeof useTasks>,
-  { busy, fallbackFocusId }: { busy: boolean; fallbackFocusId: string },
+  {
+    busy,
+    fallbackFocusId,
+    onCreated,
+  }: {
+    busy: boolean;
+    fallbackFocusId: string;
+    /** Runs after the full form creates a task; returns what gets focus. */
+    onCreated?: () => string;
+  },
 ) {
   const { taskId, select } = useTaskSelection();
   const [modal, setModal] = useState<TaskModal | null>(null);
@@ -139,12 +148,15 @@ export function useTaskActions(
     editOpened: () => {
       if (opened) show({ kind: "edit", task: opened }, PANEL_TITLE);
     },
-    create: (returnTo: string) => show({ kind: "create" }, returnTo),
+    create: (title: string, returnTo: string) =>
+      show({ kind: "create", title }, returnTo),
+    dismissPanel: () => select(null),
     save: async (fields: TaskFields) => {
       const task = modal?.kind === "edit" ? modal.task : undefined;
       if (!(await state.save(fields, task))) return;
       close();
       if (task) await refreshPanel(task);
+      else if (onCreated) focusTarget.current = onCreated();
     },
     archive: async (task: TaskDetail) => {
       if (!(await state.archive(task))) return;

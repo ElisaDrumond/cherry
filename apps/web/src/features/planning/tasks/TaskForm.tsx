@@ -12,6 +12,7 @@ import type { Task, TaskFields } from "./tasks-api";
 
 export function TaskForm({
   task,
+  initialTitle = "",
   timezone,
   pending,
   error,
@@ -20,6 +21,7 @@ export function TaskForm({
   onCancel,
 }: {
   task?: Task;
+  initialTitle?: string;
   timezone: string;
   pending: boolean;
   error: string;
@@ -27,7 +29,7 @@ export function TaskForm({
   onSave: (fields: TaskFields) => void;
   onCancel: () => void;
 }) {
-  const [title, setTitle] = useState(task?.title ?? "");
+  const [title, setTitle] = useState(task?.title ?? initialTitle);
   const [notes, setNotes] = useState(task?.notes ?? "");
   const [due, setDue] = useState(task?.dueDate ?? null);
   const [priority, setPriority] = useState(task?.priority ?? "");

@@ -2129,6 +2129,29 @@ body {
   white-space: normal;
 }
 
+.cherry-quick-capture {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--surface-200);
+}
+
+.cherry-quick-capture .cherry-input {
+  width: auto;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.cherry-quick-capture p {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--error-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
 /* Task detail: a column beside the list, over it when there is no room. */
 .cherry-panel-slot {
   display: contents;
@@ -2288,6 +2311,10 @@ body {
     grid-template-columns: 44px minmax(0, 1fr) 44px;
     column-gap: var(--space-1);
     padding: var(--space-1) 0;
+  }
+
+  .cherry-quick-capture .cherry-input {
+    flex-basis: 100%;
   }
 
   .cherry-task-toggle,
