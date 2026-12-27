@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BackLink } from "../../../shared/ui/BackLink";
 import { Button } from "../../../shared/ui/Button";
 import { Snackbar } from "../../../shared/ui/Snackbar";
@@ -59,7 +59,8 @@ export function ProjectsPanel({
   const focusTarget = useRef<string | null>(null);
   const disabled = state.pending || state.loading || modal !== null;
 
-  useEffect(() => {
+  // Before paint: a late effect could consume the target of the next action.
+  useLayoutEffect(() => {
     if (
       modal ||
       state.pending ||
