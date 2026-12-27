@@ -19,6 +19,7 @@ type LoadResult = {
 export function useAreas(
   onSessionEnded: () => void,
   onNotice: (message: string) => void,
+  onChanged: () => void,
 ) {
   const [filter, setFilter] = useState<AreaState>("active");
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
@@ -79,6 +80,7 @@ export function useAreas(
     setMutationError("");
     try {
       await action();
+      onChanged();
       if (!mounted.current) return false;
       onNotice(success);
       reload();

@@ -13,6 +13,12 @@ Estado: v0.2, assets vetoriais e direção editorial aprovados pela mantenedora 
 
 Todos os logotipos são curvas vetoriais, sem dependência de fontes no navegador. O wordmark e monograma iniciais usam contornos tipográficos GFS Didot regular/italic, © 2007 Greek Font Society (SIL OFL 1.1, https://openfontlicense.org/). Não são fontes incorporadas ou distribuídas; Bodoni Moda, Manrope e IBM Plex Mono são as fontes de interface do design system, integradas inicialmente na FND-06. Amostras textuais da prancha usam fontes de fallback e são aproximações visuais.
 
+## Referências da reformulação do planejamento
+Documentos históricos de dezembro de 2026, não são fonte de tokens nem de assets; o resultado implementado está no [Design System](../07-design-system.md#reformulação-do-planejamento-dezembro-de-2026).
+- [ui-redesign-prototype.html](ui-redesign-prototype.html): protótipo navegável aprovado.
+- [ui-redesign-feature-inventory.md](ui-redesign-feature-inventory.md): funcionalidades existentes antes da reformulação e propostas futuras.
+- [ui-redesign-implementation-plan.md](ui-redesign-implementation-plan.md): etapas, restrições e critérios.
+
 ## Aplicação
 Preservar proporção, ponto final e contraste. Não esticar, inclinar, aplicar sombras, gradientes ou contornos, nem redesenhar com texto de fonte genérica. Área livre sugerida: ao menos altura do ponto em todos os lados. Tamanho mínimo proposto para wordmark: 96px de largura; abaixo usar monograma/ícone e verificar legibilidade de fato. Ícone sem texto alternativo redundante quando adjacente ao nome; quando isolado, fornecer nome acessível. Nenhum símbolo de marca registrada até confirmação.
 

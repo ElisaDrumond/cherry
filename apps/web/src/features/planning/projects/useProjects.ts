@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AuthError } from "../../../shared/api/http";
 import type { Area } from "../areas-api";
+import { resolveConflict } from "../edit-conflict";
+import type { SaveResult } from "../edit-conflict";
 import {
   createProject,
   deleteProject,
@@ -31,19 +33,30 @@ type DetailResult = {
 };
 
 export function useProjects(
+  selectedId: string | null,
   onSessionEnded: () => void,
   onNotice: (message: string) => void,
+  onChanged: () => void,
+  initialArea = "all",
 ) {
   const [status, setStatus] = useState<ProjectFilter>("current");
-  const [area, setArea] = useState("all");
+  const [area, setArea] = useState(initialArea);
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [revision, setRevision] = useState(0);
   const [list, setList] = useState<ListResult | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<DetailResult | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  // The confirmation on screen was reviewed on data that has changed since.
+  const [stale, setStale] = useState(false);
+  const [shownId, setShownId] = useState(selectedId);
   const locked = useRef(false);
+  // Opening or leaving a project reads fresh data.
+  if (shownId !== selectedId) {
+    setShownId(selectedId);
+    setError("");
+    setRevision((value) => value + 1);
+  }
   const mounted = useRef(false);
   const cursor = cursors.at(-1) ?? null;
   const key = JSON.stringify([status, area, cursor, revision]);
@@ -111,20 +124,33 @@ export function useProjects(
     setRevision((value) => value + 1);
   }
 
-  async function mutate(action: () => Promise<unknown>, notice: string) {
+  // `recover` answers for a refused change that needs no error message.
+  async function mutate(
+    action: () => Promise<unknown>,
+    notice: string,
+    recover?: (error: unknown) => Promise<boolean>,
+  ) {
     if (locked.current) return false;
     locked.current = true;
     setPending(true);
     setError("");
+    setStale(false);
     onNotice("");
     try {
       await action();
+      onChanged();
       if (!mounted.current) return false;
       onNotice(notice);
       reload();
       return true;
     } catch (error) {
+      const recovered = recover ? await recover(error) : false;
       if (!mounted.current) return false;
+      if (recovered) {
+        reload();
+        return false;
+      }
+      setStale(error instanceof AuthError && error.status === 409);
       if (error instanceof AuthError && error.status === 401) {
         onSessionEnded();
       } else if (error instanceof AuthError && error.status === 400) {
@@ -159,12 +185,12 @@ export function useProjects(
     areas: current?.areas ?? list?.areas ?? [],
     loadError: current?.error ?? "",
     loading: current === null,
-    selectedId,
     detail: currentDetail?.detail ?? null,
     detailLoading: selectedId !== null && currentDetail === null,
     detailError: currentDetail?.error ?? "",
     pending,
     error,
+    stale,
     clearError,
     reload,
     refreshDetail: async () => {
@@ -186,7 +212,9 @@ export function useProjects(
       setError("");
       try {
         const project = await getProject(id);
-        return mounted.current ? project : null;
+        if (!mounted.current) return null;
+        setStale(false);
+        return project;
       } catch (error) {
         if (!mounted.current) return null;
         if (error instanceof AuthError && error.status === 401)
@@ -197,11 +225,6 @@ export function useProjects(
         locked.current = false;
         if (mounted.current) setPending(false);
       }
-    },
-    select: (id: string | null) => {
-      setError("");
-      setSelectedId(id);
-      setRevision((value) => value + 1);
     },
     changeStatus: (value: ProjectFilter) => {
       setStatus(value);
@@ -217,20 +240,29 @@ export function useProjects(
       const next = current?.page?.nextCursor;
       if (next) setCursors((history) => [...history, next]);
     },
-    save: (fields: ProjectFields, project?: Project) =>
-      mutate(
-        () =>
-          project ? updateProject(project, fields) : createProject(fields),
-        project ? "Projeto atualizado." : "Projeto criado.",
-      ),
-    remove: async (project: Project, confirmation: string) => {
-      const removed = await mutate(
-        () => deleteProject(project, confirmation),
-        "Projeto excluído.",
+    save: async (
+      fields: ProjectFields,
+      project?: Project,
+    ): Promise<SaveResult<ProjectDetail>> => {
+      if (!project)
+        return (await mutate(() => createProject(fields), "Projeto criado."))
+          ? { kind: "saved" }
+          : { kind: "failed" };
+      let refused: SaveResult<ProjectDetail> = { kind: "failed" };
+      const saved = await mutate(
+        () => updateProject(project, fields),
+        "Projeto atualizado.",
+        async (error) => {
+          refused = await resolveConflict(error, project, () =>
+            getProject(project.id),
+          );
+          return refused.kind !== "failed";
+        },
       );
-      if (removed) setSelectedId(null);
-      return removed;
+      return saved ? { kind: "saved" } : refused;
     },
+    remove: (project: Project, confirmation: string) =>
+      mutate(() => deleteProject(project, confirmation), "Projeto excluído."),
     transition: (
       project: Project,
       fields: Partial<ProjectFields> & { expectedFutureSessions?: number },

@@ -2,17 +2,8 @@ import { useEffect, useState } from "react";
 import { fetchHealth } from "../shared/api/health";
 import { Authentication } from "../features/auth/Authentication";
 
-type ConnectionStatus = "loading" | "connected" | "unavailable";
-
-const messages: Record<ConnectionStatus, string> = {
-  loading: "Verificando conexão com a API…",
-  connected: "Conexão com a API confirmada.",
-  unavailable:
-    "Não foi possível conectar à API. Verifique se ela está em execução e recarregue a página.",
-};
-
 export function App() {
-  const [status, setStatus] = useState<ConnectionStatus>("loading");
+  const [connectionError, setConnectionError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -20,11 +11,11 @@ export function App() {
     let isActive = true;
 
     fetchHealth(controller.signal)
-      .then(() => {
-        if (isActive) setStatus("connected");
-      })
       .catch(() => {
-        if (isActive) setStatus("unavailable");
+        if (isActive)
+          setConnectionError(
+            "Sem conexão com o Cherry. Verifique sua internet e recarregue a página.",
+          );
       })
       .finally(() => clearTimeout(timeout));
 
@@ -35,7 +26,5 @@ export function App() {
     };
   }, []);
 
-  return (
-    <Authentication connection={status} connectionMessage={messages[status]} />
-  );
+  return <Authentication connectionError={connectionError} />;
 }

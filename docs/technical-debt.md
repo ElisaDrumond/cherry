@@ -12,6 +12,9 @@ Registro central de pendências técnicas explicitamente adiadas. Não substitui
 | TD-004 | PLN-03 e PLN-04 / Planos de ação e tarefas | P1 | Criar um plano ou uma tarefa pode duplicar o registro quando o servidor grava, mas a resposta se perde ou chega ilegível: a interface mostra erro e o formulário continua pronto para reenviar | Tarefa própria: chave de idempotência na criação ou, no mínimo, orientar a conferir a lista antes de repetir; testar resposta perdida e corpo inválido após 201 sem segundo registro | Aberto |
 | TD-006 | PLN-03 / Testes de hooks | P3 | Regressões na trava de envio duplo, na saída da tela durante a operação e no 401 da própria mutação não seriam detectadas por teste de hook | Cobrir os três casos na Fase 3 do [plano de refatoração](frontend-refactoring-plan.md), antes de consolidar os hooks na Fase 4 | Aberto |
 | TD-007 | PLN-05 / Checklist por ocorrência | P3 | Marcar outro item enquanto a marcação anterior ainda é salva ignora o segundo clique; a caixa permanece no estado salvo, sem perda de dados, mas em conexão lenta é preciso repetir | Enfileirar as marcações com a versão mais recente da ocorrência e testar dois cliques seguidos com resposta atrasada | Aberto |
+| TD-008 | Reformulação visual / E-mail de entrada | P3 | O aplicativo diz “o Cherry”, e o e-mail de entrada ainda diz “a Cherry”, porque o texto está na API | Alinhar assunto e corpo do e-mail em uma tarefa de API | Aberto |
+| TD-009 | Reformulação visual / Sessões | P2 | Entrar de novo por causa de uma ação sensível cria outra sessão; a anterior continua na lista de dispositivos até expirar ou ser revogada, embora o navegador já não a use | Decidir na API se o novo login encerra a sessão anterior do mesmo navegador e testar a troca | Aberto |
+| TD-010 | Reformulação visual / Planos no celular | P3 | O nome do plano tem 32px de altura no toque, abaixo dos 44px do design system; atende ao mínimo de 24px da WCAG 2.2 AA, e o botão de expandir ao lado tem 44px | Ampliar a área de toque sem aumentar a linha aprovada | Aberto |
 
 ## Contexto
 
@@ -20,6 +23,7 @@ Registro central de pendências técnicas explicitamente adiadas. Não substitui
 - TD-003: limitação já documentada no contrato de exclusão; não implica falha de uma sincronização real já habilitada.
 - TD-004 a TD-006: registradas em 26/12/2026 após a revisão independente da Fase 1 da refatoração do frontend; adiadas por decisão da mantenedora por não serem bloqueantes. Classificação da revisão: TD-004 importante; TD-005 e TD-006 menores. TD-004 é anterior à Fase 1 e não afeta edição, arquivamento ou exclusão, protegidos por versão.
 - TD-007: registrada em 27/12/2026 na revisão do diff da PLN-05; não bloqueante.
+- TD-008 a TD-010: registradas em 27/12/2026 na revisão final da reformulação visual; não bloqueantes.
 - Prioridades iniciais são propostas, revisáveis pela mantenedora.
 
 ## Modelo para novas pendências

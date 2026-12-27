@@ -51,6 +51,11 @@ export async function verifyActionPlans({
     await command("Input.insertText", { text: name });
   }
   const select = (id, value) => selectOption(command, id, value);
+  const choose = async (name, value) => {
+    const option = `document.querySelector('input[name=${name}][value=${value}]')`;
+    await waitFor(`Boolean(${option})`);
+    await evaluate(`${option}.click()`);
+  };
   const titles = () =>
     evaluate(
       "Array.from(document.querySelectorAll('.cherry-plan-name')).map(item => item.textContent)",
@@ -128,10 +133,8 @@ export async function verifyActionPlans({
     "document.activeElement?.id === 'planning-projects-title' && document.activeElement.textContent === 'Plano de estudo'",
   );
   assert.equal(
-    await evaluate(
-      "document.querySelector('.cherry-project-back').textContent",
-    ),
-    "← Projeto de teste",
+    await evaluate("document.querySelector('.cherry-back').textContent"),
+    "Voltar para Projeto de teste",
   );
   await recordAction("Plano de estudo", "Editar");
   await waitFor("Boolean(document.querySelector('dialog:modal #plan-name'))");
@@ -141,7 +144,7 @@ export async function verifyActionPlans({
   await waitFor(
     "!document.querySelector('dialog:modal') && document.querySelector('#action-plan-detail')?.textContent.includes('Revisto: ')",
   );
-  await evaluate("document.querySelector('.cherry-project-back').click()");
+  await click("Voltar para Projeto de teste");
   await waitFor(
     "document.activeElement?.getAttribute('aria-label') === 'Ver plano Plano de estudo'",
   );
@@ -158,10 +161,10 @@ export async function verifyActionPlans({
     await evaluate("matchMedia('(hover: hover) and (pointer: fine)').matches")
   )
     await waitFor(
-      "getComputedStyle(document.querySelector('.cherry-plan-record .cherry-area-menu-trigger')).opacity === '0'",
+      "getComputedStyle(document.querySelector('.cherry-plan .cherry-area-menu-trigger')).opacity === '0'",
     );
   const points = await evaluate(
-    `(() => { const from = document.querySelector('[aria-label="Reordenar Segunda etapa"]').getBoundingClientRect(); const to = document.querySelector('.cherry-plan-record').getBoundingClientRect(); return { x: from.x + from.width / 2, y: from.y + from.height / 2, tx: to.x + 22, ty: to.y + to.height / 4 }; })()`,
+    `(() => { const from = document.querySelector('[aria-label="Reordenar Segunda etapa"]').getBoundingClientRect(); const to = document.querySelector('.cherry-plan').getBoundingClientRect(); return { x: from.x + from.width / 2, y: from.y + from.height / 2, tx: to.x + 22, ty: to.y + to.height / 4 }; })()`,
   );
   await command("Input.dispatchMouseEvent", {
     type: "mouseMoved",
@@ -169,7 +172,7 @@ export async function verifyActionPlans({
     y: points.ty,
   });
   await waitFor(
-    "getComputedStyle(document.querySelector('.cherry-plan-record .cherry-area-menu-trigger')).opacity === '1'",
+    "getComputedStyle(document.querySelector('.cherry-plan .cherry-area-menu-trigger')).opacity === '1'",
   );
   await command("Input.dispatchMouseEvent", {
     type: "mouseMoved",
@@ -185,7 +188,7 @@ export async function verifyActionPlans({
     y: points.y,
   });
   await waitFor(
-    "Boolean(document.querySelector('.cherry-plan-record[data-dragging]'))",
+    "Boolean(document.querySelector('.cherry-plan[data-dragging]'))",
   );
   await command("Input.dispatchMouseEvent", {
     type: "mouseMoved",
@@ -195,7 +198,7 @@ export async function verifyActionPlans({
     y: points.ty,
   });
   await waitFor(
-    "Boolean(document.querySelector('.cherry-plan-record[data-drop=before]'))",
+    "Boolean(document.querySelector('.cherry-plan[data-drop=before]'))",
   );
   await command("Input.dispatchMouseEvent", {
     type: "mouseReleased",
@@ -227,6 +230,28 @@ export async function verifyActionPlans({
   await waitFor(
     "document.activeElement?.getAttribute('aria-label') === 'Reordenar Segunda etapa'",
   );
+  // The menu moves a plan without dragging and keeps focus on its row.
+  await recordAction("Segunda etapa", "Mover", "para cima");
+  await listReady();
+  assert.deepEqual(await titles(), ["Segunda etapa", "Plano de estudo"]);
+  await waitFor(
+    "document.activeElement?.getAttribute('aria-label') === 'Opções de Segunda etapa'",
+  );
+  await recordAction("Segunda etapa", "Mover", "para baixo");
+  await listReady();
+  assert.deepEqual(await titles(), ["Plano de estudo", "Segunda etapa"]);
+  // Expanding shows the tasks in place; collapsing hides them again.
+  const expanded = `document.querySelector('#plan-tasks-${plan.id}')`;
+  await evaluate(`document.querySelector('#plan-toggle-${plan.id}').click()`);
+  await waitFor(
+    `${expanded}?.textContent.includes('Nenhuma tarefa neste plano ainda.')`,
+  );
+  await click("Expandir tudo");
+  await waitFor(
+    "document.querySelectorAll('.cherry-plan-tasks:not([hidden])').length === 2",
+  );
+  await click("Recolher tudo");
+  await waitFor(`${expanded}.hidden`);
   // Keyboard menu opens, cycles and returns focus with Escape.
   await evaluate(
     "document.querySelector('[aria-label=\"Opções de Plano de estudo\"]').focus()",
@@ -244,7 +269,7 @@ export async function verifyActionPlans({
     windowsVirtualKeyCode: 40,
   });
   await waitFor(
-    "document.activeElement?.getAttribute('aria-label') === 'Editar Plano de estudo'",
+    "document.activeElement?.getAttribute('aria-label') === 'Mover Plano de estudo para baixo'",
   );
   assert.equal(
     await evaluate(
@@ -270,24 +295,41 @@ export async function verifyActionPlans({
   // A concurrent editor wins; the modal cannot silently overwrite it.
   await recordAction("Plano de estudo", "Editar");
   await waitFor("Boolean(document.querySelector('#plan-name'))");
-  await prisma.actionPlan.update({
-    where: { id: plan.id },
-    data: {
-      title: "Estudo atualizado externamente",
-      version: { increment: 1 },
-    },
-  });
-  await click("Salvar plano");
-  await waitFor(
-    "document.querySelector('dialog:modal [role=alert]')?.textContent.includes('mudou')",
+  await evaluate("document.querySelector('#plan-description').focus()");
+  await command("Input.insertText", { text: "Escrita com o form aberto. " });
+  const mine = await evaluate(
+    "document.querySelector('#plan-description').value.trim()",
   );
   assert.equal(
-    (await prisma.actionPlan.findUniqueOrThrow({ where: { id: plan.id } }))
-      .title,
-    "Estudo atualizado externamente",
+    await evaluate(`
+      fetch('/api/v1/plans/${plan.id}')
+        .then(response => response.json())
+        .then(({ version }) => fetch('/api/v1/plans/${plan.id}', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ version, title: 'Estudo atualizado externamente' }),
+        }))
+        .then(response => response.status)
+    `),
+    200,
   );
-  await click("Cancelar");
+  await click("Salvar plano");
+  await waitFor(
+    "document.activeElement?.id === 'edit-conflict-title' && document.querySelector('dialog:modal .cherry-conflict').textContent.includes('Estudo atualizado externamente')",
+  );
+  const refused = await prisma.actionPlan.findUniqueOrThrow({
+    where: { id: plan.id },
+  });
+  assert.equal(refused.title, "Estudo atualizado externamente");
+  assert.notEqual(refused.description, mine);
+  // Only the field changed here replaces the version saved elsewhere.
+  await click("Salvar minhas alterações");
   await listReady();
+  const merged = await prisma.actionPlan.findUniqueOrThrow({
+    where: { id: plan.id },
+  });
+  assert.equal(merged.title, "Estudo atualizado externamente");
+  assert.equal(merged.description, mine);
   await recordAction("Estudo atualizado externamente", "Editar");
   await waitFor("Boolean(document.querySelector('#plan-name'))");
   await evaluate(
@@ -358,14 +400,16 @@ export async function verifyActionPlans({
     "document.querySelector('.cherry-plan-name')?.textContent === 'Plano de estudo'",
   );
   await recordAction("Plano de estudo", "Restaurar");
-  await waitFor("Boolean(document.querySelector('#restore-plan-status'))");
+  await waitFor(
+    "Boolean(document.querySelector('input[name=restore-plan-status]'))",
+  );
   assert.equal(
     await evaluate(
       "Array.from(document.querySelectorAll('dialog:modal button')).find(button => button.textContent === 'Restaurar plano').disabled",
     ),
     true,
   );
-  await select("restore-plan-status", "PAUSED");
+  await choose("restore-plan-status", "PAUSED");
   await click("Restaurar plano");
   await waitFor(
     "document.querySelector('#project-action-plans')?.textContent.includes('Nenhum plano arquivado')",
@@ -375,7 +419,7 @@ export async function verifyActionPlans({
   assert.deepEqual(await titles(), ["Segunda etapa", "Plano de estudo"]);
   assert.equal(
     await evaluate(
-      "document.querySelectorAll('.cherry-plan-record')[1].querySelector('[data-status]').textContent",
+      "document.querySelectorAll('.cherry-plan')[1].querySelector('.cherry-state').textContent",
     ),
     "Pausado",
   );
@@ -513,7 +557,7 @@ export async function verifyActionPlans({
     "document.querySelector('[aria-label=\"Opções de Segunda etapa\"]').scrollIntoView({ block: 'center' })",
   );
   await waitFor(
-    "getComputedStyle(document.querySelector('.cherry-plan-record .cherry-area-menu-trigger')).opacity === '1'",
+    "getComputedStyle(document.querySelector('.cherry-plan .cherry-area-menu-trigger')).opacity === '1'",
   );
   assert.equal(
     await evaluate("document.documentElement.scrollWidth <= innerWidth"),
@@ -553,24 +597,25 @@ export async function verifyActionPlans({
     "document.querySelector('[aria-label=\"Ver plano Segunda etapa\"]').click()",
   );
   await waitFor("Boolean(document.querySelector('#action-plan-detail'))");
-  await waitFor("Boolean(document.querySelector('#tasks [aria-busy=false]'))");
+  await waitFor(
+    "Boolean(document.querySelector('.cherry-tasks [aria-busy=false]'))",
+  );
   assert.equal(
     await evaluate(
-      "document.querySelectorAll('#project-action-plans .cherry-area-menu-trigger').length",
+      "document.querySelectorAll('#planning-projects .cherry-area-menu-trigger').length",
     ),
     0,
   );
   assert.equal(
-    await evaluate("document.querySelector('#new-task-button').disabled"),
+    await evaluate("document.querySelector('[id^=new-task-button-]').disabled"),
     true,
   );
-  await evaluate("document.querySelector('.cherry-project-back').click()");
+  await click("Voltar para Projeto de teste");
   await waitFor(
     "document.activeElement?.getAttribute('aria-label') === 'Ver plano Segunda etapa'",
   );
   await recordAction("Projeto de teste", "Restaurar");
-  await waitFor("Boolean(document.querySelector('#restore-project-status'))");
-  await select("restore-project-status", "PAUSED");
+  await choose("restore-project-status", "PAUSED");
   await click("Restaurar projeto");
   await listReady();
   // Recover from an unavailable list without keeping stale content as current.
@@ -598,7 +643,7 @@ export async function verifyActionPlans({
   );
   await select("plan-filter", "ARCHIVED");
   await waitFor(
-    "document.body.textContent.includes('Sua sessão foi encerrada.')",
+    "document.body.textContent.includes('Sua sessão foi encerrada')",
   );
   await evaluate(
     "window.fetch = window.plansOriginalFetch; delete window.plansOriginalFetch",

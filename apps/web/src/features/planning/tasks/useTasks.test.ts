@@ -66,15 +66,16 @@ test.each([
   ["Tarefa atualizada.", "save", [fields, task]],
   ["Tarefa arquivada.", "archive", [detail]],
   ["Tarefa restaurada.", "restore", [task]],
-  ["Tarefa marcada como a fazer.", "changeStatus", [detail, "TODO"]],
+  ["Tarefa marcada como pendente.", "changeStatus", [detail, "TODO"]],
   ["Tarefa em andamento.", "changeStatus", [detail, "IN_PROGRESS"]],
   ["Tarefa concluída.", "changeStatus", [detail, "DONE"]],
   ["Tarefa cancelada.", "changeStatus", [detail, "CANCELLED"]],
 ] as const)("%s reports success and reloads", async (notice, action, args) => {
+  const success = action === "save" ? { kind: "saved" } : true;
   const { result } = await renderTasks();
   await act(async () => {
     const run = result.current[action] as (...args: unknown[]) => unknown;
-    expect(await run(...args)).toBe(true);
+    expect(await run(...args)).toEqual(success);
   });
   expect(onNotice).toHaveBeenLastCalledWith(notice);
   await waitFor(() =>
@@ -146,13 +147,13 @@ test("a second submission is ignored while the first is pending", async () => {
   vi.mocked(api.createTask).mockReturnValue(response.promise);
   await act(async () => {
     const first = result.current.save(fields);
-    expect(await result.current.save(fields)).toBe(false);
+    expect(await result.current.save(fields)).toEqual({ kind: "failed" });
     response.resolve(task);
-    expect(await first).toBe(true);
+    expect(await first).toEqual({ kind: "saved" });
   });
   expect(api.createTask).toHaveBeenCalledTimes(1);
   await act(async () => {
-    expect(await result.current.save(fields)).toBe(true);
+    expect(await result.current.save(fields)).toEqual({ kind: "saved" });
   });
 });
 
@@ -167,7 +168,7 @@ test.each([
   const { result } = await renderTasks();
   vi.mocked(api.createTask).mockRejectedValue(failure);
   await act(async () => {
-    expect(await result.current.save(fields)).toBe(false);
+    expect(await result.current.save(fields)).toEqual({ kind: "failed" });
   });
   expect(result.current.error).toContain(message);
   expect(result.current.pending).toBe(false);
@@ -178,7 +179,7 @@ test("an expired session ends the session on read and write", async () => {
   const { result } = await renderTasks();
   vi.mocked(api.createTask).mockRejectedValue(new AuthError(401));
   await act(async () => {
-    expect(await result.current.save(fields)).toBe(false);
+    expect(await result.current.save(fields)).toEqual({ kind: "failed" });
   });
   expect(onSessionEnded).toHaveBeenCalledTimes(1);
   expect(result.current.error).toBe("");
@@ -191,13 +192,13 @@ test("a change confirmed after leaving the screen is still reported", async () =
   const { result, unmount } = await renderTasks();
   const response = deferred<Task>();
   vi.mocked(api.createTask).mockReturnValue(response.promise);
-  let saving: Promise<boolean> = Promise.resolve(false);
+  let saving: Promise<unknown> = Promise.resolve();
   act(() => {
     saving = result.current.save(fields);
   });
   unmount();
   response.resolve(task);
-  expect(await saving).toBe(true);
+  expect(await saving).toEqual({ kind: "saved" });
   expect(onNotice).toHaveBeenLastCalledWith("Tarefa criada.");
   expect(occurrences.listOccurrences).toHaveBeenCalledTimes(1);
 });
@@ -226,4 +227,24 @@ test("a failed list offers a retry", async () => {
   expect(result.current.loadError).toContain("carregar as tarefas");
   act(() => result.current.reload());
   await waitFor(() => expect(result.current.page).toEqual(empty));
+});
+
+test("409 on save returns the latest record and reports no generic error", async () => {
+  const { result } = await renderTasks();
+  const latest = { ...detail, title: "Read", version: 2 };
+  vi.mocked(api.updateTask).mockRejectedValue(new AuthError(409));
+  vi.mocked(api.getTask).mockResolvedValue(latest);
+  await act(async () => {
+    expect(await result.current.save(fields, task)).toEqual({
+      kind: "conflict",
+      latest,
+    });
+  });
+  expect(result.current.error).toBe("");
+  // The same version means something else refused it; the reason is shown.
+  vi.mocked(api.getTask).mockResolvedValue(detail);
+  await act(async () => {
+    expect(await result.current.save(fields, task)).toEqual({ kind: "failed" });
+  });
+  expect(result.current.error).toContain("mudou");
 });

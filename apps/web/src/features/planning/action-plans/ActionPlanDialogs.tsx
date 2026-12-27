@@ -1,9 +1,11 @@
 import { Button } from "../../../shared/ui/Button";
 import { Modal } from "../../../shared/ui/Modal";
 import { Snackbar } from "../../../shared/ui/Snackbar";
-import { PROJECT_STATUSES, STATUS_LABELS } from "../projects/projects-api";
+import { OPEN_STATUSES } from "../projects/projects-api";
 import type { ProjectStatus } from "../projects/projects-api";
+import { StatusChips } from "../projects/StatusChips";
 import { ActionPlanForm } from "./ActionPlanForm";
+import type { SaveResult } from "../edit-conflict";
 import type { ActionPlanDetail, ActionPlanFields } from "./action-plans-api";
 import type { useActionPlans } from "./useActionPlans";
 
@@ -34,47 +36,74 @@ export function ActionPlanDialogs({
   readOnly: boolean;
   timezone: string;
   close: () => void;
-  save: (fields: ActionPlanFields) => Promise<void>;
+  save: (
+    fields: ActionPlanFields,
+    plan?: ActionPlanDetail,
+  ) => Promise<SaveResult<ActionPlanDetail>>;
   transition: () => Promise<void>;
 }) {
+  // After a 409: the same question again, about what is there now.
+  async function review() {
+    if (!modal || modal.kind === "create") return;
+    const plan = await state.loadForAction(modal.plan.id);
+    if (!plan) return;
+    setModal({
+      kind:
+        modal.kind === "delete"
+          ? "delete"
+          : plan.status === "ARCHIVED"
+            ? "restore"
+            : "archive",
+      plan,
+    });
+  }
+  const refresh = (
+    <Button busy={state.pending} onClick={() => void review()}>
+      Atualizar revisão
+    </Button>
+  );
+  // A reviewed confirmation is a new question, with the focus back on it.
+  const key =
+    modal && modal.kind !== "create"
+      ? `${modal.plan.id}:${modal.plan.version}:${modal.plan.futureSessions}`
+      : "new";
   return (
     <>
-      {modal && (modal.kind === "create" || modal.kind === "edit") && (
-        <Modal
-          title={modal.kind === "create" ? "Novo plano" : "Editar plano"}
-          titleId="plan-form-title"
-          pending={state.pending}
-          onCancel={close}
-        >
-          {readOnly ? (
-            <>
-              <p>
-                O projeto foi arquivado. Restaure-o antes de salvar alterações.
-              </p>
-              <Button
-                variant="secondary"
-                disabled={state.pending}
-                onClick={close}
-              >
-                Fechar
-              </Button>
-            </>
-          ) : (
-            <ActionPlanForm
-              key={modal.kind === "edit" ? modal.plan.id : "new"}
-              plan={modal.kind === "edit" ? modal.plan : undefined}
-              timezone={timezone}
-              pending={state.pending}
-              error={state.error}
-              onDismissError={state.clearError}
-              onSave={(fields) => void save(fields)}
-              onCancel={close}
-            />
-          )}
-        </Modal>
-      )}
+      {modal &&
+        (modal.kind === "create" || modal.kind === "edit") &&
+        (readOnly ? (
+          <Modal
+            title={modal.kind === "create" ? "Novo plano" : "Editar plano"}
+            titleId="plan-form-title"
+            pending={state.pending}
+            onCancel={close}
+          >
+            <p>
+              O projeto foi arquivado. Restaure-o antes de salvar alterações.
+            </p>
+            <Button
+              variant="secondary"
+              disabled={state.pending}
+              onClick={close}
+            >
+              Fechar
+            </Button>
+          </Modal>
+        ) : (
+          <ActionPlanForm
+            key={key}
+            plan={modal.kind === "edit" ? modal.plan : undefined}
+            timezone={timezone}
+            pending={state.pending}
+            error={state.error}
+            onSave={save}
+            onUseLatest={(plan) => setModal({ kind: "edit", plan })}
+            onCancel={close}
+          />
+        ))}
       {modal?.kind === "delete" && (
         <Modal
+          key={key}
           title={`Excluir ${modal.plan.title}?`}
           titleId="plan-delete-title"
           pending={state.pending}
@@ -98,18 +127,23 @@ export function ActionPlanDialogs({
             >
               Cancelar
             </Button>
-            <Button
-              busy={state.pending}
-              disabled={readOnly}
-              onClick={() => void transition()}
-            >
-              Excluir plano
-            </Button>
+            {state.stale ? (
+              refresh
+            ) : (
+              <Button
+                busy={state.pending}
+                disabled={readOnly}
+                onClick={() => void transition()}
+              >
+                Excluir plano
+              </Button>
+            )}
           </div>
         </Modal>
       )}
       {modal && (modal.kind === "archive" || modal.kind === "restore") && (
         <Modal
+          key={key}
           title={`${modal.kind === "archive" ? "Arquivar" : "Restaurar"} ${modal.plan.title}?`}
           titleId="plan-transition-title"
           descriptionId="plan-transition-description"
@@ -134,32 +168,13 @@ export function ActionPlanDialogs({
             </p>
           )}
           {modal.kind === "restore" && (
-            <div className="cherry-area-field">
-              <label htmlFor="restore-plan-status">Status</label>
-              <select
-                id="restore-plan-status"
-                className="cherry-input"
-                disabled={state.pending || readOnly}
-                value={restoreStatus}
-                onChange={(event) => {
-                  setRestoreStatus(
-                    PROJECT_STATUSES.find(
-                      (value) =>
-                        value === event.target.value && value !== "ARCHIVED",
-                    ) ?? "",
-                  );
-                }}
-              >
-                <option value="">Selecione</option>
-                {PROJECT_STATUSES.filter((value) => value !== "ARCHIVED").map(
-                  (value) => (
-                    <option key={value} value={value}>
-                      {STATUS_LABELS[value]}
-                    </option>
-                  ),
-                )}
-              </select>
-            </div>
+            <StatusChips
+              name="restore-plan-status"
+              statuses={OPEN_STATUSES}
+              value={restoreStatus}
+              disabled={state.pending || readOnly}
+              onChange={setRestoreStatus}
+            />
           )}
           <div className="cherry-modal-actions">
             <Button
@@ -170,33 +185,21 @@ export function ActionPlanDialogs({
             >
               Cancelar
             </Button>
-            {modal.kind === "archive" && (
+            {state.stale ? (
+              refresh
+            ) : (
               <Button
-                variant="secondary"
-                disabled={state.pending || readOnly}
-                onClick={() => {
-                  void state.loadForAction(modal.plan.id).then((plan) => {
-                    if (plan)
-                      setModal({
-                        kind:
-                          plan.status === "ARCHIVED" ? "restore" : "archive",
-                        plan,
-                      });
-                  });
-                }}
+                busy={state.pending}
+                disabled={
+                  readOnly || (modal.kind === "restore" && !restoreStatus)
+                }
+                onClick={() => void transition()}
               >
-                Atualizar revisão
+                {modal.kind === "archive"
+                  ? "Arquivar plano"
+                  : "Restaurar plano"}
               </Button>
             )}
-            <Button
-              busy={state.pending}
-              disabled={
-                readOnly || (modal.kind === "restore" && !restoreStatus)
-              }
-              onClick={() => void transition()}
-            >
-              {modal.kind === "archive" ? "Arquivar plano" : "Restaurar plano"}
-            </Button>
           </div>
         </Modal>
       )}

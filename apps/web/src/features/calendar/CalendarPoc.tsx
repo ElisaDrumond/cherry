@@ -47,9 +47,7 @@ export function CalendarPoc({
       id="calendar-poc"
       aria-labelledby="calendar-poc-title"
     >
-      <p className="cherry-eyebrow cherry-muted">
-        Foundation · Ambiente de teste
-      </p>
+      <p className="cherry-muted">Ambiente de teste</p>
       <h2 className="cherry-subheading" id="calendar-poc-title">
         Google Calendar
       </h2>
@@ -63,7 +61,7 @@ export function CalendarPoc({
         O erro 410 é simulado; a recuperação consulta a agenda de teste real.
         Sua agenda pessoal não será alterada. O teste não mantém uma conexão
         permanente; você pode revogar o acesso no Google depois. Entre novamente
-        na Cherry antes de iniciar se a sessão tiver mais de cinco minutos.
+        no Cherry antes de iniciar se a sessão tiver mais de cinco minutos.
       </p>
       {status.result && (
         <p

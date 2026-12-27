@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../../../shared/ui/Button";
 import { Snackbar } from "../../../shared/ui/Snackbar";
 import type { ProjectDetail, ProjectStatus } from "../projects/projects-api";
@@ -11,6 +11,7 @@ import type {
 import { ActionPlanScreen } from "./ActionPlanScreen";
 import { TasksSection } from "../tasks/TasksSection";
 import { useActionPlans } from "./useActionPlans";
+import { usePlanDisclosure } from "./usePlanDisclosure";
 import { ActionPlansList } from "./ActionPlansList";
 import { ActionPlanDialogs } from "./ActionPlanDialogs";
 import type { PlanModal } from "./ActionPlanDialogs";
@@ -25,6 +26,7 @@ export function ActionPlansSection({
   onProjectStale,
   openPlan,
   setOpenPlan,
+  actionsSlot,
 }: {
   project: ProjectDetail;
   timezone: string;
@@ -35,6 +37,7 @@ export function ActionPlansSection({
   onProjectStale: () => void;
   openPlan: ActionPlanDetail | null;
   setOpenPlan: (plan: ActionPlanDetail | null) => void;
+  actionsSlot: HTMLElement | null;
 }) {
   const state = useActionPlans(
     project.id,
@@ -43,6 +46,9 @@ export function ActionPlansSection({
     refreshProject,
     onProjectStale,
   );
+  const disclosure = usePlanDisclosure(
+    state.page?.items.map(({ id }) => id) ?? [],
+  );
   const [modal, setModal] = useState<PlanModal | null>(null);
   const [restoreStatus, setRestoreStatus] = useState<ProjectStatus | "">("");
   const title = useRef<HTMLHeadingElement>(null);
@@ -50,13 +56,20 @@ export function ActionPlansSection({
   const readOnly = project.status === "ARCHIVED";
   const disabled = busy || state.pending || state.loading || modal !== null;
   const mutationDisabled = disabled || readOnly;
-  useEffect(() => {
+  const shownPlan = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (shownPlan.current && !openPlan)
+      focusTarget.current = `plan-open-${shownPlan.current}`;
+    shownPlan.current = openPlan?.id ?? null;
+  }, [openPlan]);
+  // Before paint: a late effect could consume the target of the next action.
+  useLayoutEffect(() => {
     if (modal || state.pending || state.loading || !focusTarget.current) return;
     const target = document.getElementById(focusTarget.current);
     focusTarget.current = null;
     if (target instanceof HTMLButtonElement && !target.disabled) target.focus();
     else title.current?.focus();
-  }, [modal, state.pending, state.loading]);
+  }, [modal, openPlan, state.pending, state.loading]);
   function close() {
     setModal(null);
   }
@@ -92,12 +105,11 @@ export function ActionPlansSection({
     if (openPlan) setOpenPlan(await state.loadForAction(openPlan.id));
     close();
   }
-  async function save(fields: ActionPlanFields) {
-    if (readOnly || !modal) return;
-    if (
-      await state.save(fields, modal.kind === "edit" ? modal.plan : undefined)
-    )
-      await finish();
+  async function save(fields: ActionPlanFields, plan?: ActionPlanDetail) {
+    const result = await state.save(fields, plan);
+    if (result.kind === "saved") await finish();
+    if (result.kind === "conflict" && openPlan) setOpenPlan(result.latest);
+    return result;
   }
   async function transition() {
     if (readOnly || !modal) return;
@@ -127,7 +139,7 @@ export function ActionPlansSection({
   return (
     <section
       id="project-action-plans"
-      className="cherry-stack cherry-plans"
+      className="cherry-stack"
       aria-labelledby={
         openPlan ? "planning-projects-title" : "action-plans-title"
       }
@@ -142,6 +154,7 @@ export function ActionPlansSection({
       {openPlan ? (
         <ActionPlanScreen
           plan={openPlan}
+          actionsSlot={actionsSlot}
           actions={
             !readOnly && (
               <PlanningActionsMenu
@@ -158,6 +171,7 @@ export function ActionPlansSection({
           <TasksSection
             key={openPlan.id}
             actionPlanId={openPlan.id}
+            planTitle={openPlan.title}
             timezone={timezone}
             busy={disabled}
             readOnlyReason={
@@ -174,15 +188,15 @@ export function ActionPlansSection({
         </ActionPlanScreen>
       ) : (
         <>
-          <div className="cherry-project-card-header">
-            <h2
-              id="action-plans-title"
-              ref={title}
-              tabIndex={-1}
-              className="cherry-subheading"
-            >
+          <div className="cherry-section-head">
+            <h2 id="action-plans-title" ref={title} tabIndex={-1}>
               Planos de ação
             </h2>
+            {Boolean(state.page?.items.length) && (
+              <Button variant="quiet" onClick={disclosure.toggleAll}>
+                {disclosure.allOpen ? "Recolher tudo" : "Expandir tudo"}
+              </Button>
+            )}
             <Button
               id="new-plan-button"
               disabled={mutationDisabled || Boolean(state.loadError)}
@@ -196,16 +210,18 @@ export function ActionPlansSection({
             </Button>
           </div>
           {readOnly && (
-            <p className="cherry-muted">
+            <p className="cherry-note">
               Este projeto está arquivado. Restaure o projeto para alterar seus
               planos.
             </p>
           )}
-          <div className="cherry-area-field cherry-plan-filter">
-            <label htmlFor="plan-filter">Mostrar planos</label>
+          <div className="cherry-filters">
+            <label className="sr-only" htmlFor="plan-filter">
+              Mostrar planos
+            </label>
             <select
               id="plan-filter"
-              className="cherry-input"
+              className="cherry-select"
               value={state.filter}
               disabled={state.pending || busy || modal !== null}
               onChange={(event) =>
@@ -220,11 +236,15 @@ export function ActionPlansSection({
           </div>
           <ActionPlansList
             state={state}
+            disclosure={disclosure}
+            timezone={timezone}
             readOnly={readOnly}
             disabled={disabled}
             mutationDisabled={mutationDisabled}
             requestFocus={requestFocus}
             open={open}
+            onSessionEnded={onSessionEnded}
+            onNotice={onNotice}
           />
         </>
       )}

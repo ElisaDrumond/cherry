@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AuthError } from "../../../shared/api/http";
+import { resolveConflict } from "../edit-conflict";
+import type { SaveResult } from "../edit-conflict";
 import {
   getOccurrence,
   listOccurrences,
@@ -18,7 +20,7 @@ import type {
 } from "./tasks-api";
 
 const STATUS_NOTICES: Record<OccurrenceStatus, string> = {
-  TODO: "Tarefa marcada como a fazer.",
+  TODO: "Tarefa marcada como pendente.",
   IN_PROGRESS: "Tarefa em andamento.",
   DONE: "Tarefa concluída.",
   CANCELLED: "Tarefa cancelada.",
@@ -50,22 +52,22 @@ export function useTasks(
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<{
     key: string;
+    query: string;
     page: TaskPage | null;
     error: string;
   } | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  // The confirmation on screen was reviewed on data that has changed since.
+  const [stale, setStale] = useState(false);
   const mounted = useRef(false);
   const lock = useRef(false);
   const cursor = cursors.at(-1) ?? null;
-  const key = JSON.stringify([
-    actionPlanId,
-    filter,
-    statusFilter,
-    cursor,
-    revision,
-  ]);
+  const query = JSON.stringify([actionPlanId, filter, statusFilter, cursor]);
+  const key = `${revision}:${query}`;
   const current = result?.key === key ? result : null;
+  // Reloading the same query keeps its rows on screen until the new ones come.
+  const shown = result?.query === query ? result.page : null;
 
   useEffect(() => {
     mounted.current = true;
@@ -78,7 +80,7 @@ export function useTasks(
     let active = true;
     listOccurrences(actionPlanId, filter, statusFilter, cursor)
       .then((page) => {
-        if (active) setResult({ key, page, error: "" });
+        if (active) setResult({ key, query, page, error: "" });
       })
       .catch((error: unknown) => {
         if (!active) return;
@@ -87,6 +89,7 @@ export function useTasks(
         else
           setResult({
             key,
+            query,
             page: null,
             error: "Não foi possível carregar as tarefas. Tente novamente.",
           });
@@ -94,7 +97,7 @@ export function useTasks(
     return () => {
       active = false;
     };
-  }, [actionPlanId, filter, statusFilter, cursor, key, onSessionEnded]);
+  }, [actionPlanId, filter, statusFilter, cursor, query, key, onSessionEnded]);
 
   function reload() {
     setCursors([null]);
@@ -102,17 +105,33 @@ export function useTasks(
   }
 
   // One operation at a time; the outcome of a confirmed change is always told.
-  async function run<T>(action: () => Promise<T>): Promise<T | null> {
+  // `recover` answers for a refused change that needs no error message.
+  async function run<T>(
+    action: () => Promise<T>,
+    recover?: (error: unknown) => Promise<boolean>,
+  ): Promise<T | null> {
     if (lock.current) return null;
     lock.current = true;
     setPending(true);
     setError("");
     try {
-      return await action();
+      const value = await action();
+      if (mounted.current) setStale(false);
+      return value;
     } catch (error) {
+      const recovered = recover ? await recover(error) : false;
       if (error instanceof AuthError && error.status === 401) onSessionEnded();
       else if (mounted.current) {
-        setError(errorMessage(error));
+        if (!recovered) {
+          setError(errorMessage(error));
+          setStale(
+            (stale) =>
+              stale ||
+              (error instanceof AuthError &&
+                error.status === 409 &&
+                error.code === null),
+          );
+        }
         reload();
       }
       return null;
@@ -122,11 +141,15 @@ export function useTasks(
     }
   }
 
-  async function mutate(action: () => Promise<Task>, notice: string) {
+  async function mutate(
+    action: () => Promise<Task>,
+    notice: string,
+    recover?: (error: unknown) => Promise<boolean>,
+  ) {
     const saved = await run(async () => {
       onNotice("");
       return action();
-    });
+    }, recover);
     if (!saved) return false;
     onNotice(notice);
     if (mounted.current) reload();
@@ -137,11 +160,12 @@ export function useTasks(
 
   return {
     filter,
-    page: current?.page ?? null,
+    page: shown,
     loading: current === null,
     loadError: current?.error ?? "",
     pending,
     error,
+    stale,
     clearError,
     reload,
     changeFilter: (value: TaskState) => {
@@ -190,12 +214,35 @@ export function useTasks(
         ? { ...saved, futureSessions: task.futureSessions }
         : null;
     },
-    save: (fields: TaskFields, task?: Task) =>
-      mutate(
-        () =>
-          task ? updateTask(task, fields) : createTask(actionPlanId, fields),
-        task ? "Tarefa atualizada." : "Tarefa criada.",
-      ),
+    save: async (
+      fields: TaskFields,
+      task?: Task,
+    ): Promise<SaveResult<TaskDetail>> => {
+      if (!task) {
+        const created = await mutate(
+          () => createTask(actionPlanId, fields),
+          "Tarefa criada.",
+        );
+        // A new task is never hidden by the filters in use.
+        if (created && mounted.current) {
+          setFilter("active");
+          setStatusFilter((value) => (value === "TODO" ? value : "all"));
+        }
+        return { kind: created ? "saved" : "failed" };
+      }
+      let refused: SaveResult<TaskDetail> = { kind: "failed" };
+      const saved = await mutate(
+        () => updateTask(task, fields),
+        "Tarefa atualizada.",
+        async (error) => {
+          refused = await resolveConflict(error, task, () =>
+            getTask(actionPlanId, task.id),
+          );
+          return refused.kind !== "failed";
+        },
+      );
+      return saved ? { kind: "saved" } : refused;
+    },
     archive: (task: TaskDetail) =>
       mutate(
         () =>

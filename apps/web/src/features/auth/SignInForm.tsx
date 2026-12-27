@@ -1,5 +1,6 @@
 import { Button } from "../../shared/ui/Button";
 import { formatCooldown } from "./email-cooldown";
+import { GoogleButton } from "./GoogleButton";
 
 type SignInFormProps = {
   email: string;
@@ -26,16 +27,12 @@ export function SignInForm({
 }: SignInFormProps) {
   return (
     <>
-      <Button
-        variant="google"
-        fullWidth
+      <GoogleButton
         disabled={!isGoogleEnabled}
         blocked={isBusy}
         busy={pendingAction === "google"}
         onClick={onGoogle}
-      >
-        Entrar com Google
-      </Button>
+      />
       {!isGoogleEnabled && (
         <p className="cherry-muted">
           Login Google indisponível neste ambiente.

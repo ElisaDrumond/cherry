@@ -66,7 +66,7 @@ test("loads the first page of plans", async () => {
 test("a saved plan reports plain success when the project refreshes", async () => {
   const result = await renderPlans();
   await act(async () => {
-    expect(await result.current.save(fields)).toBe(true);
+    expect(await result.current.save(fields)).toEqual({ kind: "saved" });
   });
   expect(onNotice).toHaveBeenLastCalledWith("Plano criado.");
   expect(onProjectStale).not.toHaveBeenCalled();
@@ -80,7 +80,7 @@ describe("when the refresh after a confirmed change fails", () => {
     const result = await renderPlans();
     refreshProject.mockResolvedValueOnce(project).mockRejectedValue(failure);
     await act(async () => {
-      expect(await result.current.save(fields)).toBe(true);
+      expect(await result.current.save(fields)).toEqual({ kind: "saved" });
     });
     expect(api.createActionPlan).toHaveBeenCalledTimes(1);
     expect(result.current.error).toBe("");
@@ -98,7 +98,7 @@ describe("when the refresh after a confirmed change fails", () => {
       .mockResolvedValueOnce(project)
       .mockRejectedValue(new AuthError(401));
     await act(async () => {
-      expect(await result.current.save(fields)).toBe(true);
+      expect(await result.current.save(fields)).toEqual({ kind: "saved" });
     });
     expect(onSessionEnded).toHaveBeenCalledTimes(1);
     expect(onProjectStale).not.toHaveBeenCalled();
@@ -111,7 +111,8 @@ const other = { ...plan, id: "plan-b" };
 describe.each([
   {
     notice: "Plano atualizado",
-    run: (plans: Plans) => plans.save(fields, plan),
+    run: async (plans: Plans) =>
+      (await plans.save(fields, plan)).kind === "saved",
     request: () => api.updateActionPlan,
     args: [plan, fields],
   },
@@ -165,7 +166,7 @@ describe("when the change itself is not confirmed", () => {
     const result = await renderPlans();
     refreshProject.mockResolvedValue(null);
     await act(async () => {
-      expect(await result.current.save(fields)).toBe(false);
+      expect(await result.current.save(fields)).toEqual({ kind: "failed" });
     });
     expect(api.createActionPlan).not.toHaveBeenCalled();
     expect(result.current.error).toContain("mudou");
@@ -176,7 +177,7 @@ describe("when the change itself is not confirmed", () => {
     const result = await renderPlans();
     refreshProject.mockRejectedValue(new TypeError("offline"));
     await act(async () => {
-      expect(await result.current.save(fields)).toBe(false);
+      expect(await result.current.save(fields)).toEqual({ kind: "failed" });
     });
     expect(api.createActionPlan).not.toHaveBeenCalled();
     expect(result.current.error).toContain("Não foi possível confirmar");
@@ -200,10 +201,53 @@ describe("when the change itself is not confirmed", () => {
     const result = await renderPlans();
     vi.mocked(api.createActionPlan).mockRejectedValue(new AuthError(409));
     await act(async () => {
-      expect(await result.current.save(fields)).toBe(false);
+      expect(await result.current.save(fields)).toEqual({ kind: "failed" });
     });
     expect(result.current.error).toContain("mudou");
     expect(onNotice).not.toHaveBeenCalledWith("Plano criado.");
     expect(onProjectStale).not.toHaveBeenCalled();
+  });
+});
+
+describe("when the plan changed elsewhere", () => {
+  const latest = { ...plan, title: "Read", version: 2, futureSessions: 0 };
+
+  test("409 on save returns the latest record and reports no generic error", async () => {
+    const result = await renderPlans();
+    vi.mocked(api.updateActionPlan).mockRejectedValue(new AuthError(409));
+    vi.mocked(api.getActionPlan).mockResolvedValue(latest);
+    await act(async () => {
+      expect(await result.current.save(fields, plan)).toEqual({
+        kind: "conflict",
+        latest,
+      });
+    });
+    expect(result.current.error).toBe("");
+    expect(result.current.pending).toBe(false);
+  });
+
+  test("a refused confirmation is stale until the review is refreshed", async () => {
+    const result = await renderPlans();
+    vi.mocked(api.updateActionPlan).mockRejectedValue(new AuthError(409));
+    await act(async () => {
+      await result.current.transition(plan, { status: "ARCHIVED" });
+    });
+    expect(result.current.stale).toBe(true);
+    vi.mocked(api.getActionPlan).mockResolvedValue(latest);
+    await act(async () => {
+      await result.current.loadForAction(plan.id);
+    });
+    expect(result.current.stale).toBe(false);
+  });
+
+  test("a plan with tasks is refused, not stale", async () => {
+    const result = await renderPlans();
+    vi.mocked(api.deleteActionPlan).mockRejectedValue(
+      new AuthError(409, "PLAN_HAS_TASKS"),
+    );
+    await act(async () => {
+      await result.current.remove(plan);
+    });
+    expect(result.current.stale).toBe(false);
   });
 });

@@ -1,22 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Button } from "../../../shared/ui/Button";
+import { LoadState } from "../../../shared/ui/LoadState";
 import { Snackbar } from "../../../shared/ui/Snackbar";
-import { PlanningActionsMenu } from "../PlanningActionsMenu";
-import { ProjectPriorityTag } from "../projects/ProjectPriority";
-import { TaskDialogs } from "./TaskDialogs";
-import type { TaskModal } from "./TaskDialogs";
-import { OCCURRENCE_LABELS, taskStatusLabel, taskSummary } from "./task-labels";
+import { QuickCapture } from "./QuickCapture";
+import { TaskList } from "./TaskList";
+import { useTaskDrafts } from "./task-drafts";
+import { OCCURRENCE_LABELS } from "./task-labels";
 import { OCCURRENCE_STATUSES } from "./tasks-api";
-import type {
-  OccurrenceStatus,
-  Task,
-  TaskDetail,
-  TaskFields,
-} from "./tasks-api";
+import { useTaskActions } from "./useTaskActions";
 import { useTasks } from "./useTasks";
 
 export function TasksSection({
   actionPlanId,
+  planTitle,
   timezone,
   readOnlyReason = "",
   busy = false,
@@ -25,6 +21,7 @@ export function TasksSection({
   onNotice,
 }: {
   actionPlanId: string | null;
+  planTitle: string;
   timezone: string;
   readOnlyReason?: string;
   busy?: boolean;
@@ -33,141 +30,160 @@ export function TasksSection({
   onNotice: (message: string) => void;
 }) {
   const state = useTasks(actionPlanId, onSessionEnded, onNotice);
-  const [modal, setModal] = useState<TaskModal | null>(null);
-  const title = useRef<HTMLHeadingElement>(null);
-  const focusTarget = useRef<string | null>(null);
+  // Several plans may be open at once, so every id carries its scope.
+  const scope = actionPlanId ?? "inbox";
+  const titleId = `tasks-title-${scope}`;
+  const newTaskId = `new-task-button-${scope}`;
+  const drafts = useTaskDrafts();
+  const hasDraft = drafts.read(scope).trim() !== "";
+  const [capturing, setCapturing] = useState(false);
+  const [captureFailed, setCaptureFailed] = useState(false);
+  const actions = useTaskActions(state, {
+    busy,
+    fallbackFocusId: titleId,
+    onCreated: () => {
+      drafts.write(scope, "");
+      setCapturing(false);
+      return newTaskId;
+    },
+  });
+  const { modal, disabled } = actions;
   const readOnly = readOnlyReason !== "";
-  const disabled = busy || state.pending || state.loading || modal !== null;
 
-  useEffect(() => {
-    if (modal || state.pending || state.loading || !focusTarget.current) return;
-    const target = document.getElementById(focusTarget.current);
-    focusTarget.current = null;
-    if (target instanceof HTMLButtonElement && !target.disabled) target.focus();
-    else title.current?.focus();
-  }, [modal, state.pending, state.loading]);
-
-  function close() {
-    setModal(null);
+  function forgetFailure() {
+    if (!captureFailed) return;
+    setCaptureFailed(false);
+    state.clearError();
   }
 
-  async function open(task: Task, kind: "view" | "edit" | "archive") {
-    focusTarget.current =
-      kind === "view" ? `task-open-${task.id}` : `task-menu-trigger-${task.id}`;
-    const current = await (kind === "view" && task.occurrence
-      ? state.loadOccurrence(task)
-      : state.loadForAction(task.id));
-    if (current) setModal({ kind, task: current });
+  function closeCapture() {
+    setCapturing(false);
+    forgetFailure();
+    document.getElementById(newTaskId)?.focus();
   }
 
-  async function save(fields: TaskFields) {
-    if (!modal) return;
-    if (
-      await state.save(fields, modal.kind === "edit" ? modal.task : undefined)
-    )
-      close();
+  function keepDraft() {
+    closeCapture();
+    if (hasDraft)
+      onNotice("Rascunho guardado. Abra Nova tarefa para continuar.");
   }
 
-  async function archive(task: TaskDetail) {
-    if (await state.archive(task)) close();
+  function openCapture() {
+    actions.dismissPanel();
+    setCapturing(true);
   }
 
-  async function confirmStatus(task: TaskDetail, status: OccurrenceStatus) {
-    if (await state.changeStatus(task, status)) close();
-  }
-
-  // Cancelling is always confirmed; completing only when time is reserved.
-  function changeStatus(task: TaskDetail, status: OccurrenceStatus) {
-    if (
-      status === "CANCELLED" ||
-      (status === "DONE" && task.futureSessions > 0)
-    ) {
-      state.clearError();
-      setModal({ kind: "status", status, task });
-    } else void confirmStatus(task, status);
-  }
-
-  async function mark(task: TaskDetail, itemId: string, isDone: boolean) {
-    const updated = await state.markItem(task, itemId, isDone);
-    if (updated)
-      setModal((current) =>
-        current?.kind === "view" && current.task.id === updated.id
-          ? { kind: "view", task: updated }
-          : current,
-      );
+  async function capture(title: string) {
+    setCaptureFailed(false);
+    const saved = await state.save({
+      title,
+      notes: null,
+      dueDate: null,
+      priority: null,
+      estimateMinutes: null,
+      checklist: [],
+    });
+    setCaptureFailed(saved.kind !== "saved");
+    return saved.kind === "saved";
   }
 
   return (
     <section
-      id="tasks"
-      className="cherry-stack cherry-plans"
-      aria-labelledby="tasks-title"
+      id={`tasks-${scope}`}
+      className="cherry-stack cherry-tasks"
+      aria-labelledby={titleId}
     >
-      <div className="cherry-project-card-header">
-        <h2
-          id="tasks-title"
-          ref={title}
-          tabIndex={-1}
-          className="cherry-subheading"
-        >
-          Tarefas
-        </h2>
+      <div
+        className={actionPlanId ? "cherry-section-head" : "cherry-page-head"}
+      >
+        {actionPlanId ? (
+          <h2 id={titleId} tabIndex={-1}>
+            Tarefas
+          </h2>
+        ) : (
+          <div>
+            <h1 id={titleId} tabIndex={-1} className="cherry-heading">
+              Inbox
+            </h1>
+            <p className="cherry-muted">
+              Guarde aqui o que ainda não faz parte de um plano.
+            </p>
+          </div>
+        )}
         <Button
-          id="new-task-button"
-          disabled={disabled || readOnly || Boolean(state.loadError)}
-          onClick={() => {
-            state.clearError();
-            focusTarget.current = "new-task-button";
-            setModal({ kind: "create" });
-          }}
+          id={newTaskId}
+          aria-expanded={capturing}
+          disabled={
+            readOnly ||
+            state.pending ||
+            (!capturing && (disabled || Boolean(state.loadError)))
+          }
+          onClick={capturing ? keepDraft : openCapture}
         >
-          Nova tarefa
+          {!capturing && hasDraft ? "Continuar rascunho" : "Nova tarefa"}
         </Button>
       </div>
-      {readOnly && <p className="cherry-muted">{readOnlyReason}</p>}
-      <div className="cherry-task-filters">
-        <div className="cherry-area-field cherry-plan-filter">
-          <label htmlFor="task-filter">Mostrar tarefas</label>
-          <select
-            id="task-filter"
-            className="cherry-input"
-            value={state.filter}
-            disabled={state.pending || busy || modal !== null}
-            onChange={(event) =>
-              state.changeFilter(
-                event.target.value === "archived" ? "archived" : "active",
-              )
-            }
-          >
-            <option value="active">Não arquivadas</option>
-            <option value="archived">Arquivadas</option>
-          </select>
-        </div>
-        <div className="cherry-area-field cherry-plan-filter">
-          <label htmlFor="task-status-filter">Estado</label>
-          <select
-            id="task-status-filter"
-            className="cherry-input"
-            value={state.statusFilter}
-            disabled={state.pending || busy || modal !== null}
-            onChange={(event) =>
-              state.changeStatusFilter(
-                OCCURRENCE_STATUSES.find(
-                  (status) => status === event.target.value,
-                ) ?? "all",
-              )
-            }
-          >
-            <option value="all">Todos os estados</option>
-            {OCCURRENCE_STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {OCCURRENCE_LABELS[status]}
-              </option>
-            ))}
-          </select>
-        </div>
+      {readOnly && <p className="cherry-note">{readOnlyReason}</p>}
+      <div className="cherry-filters">
+        <label className="sr-only" htmlFor={`task-filter-${scope}`}>
+          Mostrar tarefas
+        </label>
+        <select
+          id={`task-filter-${scope}`}
+          className="cherry-select"
+          value={state.filter}
+          disabled={state.pending || busy || modal !== null}
+          onChange={(event) =>
+            state.changeFilter(
+              event.target.value === "archived" ? "archived" : "active",
+            )
+          }
+        >
+          <option value="active">Não arquivadas</option>
+          <option value="archived">Arquivadas</option>
+        </select>
+        <label className="sr-only" htmlFor={`task-status-filter-${scope}`}>
+          Estado
+        </label>
+        <select
+          id={`task-status-filter-${scope}`}
+          className="cherry-select"
+          value={state.statusFilter}
+          disabled={state.pending || busy || modal !== null}
+          onChange={(event) =>
+            state.changeStatusFilter(
+              OCCURRENCE_STATUSES.find(
+                (status) => status === event.target.value,
+              ) ?? "all",
+            )
+          }
+        >
+          <option value="all">Todos os estados</option>
+          {OCCURRENCE_STATUSES.map((status) => (
+            <option key={status} value={status}>
+              {OCCURRENCE_LABELS[status]}
+            </option>
+          ))}
+        </select>
       </div>
-      {!modal && (
+      {capturing && !readOnly && (
+        <QuickCapture
+          scope={scope}
+          pending={state.pending}
+          error={captureFailed ? state.error : ""}
+          onEdit={forgetFailure}
+          onAdd={capture}
+          onDetails={(title) =>
+            actions.create(title, `quick-task-details-${scope}`)
+          }
+          onClose={keepDraft}
+          onDiscard={() => {
+            drafts.write(scope, "");
+            closeCapture();
+          }}
+        />
+      )}
+      {!modal && !actions.opened && !captureFailed && (
         <Snackbar
           tone="error"
           message={state.error}
@@ -175,17 +191,12 @@ export function TasksSection({
         />
       )}
       <div aria-busy={state.loading}>
-        {state.loading && <p role="status">Carregando tarefas…</p>}
-        {state.loadError && (
-          <div className="cherry-area-field">
-            <p role="alert" className="cherry-muted">
-              {state.loadError}
-            </p>
-            <Button variant="secondary" onClick={state.reload}>
-              Tentar novamente
-            </Button>
-          </div>
-        )}
+        <LoadState
+          loading={state.loading && !state.page}
+          error={state.loadError}
+          loadingLabel="Carregando tarefas…"
+          onRetry={state.reload}
+        />
         {state.page?.items.length === 0 && (
           <p className="cherry-muted">
             {state.statusFilter !== "all"
@@ -197,57 +208,14 @@ export function TasksSection({
                   : emptyMessage}
           </p>
         )}
-        <ul className="cherry-areas-list">
-          {state.page?.items.map((task) => (
-            <li
-              key={task.id}
-              className="cherry-record cherry-area-record cherry-plan-record"
-              data-task-id={task.id}
-            >
-              <div className="cherry-plan-content">
-                <button
-                  type="button"
-                  id={`task-open-${task.id}`}
-                  className="cherry-plan-name"
-                  disabled={disabled}
-                  aria-label={`Ver tarefa ${task.title}`}
-                  onClick={() => void open(task, "view")}
-                >
-                  {task.title}
-                </button>
-                <p className="cherry-muted cherry-plan-period">
-                  {taskSummary(task)}
-                </p>
-                {task.priority && <ProjectPriorityTag value={task.priority} />}
-              </div>
-              {taskStatusLabel(task) && (
-                <span className="cherry-project-status">
-                  {taskStatusLabel(task)}
-                </span>
-              )}
-              {!readOnly && (
-                <PlanningActionsMenu
-                  record={{
-                    id: task.id,
-                    title: task.title,
-                    status: task.archivedAt ? "ARCHIVED" : "ACTIVE",
-                  }}
-                  prefix="task"
-                  disabled={disabled}
-                  onEdit={() => void open(task, "edit")}
-                  onArchive={() => {
-                    if (!task.archivedAt) {
-                      void open(task, "archive");
-                      return;
-                    }
-                    focusTarget.current = `task-menu-trigger-${task.id}`;
-                    void state.restore(task);
-                  }}
-                />
-              )}
-            </li>
-          ))}
-        </ul>
+        <TaskList
+          state={state}
+          actions={actions}
+          label="Tarefas"
+          planTitle={planTitle}
+          timezone={timezone}
+          readOnly={readOnly}
+        />
         {(state.hasPrevious || state.page?.nextCursor) && (
           <div className="cherry-area-actions">
             <Button
@@ -267,22 +235,6 @@ export function TasksSection({
           </div>
         )}
       </div>
-      <TaskDialogs
-        modal={modal}
-        state={state}
-        readOnly={readOnly}
-        timezone={timezone}
-        onEdit={(task) => {
-          state.clearError();
-          setModal({ kind: "edit", task });
-        }}
-        onClose={close}
-        onSave={(fields) => void save(fields)}
-        onArchive={(task) => void archive(task)}
-        onStatus={changeStatus}
-        onConfirmStatus={(task, status) => void confirmStatus(task, status)}
-        onMark={(task, itemId, isDone) => void mark(task, itemId, isDone)}
-      />
     </section>
   );
 }

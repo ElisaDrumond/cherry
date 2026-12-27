@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { Icon } from "../../../shared/ui/Icon";
 import {
   calendarDays,
   civilMonth,
@@ -13,7 +15,7 @@ const FIELDS = [
   ["start", "Início previsto"],
   ["due", "Término previsto"],
 ] as const;
-const DUE_FIELD = [["due", "Prazo (opcional)"]] as const;
+const DUE_FIELD = [["due", "Prazo"]] as const;
 const MONTHS = [
   "Jan",
   "Fev",
@@ -63,8 +65,12 @@ function Calendar({
     dayOnly || value?.length === 10 ? "day" : "month",
   );
   const initialFocus = useRef<HTMLButtonElement>(null);
+  const root = useRef<HTMLFieldSetElement>(null);
   useEffect(() => {
     initialFocus.current?.focus();
+    // The whole calendar, not only the focused control. Missing in jsdom.
+    if ("scrollIntoView" in Element.prototype)
+      root.current?.scrollIntoView({ block: "nearest" });
   }, []);
   const previous = shiftCalendarMonth(view, mode === "month" ? -12 : -1);
   const next = shiftCalendarMonth(view, mode === "month" ? 12 : 1);
@@ -81,6 +87,7 @@ function Calendar({
 
   return (
     <fieldset
+      ref={root}
       className="cherry-project-calendar"
       disabled={disabled}
       id={id}
@@ -126,7 +133,7 @@ function Calendar({
             )
           }
         >
-          ‹
+          <Icon name="chevron" />
         </button>
         <strong aria-live="polite">
           {mode === "month" ? view.year : formatProjectDate(monthValue)}
@@ -137,7 +144,7 @@ function Calendar({
           disabled={upperLimit}
           onClick={() => setView(next)}
         >
-          ›
+          <Icon name="chevron" />
         </button>
       </div>
       <div className="cherry-calendar-grid" data-mode={mode}>
@@ -210,6 +217,7 @@ export function ProjectPeriodFields({
   restrictPast = true,
   prefix = "project",
   dueOnly = false,
+  beside,
 }: {
   today: string;
   start: string | null;
@@ -219,6 +227,8 @@ export function ProjectPeriodFields({
   prefix?: string;
   /** Shows a single exact day, without a start or an approximate month. */
   dueOnly?: boolean;
+  /** A related field for the second column when there is a single date. */
+  beside?: ReactNode;
   onChange: (field: Field, value: string | null) => void;
 }) {
   const [active, setActive] = useState<Field | null>(null);
@@ -261,13 +271,15 @@ export function ProjectPeriodFields({
           setActive(null);
       }}
     >
-      <div className={dueOnly ? undefined : "cherry-project-form-grid"}>
+      <div className="cherry-project-form-grid">
         {(dueOnly ? DUE_FIELD : FIELDS).map(([field, label]) => {
           const value = field === "start" ? start : due;
           const display = value ? formatProjectDate(value) : emptyLabel;
           return (
-            <div className="cherry-area-field" key={field}>
-              <label htmlFor={`${prefix}-${field}`}>{label}</label>
+            <div key={field}>
+              <label className="cherry-label" htmlFor={`${prefix}-${field}`}>
+                {label}
+              </label>
               <button
                 type="button"
                 id={`${prefix}-${field}`}
@@ -281,27 +293,18 @@ export function ProjectPeriodFields({
                 onClick={() => setActive(active === field ? null : field)}
               >
                 <span data-empty={!value}>{display}</span>
-                <svg
-                  aria-hidden="true"
-                  width="19"
-                  height="19"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <rect x="3" y="5" width="18" height="16" rx="3" />
-                  <path d="M7 3v4M17 3v4M3 10h18" />
-                </svg>
+                <Icon name="calendar" />
               </button>
             </div>
           );
         })}
+        {beside}
       </div>
       {active && (
-        <div className="cherry-calendar-position" data-field={active}>
+        <div
+          className="cherry-calendar-position"
+          data-side={active === "due" && !dueOnly ? "end" : undefined}
+        >
           <Calendar
             id={`${prefix}-calendar`}
             key={active}

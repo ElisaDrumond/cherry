@@ -3,7 +3,9 @@ import { test } from "node:test";
 import {
   deleteProject,
   formatProjectDate,
+  formatProjectPeriod,
   getProject,
+  listAllProjects,
   listProjects,
   updateProject,
 } from "../src/features/planning/projects/projects-api.ts";
@@ -78,6 +80,21 @@ test("civil month formatting never exposes its storage anchor", () => {
   assert.equal(formatProjectDate(null), "Não definido");
 });
 
+test("a period is short and says which boundary is missing", () => {
+  assert.equal(
+    formatProjectPeriod("2026-08", "2027-06"),
+    "ago 2026 – jun 2027",
+  );
+  assert.equal(
+    formatProjectPeriod("2026-09-01", "2026-11-28"),
+    "1 set 2026 – 28 nov 2026",
+  );
+  assert.equal(formatProjectPeriod("2027-09", "2027-09"), "set 2027");
+  assert.equal(formatProjectPeriod("2027-03", null), "a partir de mar 2027");
+  assert.equal(formatProjectPeriod(null, "2027-05-21"), "até 21 mai 2027");
+  assert.equal(formatProjectPeriod(null, null), "Sem período previsto");
+});
+
 test("project deletion sends version and exact confirmation", async (t) => {
   const fetch = t.mock.method(globalThis, "fetch", async (url, options) => {
     assert.equal(url, `/api/v1/projects/${project.id}`);
@@ -113,4 +130,29 @@ test("project detail requires a valid linked plan count", async (t) => {
     );
     await assert.rejects(getProject(project.id));
   }
+});
+
+test("reading every project follows the cursor and rejects a repeated one", async (t) => {
+  const urls = [];
+  const pages = [
+    { items: [project], nextCursor: "next" },
+    { items: [project, { ...project, id: "second" }], nextCursor: null },
+  ];
+  const fetch = t.mock.method(globalThis, "fetch", async (url) => {
+    urls.push(url);
+    return Response.json(pages[urls.length - 1]);
+  });
+  const items = await listAllProjects("current");
+  assert.deepEqual(
+    items.map(({ id }) => id),
+    [project.id, "second"],
+  );
+  assert.deepEqual(urls, [
+    "/api/v1/projects?status=current&area=all&limit=100",
+    "/api/v1/projects?status=current&area=all&limit=100&cursor=next",
+  ]);
+  fetch.mock.mockImplementation(async () =>
+    Response.json({ items: [], nextCursor: "same" }),
+  );
+  await assert.rejects(listAllProjects("current"), /lista de projetos mudou/);
 });

@@ -1,13 +1,15 @@
 import { Button } from "../../../shared/ui/Button";
 import { Modal } from "../../../shared/ui/Modal";
 import { Snackbar } from "../../../shared/ui/Snackbar";
+import type { SaveResult } from "../edit-conflict";
 import { ProjectForm } from "./ProjectForm";
-import { PROJECT_STATUSES, STATUS_LABELS } from "./projects-api";
+import { OPEN_STATUSES } from "./projects-api";
 import type {
   ProjectDetail,
   ProjectFields,
   ProjectStatus,
 } from "./projects-api";
+import { StatusChips } from "./StatusChips";
 import type { useProjects } from "./useProjects";
 
 export type ProjectModal =
@@ -26,8 +28,10 @@ export function ProjectDialogs({
   restoreStatus,
   setRestoreStatus,
   closeModal,
+  setModal,
   save,
   transition,
+  remove,
 }: {
   modal: ProjectModal | null;
   state: ReturnType<typeof useProjects>;
@@ -37,33 +41,59 @@ export function ProjectDialogs({
   restoreStatus: ProjectStatus | "";
   setRestoreStatus: (value: ProjectStatus | "") => void;
   closeModal: () => void;
-  save: (fields: ProjectFields) => Promise<void>;
+  setModal: (modal: ProjectModal) => void;
+  save: (
+    fields: ProjectFields,
+    project?: ProjectDetail,
+  ) => Promise<SaveResult<ProjectDetail>>;
   transition: () => Promise<void>;
+  remove: () => Promise<void>;
 }) {
+  // After a 409: the same question again, about what is there now.
+  async function review() {
+    if (!modal || modal.kind === "create") return;
+    const project = await state.loadForAction(modal.project.id);
+    if (!project) return;
+    setConfirmation("");
+    setModal({
+      kind:
+        modal.kind === "delete"
+          ? "delete"
+          : project.status === "ARCHIVED"
+            ? "restore"
+            : "archive",
+      project,
+    });
+  }
+  const refresh = (
+    <Button busy={state.pending} onClick={() => void review()}>
+      Atualizar revisão
+    </Button>
+  );
+  // A reviewed confirmation is a new question, with the focus back on it.
+  const key =
+    modal && modal.kind !== "create"
+      ? `${modal.project.id}:${modal.project.version}:${modal.project.futureSessions}:${modal.project.linkedPlans}`
+      : "new";
   return (
     <>
       {modal && (modal.kind === "create" || modal.kind === "edit") && (
-        <Modal
-          title={modal.kind === "create" ? "Novo projeto" : "Editar projeto"}
-          titleId="project-form-title"
+        <ProjectForm
+          key={key}
+          timezone={timezone}
+          project={modal.kind === "edit" ? modal.project : undefined}
+          areas={state.areas}
           pending={state.pending}
+          error={state.error}
+          onSave={save}
+          onUseLatest={(project) => setModal({ kind: "edit", project })}
           onCancel={closeModal}
-        >
-          <ProjectForm
-            timezone={timezone}
-            project={modal.kind === "edit" ? modal.project : undefined}
-            areas={state.areas}
-            pending={state.pending}
-            error={state.error}
-            onDismissError={state.clearError}
-            onSave={(fields) => void save(fields)}
-            onCancel={closeModal}
-          />
-        </Modal>
+        />
       )}
 
       {modal?.kind === "delete" && (
         <Modal
+          key={key}
           title="Excluir projeto?"
           titleId="project-delete-title"
           descriptionId="project-delete-description"
@@ -102,28 +132,27 @@ export function ProjectDialogs({
             >
               Cancelar
             </Button>
-            <Button
-              busy={state.pending}
-              disabled={
-                modal.project.linkedPlans > 0 &&
-                confirmation !== modal.project.title
-              }
-              onClick={() => {
-                void state
-                  .remove(modal.project, confirmation)
-                  .then((removed) => {
-                    if (removed) closeModal();
-                  });
-              }}
-            >
-              Excluir projeto
-            </Button>
+            {state.stale ? (
+              refresh
+            ) : (
+              <Button
+                busy={state.pending}
+                disabled={
+                  modal.project.linkedPlans > 0 &&
+                  confirmation !== modal.project.title
+                }
+                onClick={() => void remove()}
+              >
+                Excluir projeto
+              </Button>
+            )}
           </div>
         </Modal>
       )}
 
       {modal && (modal.kind === "archive" || modal.kind === "restore") && (
         <Modal
+          key={key}
           title={`${modal.kind === "archive" ? "Arquivar" : "Restaurar"} ${modal.project.title}?`}
           titleId="project-transition-title"
           descriptionId="project-transition-description"
@@ -143,27 +172,13 @@ export function ProjectDialogs({
               : "Escolha o estado para o qual o projeto deve retornar."}
           </p>
           {modal.kind === "restore" && (
-            <div className="cherry-area-field">
-              <label htmlFor="restore-project-status">Status</label>
-              <select
-                id="restore-project-status"
-                className="cherry-input"
-                value={restoreStatus}
-                disabled={state.pending}
-                onChange={(event) =>
-                  setRestoreStatus(event.target.value as ProjectStatus | "")
-                }
-              >
-                <option value="">Selecione</option>
-                {PROJECT_STATUSES.filter((value) => value !== "ARCHIVED").map(
-                  (value) => (
-                    <option key={value} value={value}>
-                      {STATUS_LABELS[value]}
-                    </option>
-                  ),
-                )}
-              </select>
-            </div>
+            <StatusChips
+              name="restore-project-status"
+              statuses={OPEN_STATUSES}
+              value={restoreStatus}
+              disabled={state.pending}
+              onChange={setRestoreStatus}
+            />
           )}
           <div className="cherry-modal-actions">
             <Button
@@ -174,15 +189,19 @@ export function ProjectDialogs({
             >
               Cancelar
             </Button>
-            <Button
-              busy={state.pending}
-              disabled={modal.kind === "restore" && !restoreStatus}
-              onClick={() => void transition()}
-            >
-              {modal.kind === "archive"
-                ? "Arquivar projeto"
-                : "Restaurar projeto"}
-            </Button>
+            {state.stale ? (
+              refresh
+            ) : (
+              <Button
+                busy={state.pending}
+                disabled={modal.kind === "restore" && !restoreStatus}
+                onClick={() => void transition()}
+              >
+                {modal.kind === "archive"
+                  ? "Arquivar projeto"
+                  : "Restaurar projeto"}
+              </Button>
+            )}
           </div>
         </Modal>
       )}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button } from "../../../shared/ui/Button";
+import { Icon } from "../../../shared/ui/Icon";
 
 export type ChecklistDraft = { key: string; id?: string; label: string };
 
@@ -43,7 +44,7 @@ export function TaskChecklistField({
 
   return (
     <fieldset className="cherry-task-checklist" disabled={disabled}>
-      <legend>Checklist (opcional)</legend>
+      <legend className="cherry-label">Checklist</legend>
       {items.length > 0 && (
         <ol>
           {items.map((item, index) => {
@@ -78,7 +79,7 @@ export function TaskChecklistField({
                   disabled={index === 0}
                   onClick={() => move(index, -1)}
                 >
-                  <span aria-hidden="true">↑</span>
+                  <Icon name="up" />
                 </button>
                 <button
                   type="button"
@@ -86,14 +87,14 @@ export function TaskChecklistField({
                   disabled={index === items.length - 1}
                   onClick={() => move(index, 1)}
                 >
-                  <span aria-hidden="true">↓</span>
+                  <Icon name="down" />
                 </button>
                 <button
                   type="button"
                   aria-label={`Remover ${name}`}
                   onClick={() => remove(index)}
                 >
-                  <span aria-hidden="true">×</span>
+                  <Icon name="close" />
                 </button>
               </li>
             );
@@ -102,10 +103,11 @@ export function TaskChecklistField({
       )}
       <Button
         id="task-checklist-add"
-        variant="secondary"
+        variant="quiet"
         disabled={disabled || items.length >= MAX_ITEMS}
         onClick={add}
       >
+        <Icon name="plus" />
         Adicionar item
       </Button>
     </fieldset>

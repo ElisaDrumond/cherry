@@ -11,6 +11,19 @@ export const PROJECT_STATUSES = [
 ] as const;
 
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
+
+export const OPEN_STATUSES = PROJECT_STATUSES.filter(
+  (value) => value !== "ARCHIVED",
+);
+
+// What a form offers: archiving and restoring have their own dialogs.
+export function statusChoices(
+  current: ProjectStatus | undefined,
+): readonly ProjectStatus[] {
+  if (!current) return ["PLANNED", "ACTIVE"];
+  return current === "ARCHIVED" ? ["ARCHIVED"] : OPEN_STATUSES;
+}
+
 export type ProjectFilter = ProjectStatus | "current" | "all";
 export type ProjectPriority = "LOW" | "MEDIUM" | "HIGH";
 
@@ -164,6 +177,10 @@ export async function listProjects(
 ): Promise<ProjectPage> {
   const query = new URLSearchParams({ status, area });
   if (cursor) query.set("cursor", cursor);
+  return readPage(query);
+}
+
+async function readPage(query: URLSearchParams): Promise<ProjectPage> {
   const value = await request(`/projects?${query}`);
   if (
     !record(value) ||
@@ -172,6 +189,24 @@ export async function listProjects(
   )
     throw new Error("Não foi possível ler a lista de projetos.");
   return { items: value.items.map(readProject), nextCursor: value.nextCursor };
+}
+
+export async function listAllProjects(
+  status: ProjectFilter,
+): Promise<Project[]> {
+  // A project that moves between pages while reading must not appear twice.
+  const result = new Map<string, Project>();
+  let cursor: string | null = null;
+  do {
+    const query = new URLSearchParams({ status, area: "all", limit: "100" });
+    if (cursor) query.set("cursor", cursor);
+    const page = await readPage(query);
+    for (const item of page.items) result.set(item.id, item);
+    if (page.nextCursor && page.nextCursor === cursor)
+      throw new Error("A lista de projetos mudou.");
+    cursor = page.nextCursor;
+  } while (cursor);
+  return [...result.values()];
 }
 
 export async function getProject(id: string): Promise<ProjectDetail> {
@@ -238,6 +273,31 @@ export function formatProjectDate(value: string | null) {
     ...(value.length === 7 ? {} : { day: "numeric" }),
     timeZone: "UTC",
   }).format(date);
+}
+
+export function projectAreaName({ area }: Project) {
+  if (!area) return "Sem área";
+  return area.archivedAt ? `${area.name} (arquivada)` : area.name;
+}
+
+export function formatShortDate(value: string) {
+  const [year, month, day] = value.split("-").map(Number);
+  const name = new Intl.DateTimeFormat("pt-BR", {
+    month: "short",
+    timeZone: "UTC",
+  })
+    .format(new Date(Date.UTC(2000, (month ?? 1) - 1)))
+    .replace(".", "");
+  return `${day ? `${day} ` : ""}${name} ${year}`;
+}
+
+export function formatProjectPeriod(start: string | null, due: string | null) {
+  if (start && due)
+    return start === due
+      ? formatShortDate(start)
+      : `${formatShortDate(start)} – ${formatShortDate(due)}`;
+  if (start) return `a partir de ${formatShortDate(start)}`;
+  return due ? `até ${formatShortDate(due)}` : "Sem período previsto";
 }
 
 export async function deleteProject(project: Project, confirmation: string) {
