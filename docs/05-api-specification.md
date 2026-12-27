@@ -45,8 +45,8 @@ E-mail sintaticamente inválido/token malformado/UUID inválido retorna 400 (pro
 | GET/POST | /tasks | Listar/criar tarefas; `actionPlanId=null` representa Inbox |
 | GET/PATCH | /tasks/{id} | Detalhe, edição, checklist e arquivamento/restauração; sem exclusão física |
 | PUT | /tasks/{id}/recurrence | Definir regra com escopo de mudança |
-| GET | /occurrences | Filtrar por intervalo, projeto, status |
-| PATCH | /occurrences/{id} | Alterar status, data ou exceção da ocorrência |
+| GET | /occurrences | Listar ocorrências de um plano ou da Inbox, com filtro de arquivamento e estado (PLN-05); intervalo e projeto em issue futura |
+| GET/PATCH | /occurrences/{id} | Detalhe com impacto em sessões e mudança de estado (PLN-05); data e exceção em PLN-07 |
 | GET/POST | /sessions | Listar/criar sessões |
 | PATCH/DELETE | /sessions/{id} | Reagendar/cancelar |
 | GET/PUT | /availability | Consultar/definir janelas de disponibilidade |
@@ -135,7 +135,26 @@ TaskDto: id, actionPlanId, title, notes, dueDate (YYYY-MM-DD ou null), priority,
 
 Criação grava tarefa, ocorrência `single` e checklist na mesma transação; falha reverte tudo. Editar preserva os identificadores. Alterar o prazo atualiza a ocorrência `single` enquanto TODO ou IN_PROGRESS; ocorrência concluída ou cancelada mantém o próprio prazo. No PATCH, `checklist` é a lista completa na ordem desejada: item com `id` é mantido, sem `id` é criado e ausente é removido; `id` de outra tarefa retorna 404. Item marcado em alguma ocorrência não pode ser removido: 409 com `message: "CHECKLIST_ITEM_HAS_HISTORY"`, sem alteração parcial.
 
-Arquivar (`archived: true`) segue a política de Projetos e Planos: com sessões futuras ou em andamento exige `expectedFutureSessions` igual à contagem atual; ocorrência, checklist e sessões ficam intactos. `archived: false` restaura. Plano ou projeto arquivado permite consultas e bloqueia criação e alteração de suas tarefas com 409. Mudança de plano, recorrência, estado e marcação do checklist não são aceitos nestas rotas (400) e pertencem às issues PLN-05 a PLN-08. Escritas usam o lock transacional por proprietário de Planning e a versão da tarefa. O POST não deve ser repetido automaticamente; o cabeçalho `Idempotency-Key` do exemplo abaixo ainda não é aceito (ver TD-004).
+Arquivar (`archived: true`) segue a política de Projetos e Planos: com sessões futuras ou em andamento exige `expectedFutureSessions` igual à contagem atual; ocorrência, checklist e sessões ficam intactos. `archived: false` restaura. Plano ou projeto arquivado permite consultas e bloqueia criação e alteração de suas tarefas com 409. Mudança de plano, recorrência, estado e marcação do checklist não são aceitos nestas rotas (400): estado e marcação usam `/occurrences` (PLN-05); os demais pertencem às issues PLN-06 a PLN-08. Escritas usam o lock transacional por proprietário de Planning e a versão da tarefa. O POST não deve ser repetido automaticamente; o cabeçalho `Idempotency-Key` do exemplo abaixo ainda não é aceito (ver TD-004).
+
+### Estados e checklist por ocorrência — PLN-05
+
+| Método | Rota /api/v1 | Entrada e resultado |
+| --- | --- | --- |
+| GET | /occurrences | query `actionPlanId` obrigatório (UUID ou `null` para Inbox), state=active (padrão)/archived/all, status=all (padrão)/TODO/IN_PROGRESS/DONE/CANCELLED, limit 25/100 e cursor vinculado a todos os filtros; 200 `{items,nextCursor}`, mais recentes primeiro |
+| GET | /occurrences/:id | OccurrenceItemDto e `futureSessions` da própria ocorrência |
+| PATCH | /occurrences/:id | `{version,status,expectedFutureSessions?}`; 200 com OccurrenceItemDto, incremento de versão |
+
+OccurrenceItemDto: id, status, dueDate, completedAt, version e `task`, com os campos de TaskDto exceto `occurrence`. `state` filtra o arquivamento da tarefa e `status` o estado da ocorrência; são independentes, e nenhum altera o outro.
+
+| De | Para |
+| --- | --- |
+| TODO | IN_PROGRESS, DONE, CANCELLED |
+| IN_PROGRESS | TODO, DONE, CANCELLED |
+| DONE | TODO, IN_PROGRESS |
+| CANCELLED | TODO |
+
+Outra transição, inclusive repetir o estado, retorna 409 com `message: "INVALID_OCCURRENCE_TRANSITION"`. `completedAt` é definido pelo servidor ao concluir e limpo ao reabrir; enviá-lo retorna 400. Estado e linha de histórico são gravados na mesma transação. Concluir ou cancelar com sessões SCHEDULED de término futuro exige `expectedFutureSessions` igual à contagem atual (409 em ausência ou divergência); o campo não é aceito nas demais transições. Nenhuma sessão é cancelada ou alterada. A `version` é a da ocorrência, não a da tarefa. Tarefa, plano ou projeto arquivado permite consultas e bloqueia mudanças com 409; ocorrência alheia ou inexistente retorna 404. O histórico não é exposto por endpoint nesta entrega.
 
 ## Exemplo — criar tarefa
 

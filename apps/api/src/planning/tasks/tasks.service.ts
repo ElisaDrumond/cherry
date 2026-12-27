@@ -5,7 +5,6 @@ import {
 } from "@nestjs/common";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../database/prisma.service";
-import { formatCivilBoundary } from "../projects/project-contract";
 import { encodeTaskCursor } from "./task-contract";
 import type {
   ChecklistInput,
@@ -13,51 +12,29 @@ import type {
   TaskPatch,
   TaskQuery,
 } from "./task-contract";
-
-const SINGLE = "single";
+import {
+  SINGLE,
+  day,
+  occurrenceDto,
+  occurrenceSelect,
+  taskFieldsDto,
+  taskFieldsSelect,
+} from "./task-dto";
 
 const taskSelect = {
-  id: true,
-  actionPlanId: true,
-  title: true,
-  notes: true,
-  dueDate: true,
-  priority: true,
-  estimateMinutes: true,
-  archivedAt: true,
-  createdAt: true,
-  updatedAt: true,
-  version: true,
-  checklist: {
-    orderBy: [{ position: "asc" }, { id: "asc" }],
-    select: { id: true, label: true, position: true },
-  },
+  ...taskFieldsSelect,
   occurrences: {
     where: { recurrenceKey: SINGLE },
-    select: {
-      id: true,
-      status: true,
-      dueDate: true,
-      completedAt: true,
-      version: true,
-    },
+    select: occurrenceSelect,
   },
 } satisfies Prisma.TaskSelect;
 type TaskRow = Prisma.TaskGetPayload<{ select: typeof taskSelect }>;
 
-function day(date: Date | null) {
-  return formatCivilBoundary(date, "DAY");
-}
-
-function dto(row: TaskRow) {
-  const { occurrences, dueDate, ...fields } = row;
+function dto({ occurrences, ...fields }: TaskRow) {
   const occurrence = occurrences[0];
   return {
-    ...fields,
-    dueDate: day(dueDate),
-    occurrence: occurrence
-      ? { ...occurrence, dueDate: day(occurrence.dueDate) }
-      : null,
+    ...taskFieldsDto(fields),
+    occurrence: occurrence ? occurrenceDto(occurrence) : null,
   };
 }
 
@@ -66,11 +43,11 @@ export class TasksService {
   constructor(private readonly prisma: PrismaService) {}
 
   // Match projects/plans: archiving or deleting a parent cannot race a task write.
-  private async lockOwner(tx: Prisma.TransactionClient, ownerId: string) {
+  async lockOwner(tx: Prisma.TransactionClient, ownerId: string) {
     await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${ownerId}::uuid FOR NO KEY UPDATE`;
   }
 
-  private async requireParent(
+  async requireParent(
     tx: Prisma.TransactionClient,
     ownerId: string,
     actionPlanId: string | null,
@@ -102,17 +79,17 @@ export class TasksService {
     return row;
   }
 
-  private futureSessions(
+  futureSessions(
     tx: Prisma.TransactionClient,
     ownerId: string,
-    taskId: string,
+    occurrence: Prisma.TaskOccurrenceWhereInput,
   ) {
     return tx.session.count({
       where: {
         ownerId,
         status: "SCHEDULED",
         endAt: { gt: new Date() },
-        occurrence: { taskId },
+        occurrence,
       },
     });
   }
@@ -223,7 +200,9 @@ export class TasksService {
     const row = await this.requireTask(this.prisma, ownerId, id);
     return {
       ...dto(row),
-      futureSessions: await this.futureSessions(this.prisma, ownerId, id),
+      futureSessions: await this.futureSessions(this.prisma, ownerId, {
+        taskId: id,
+      }),
     };
   }
 
@@ -236,7 +215,7 @@ export class TasksService {
       await this.requireParent(tx, ownerId, current.actionPlanId, true);
       if (current.version !== version) throw new ConflictException();
       if (archived && !current.archivedAt) {
-        const impact = await this.futureSessions(tx, ownerId, id);
+        const impact = await this.futureSessions(tx, ownerId, { taskId: id });
         if (
           (impact > 0 || expectedFutureSessions !== undefined) &&
           expectedFutureSessions !== impact

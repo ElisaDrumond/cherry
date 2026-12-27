@@ -44,7 +44,10 @@ const FIELDS = [
 const MAX_CHECKLIST_ITEMS = 50;
 const MAX_LABEL_LENGTH = 200;
 
-function record(value: unknown, keys: string[]): Record<string, unknown> {
+export function record(
+  value: unknown,
+  keys: string[],
+): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new BadRequestException();
   const data = value as Record<string, unknown>;
@@ -53,7 +56,7 @@ function record(value: unknown, keys: string[]): Record<string, unknown> {
   return data;
 }
 
-function integer(value: unknown, min: number): number {
+export function integer(value: unknown, min: number): number {
   if (
     typeof value !== "number" ||
     !Number.isInteger(value) ||
