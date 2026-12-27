@@ -1,5 +1,19 @@
 import assert from "node:assert/strict";
 
+// Values travel as protocol arguments, never as part of the evaluated code.
+export async function selectOption(command, id, value) {
+  const page = await command("Runtime.evaluate", {
+    expression: "globalThis",
+  });
+  const result = await command("Runtime.callFunctionOn", {
+    objectId: page.result.objectId,
+    functionDeclaration:
+      "function (id, value) { const field = document.getElementById(id); field.value = value; field.dispatchEvent(new Event('change', { bubbles: true })); }",
+    arguments: [{ value: id }, { value }],
+  });
+  assert.equal(result.exceptionDetails, undefined, "Browser selection failed");
+}
+
 // Runs only inside the existing disposable browser/database harness.
 export async function verifyActionPlans({
   command,
@@ -36,23 +50,7 @@ export async function verifyActionPlans({
     await waitFor("document.activeElement?.id === 'plan-name'");
     await command("Input.insertText", { text: name });
   }
-  // Values travel as protocol arguments, never as part of the evaluated code.
-  async function select(id, value) {
-    const page = await command("Runtime.evaluate", {
-      expression: "globalThis",
-    });
-    const result = await command("Runtime.callFunctionOn", {
-      objectId: page.result.objectId,
-      functionDeclaration:
-        "function (id, value) { const field = document.getElementById(id); field.value = value; field.dispatchEvent(new Event('change', { bubbles: true })); }",
-      arguments: [{ value: id }, { value }],
-    });
-    assert.equal(
-      result.exceptionDetails,
-      undefined,
-      "Browser selection failed",
-    );
-  }
+  const select = (id, value) => selectOption(command, id, value);
   const titles = () =>
     evaluate(
       "Array.from(document.querySelectorAll('.cherry-plan-name')).map(item => item.textContent)",
@@ -123,9 +121,27 @@ export async function verifyActionPlans({
     "document.querySelector('[aria-label=\"Ver plano Plano de estudo\"]').click()",
   );
   await waitFor(
-    "document.querySelector('dialog:modal')?.textContent.includes('Etapas do estudo')",
+    "document.querySelector('#action-plan-detail')?.textContent.includes('Etapas do estudo')",
   );
-  await click("Fechar");
+  // The plan has its own screen: title and focus follow, and the project stays behind.
+  await waitFor(
+    "document.activeElement?.id === 'planning-projects-title' && document.activeElement.textContent === 'Plano de estudo'",
+  );
+  assert.equal(
+    await evaluate(
+      "document.querySelector('.cherry-project-back').textContent",
+    ),
+    "← Projeto de teste",
+  );
+  await recordAction("Plano de estudo", "Editar");
+  await waitFor("Boolean(document.querySelector('dialog:modal #plan-name'))");
+  await evaluate("document.querySelector('#plan-description').focus()");
+  await command("Input.insertText", { text: "Revisto: " });
+  await click("Salvar plano");
+  await waitFor(
+    "!document.querySelector('dialog:modal') && document.querySelector('#action-plan-detail')?.textContent.includes('Revisto: ')",
+  );
+  await evaluate("document.querySelector('.cherry-project-back').click()");
   await waitFor(
     "document.activeElement?.getAttribute('aria-label') === 'Ver plano Plano de estudo'",
   );
@@ -394,7 +410,7 @@ export async function verifyActionPlans({
   await waitFor("Boolean(document.querySelector('#plan-delete-title'))");
   await click("Excluir plano");
   await waitFor(
-    "document.querySelector('dialog:modal [role=alert]')?.textContent.includes('mudou')",
+    "document.querySelector('dialog:modal [role=alert]')?.textContent.includes('tarefas vinculadas')",
   );
   assert.equal(await prisma.actionPlan.count({ where: { id: plan.id } }), 1);
   assert.equal(await prisma.task.count({ where: { id: task.id } }), 1);
@@ -536,14 +552,22 @@ export async function verifyActionPlans({
   await evaluate(
     "document.querySelector('[aria-label=\"Ver plano Segunda etapa\"]').click()",
   );
-  await waitFor("Boolean(document.querySelector('#plan-detail-title'))");
+  await waitFor("Boolean(document.querySelector('#action-plan-detail'))");
+  await waitFor("Boolean(document.querySelector('#tasks [aria-busy=false]'))");
   assert.equal(
     await evaluate(
-      "Array.from(document.querySelectorAll('dialog:modal button')).some(button => button.textContent === 'Editar plano')",
+      "document.querySelectorAll('#project-action-plans .cherry-area-menu-trigger').length",
     ),
-    false,
+    0,
   );
-  await click("Fechar");
+  assert.equal(
+    await evaluate("document.querySelector('#new-task-button').disabled"),
+    true,
+  );
+  await evaluate("document.querySelector('.cherry-project-back').click()");
+  await waitFor(
+    "document.activeElement?.getAttribute('aria-label') === 'Ver plano Segunda etapa'",
+  );
   await recordAction("Projeto de teste", "Restaurar");
   await waitFor("Boolean(document.querySelector('#restore-project-status'))");
   await select("restore-project-status", "PAUSED");

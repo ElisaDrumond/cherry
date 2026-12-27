@@ -6,6 +6,7 @@ import { ConfirmEmailPanel } from "./ConfirmEmailPanel";
 import { SignInForm } from "./SignInForm";
 import { CalendarPoc } from "../calendar/CalendarPoc";
 import { AreasPanel } from "../planning/AreasPanel";
+import { InboxPanel } from "../planning/tasks/InboxPanel";
 import { ProjectsPanel } from "../planning/projects/ProjectsPanel";
 import { Layout } from "../../shared/layouts/Layout";
 import type { WorkspaceView } from "../../shared/layouts/Layout";
@@ -250,6 +251,13 @@ function Workspace({
       <div hidden={view !== "areas"}>
         <AreasPanel onSessionEnded={endSession} onNotice={showNotice} />
       </div>
+      {view === "inbox" && (
+        <InboxPanel
+          timezone={user.timezone}
+          onSessionEnded={endSession}
+          onNotice={showNotice}
+        />
+      )}
       {view === "overview" && (
         <section className="cherry-stack" aria-labelledby="auth-title">
           <div>

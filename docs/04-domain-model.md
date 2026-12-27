@@ -1,6 +1,6 @@
 # 04 — Domain Model
 
-Estado: modelo lógico refinado na PLN-00; schema físico inicial da FND-04 evoluído até a fundação backend da PLN-03, com limites e diferenças registrados abaixo. A interface de planos e os próximos módulos de Planning permanecem pendentes. Nomenclatura de código em inglês.
+Estado: modelo lógico refinado na PLN-00; schema físico inicial da FND-04 evoluído até a fundação backend da PLN-03, com limites e diferenças registrados abaixo. Tarefas com ocorrência única e checklist são gerenciadas desde a PLN-04, sem mudança de schema; os próximos módulos de Planning permanecem pendentes. Nomenclatura de código em inglês.
 
 ## Modelo lógico
 

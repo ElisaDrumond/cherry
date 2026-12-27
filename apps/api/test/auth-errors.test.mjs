@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   BadRequestException,
+  ConflictException,
   Logger,
   NotFoundException,
   UnauthorizedException,
@@ -43,5 +44,7 @@ test("authentication errors never log raw provider or database exceptions", (t) 
   assert.deepEqual(body, { statusCode: 404, message: "Not Found" });
   filter.catch(new BadRequestException("INVALID_EMAIL"), host);
   assert.deepEqual(body, { statusCode: 400, message: "INVALID_EMAIL" });
+  filter.catch(new ConflictException("PLAN_HAS_TASKS"), host);
+  assert.deepEqual(body, { statusCode: 409, message: "PLAN_HAS_TASKS" });
   assert.equal(logs.length, 1);
 });

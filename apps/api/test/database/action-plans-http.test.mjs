@@ -667,7 +667,13 @@ test("action plan HTTP foundation enforces ownership, explicit state and concurr
           title: "Linked task",
         },
       });
-      assert.equal(await remove(linked.id, `?version=${linked.version}`), 409);
+      const refused = await call(
+        `/plans/${linked.id}?version=${linked.version}`,
+        "DELETE",
+        alice.cookie,
+      );
+      assert.equal(refused.status, 409);
+      assert.equal((await refused.json()).message, "PLAN_HAS_TASKS");
       assert.equal(await exists(linked.id), 1);
       assert.deepEqual(
         await prisma.task.findUniqueOrThrow({ where: { id: task.id } }),

@@ -20,6 +20,7 @@ import {
 } from "../dist/auth/auth.service.js";
 import { readAuthConfig } from "../dist/auth/auth.config.js";
 import { verifyActionPlans } from "./action-plans-browser.mjs";
+import { verifyTasks } from "./tasks-browser.mjs";
 
 if (process.env.CHERRY_DATABASE_TESTS !== "isolated")
   throw new Error(
@@ -979,6 +980,14 @@ try {
       );
     },
   });
+  await verifyTasks({
+    command,
+    evaluate,
+    waitFor,
+    click,
+    recordAction,
+    prisma: app.get(AuthService).prisma,
+  });
   await recordAction("Projeto de teste", "Arquivar");
   await waitFor(
     "Boolean(document.querySelector('dialog:modal #project-transition-title'))",
@@ -1008,6 +1017,20 @@ try {
     mobile: false,
   });
   await waitFor("innerWidth === 1200");
+  // A 1366x768 laptop leaves about 625px for the page; the menu must fit.
+  await command("Emulation.setDeviceMetricsOverride", {
+    width: 1366,
+    height: 625,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await waitFor("innerWidth === 1366 && innerHeight === 625");
+  assert.equal(
+    await evaluate(
+      "(() => { const sidebar = document.querySelector('.cherry-sidebar'); return sidebar.scrollHeight <= sidebar.clientHeight; })()",
+    ),
+    true,
+  );
   await click("Áreas");
   await waitFor("Boolean(document.querySelector('.cherry-area-record'))");
   const beforeLinkedDelete = await evaluate(
@@ -1118,7 +1141,7 @@ try {
   );
   assert.deepEqual(errors, []);
   console.info(
-    "Chrome smoke passed: email request, prefetch-safe confirmation, private session, revocation, expiry, logout, areas and projects CRUD/archive, civil month and mobile layout. Email boundary controlled; no real Google login.",
+    "Chrome smoke passed: email request, prefetch-safe confirmation, private session, revocation, expiry, logout, areas, projects, plans, tasks and Inbox, civil month and mobile layout. Email boundary controlled; no real Google login.",
   );
 } finally {
   socket?.close();

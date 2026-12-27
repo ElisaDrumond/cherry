@@ -4,14 +4,13 @@ import { Snackbar } from "../../../shared/ui/Snackbar";
 import { PROJECT_STATUSES, STATUS_LABELS } from "../projects/projects-api";
 import type { ProjectStatus } from "../projects/projects-api";
 import { ActionPlanForm } from "./ActionPlanForm";
-import { Period } from "./ActionPlanPeriod";
 import type { ActionPlanDetail, ActionPlanFields } from "./action-plans-api";
 import type { useActionPlans } from "./useActionPlans";
 
 export type PlanModal =
   | { kind: "create" }
   | {
-      kind: "view" | "edit" | "archive" | "restore" | "delete";
+      kind: "edit" | "archive" | "restore" | "delete";
       plan: ActionPlanDetail;
     };
 
@@ -106,46 +105,6 @@ export function ActionPlanDialogs({
             >
               Excluir plano
             </Button>
-          </div>
-        </Modal>
-      )}
-      {modal?.kind === "view" && (
-        <Modal
-          title={modal.plan.title}
-          titleId="plan-detail-title"
-          pending={state.pending}
-          onCancel={close}
-        >
-          <span
-            className="cherry-project-status"
-            data-status={modal.plan.status}
-          >
-            {STATUS_LABELS[modal.plan.status]}
-          </span>
-          <p className="cherry-muted">
-            <Period plan={modal.plan} />
-          </p>
-          {modal.plan.description && (
-            <p className="cherry-project-copy">{modal.plan.description}</p>
-          )}
-          <div className="cherry-modal-actions">
-            <Button
-              data-dialog-initial-focus
-              variant="secondary"
-              onClick={close}
-            >
-              Fechar
-            </Button>
-            {!readOnly && (
-              <Button
-                onClick={() => {
-                  state.clearError();
-                  setModal({ kind: "edit", plan: modal.plan });
-                }}
-              >
-                Editar plano
-              </Button>
-            )}
           </div>
         </Modal>
       )}

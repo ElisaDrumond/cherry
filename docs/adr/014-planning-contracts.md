@@ -43,3 +43,7 @@ Decisões aprovadas pela mantenedora durante esta implementação: ordenar plano
 ## Aditivo — exclusão de planos PLN-03 (26/12/2026)
 
 A mantenedora aprovou a exclusão física explícita de planos de ação sem tarefas vinculadas, formalizando o comportamento implementado durante a PLN-03. A interface pede confirmação nominal; o servidor revalida proprietário, versão, projeto não arquivado e ausência de tarefas na mesma transação. Plano com tarefas retorna 409 e só pode ser arquivado: não há cascata nem desvinculação silenciosa. Preservar FKs restritivas; nenhuma migration é necessária. Arquivamento continua sendo o caminho reversível. A exclusão do projeto inteiro mantém a regra própria da revisão PLN-02.
+
+## Aditivo — tarefas PLN-04 (26/12/2026)
+
+Decisões aprovadas pela mantenedora no plano da PLN-04: tarefa não tem exclusão física, apenas arquivamento reversível com revisão de sessões; plano ou projeto arquivado bloqueia mutações de suas tarefas; editar o prazo acompanha a ocorrência única somente enquanto aberta; item de checklist com marcação registrada não pode ser removido; listagem ordenada pelas mais recentes, sem posição manual. Plano com qualquer tarefa, inclusive arquivada, continua sem exclusão. A interface usa uma tela própria para o plano e um item Inbox na navegação. Conclusão, reabertura, cancelamento e marcação do checklist permanecem na PLN-05; mover tarefa da Inbox, na PLN-08. Nenhuma migration foi necessária: o schema da FND-04 já comporta o contrato.

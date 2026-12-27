@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import logoInverse from "../../../../../docs/brand/logo-inverse.svg";
 
 export type WorkspaceView =
-  "projects" | "areas" | "overview" | "methods" | "devices";
+  "projects" | "areas" | "inbox" | "overview" | "methods" | "devices";
 
 const navigation: {
   label: string;
@@ -13,6 +13,7 @@ const navigation: {
     items: [
       { id: "projects", label: "Projetos", icon: "▱" },
       { id: "areas", label: "Áreas", icon: "▤" },
+      { id: "inbox", label: "Inbox", icon: "◫" },
       { id: "timeline", label: "Linha do tempo", icon: "☷", disabled: true },
     ],
   },

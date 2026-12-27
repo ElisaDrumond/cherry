@@ -77,10 +77,12 @@ export function useActionPlans(
     setError(
       error instanceof AuthError && error.status === 400
         ? "Revise os campos e o período previsto do plano."
-        : error instanceof AuthError &&
-            (error.status === 404 || error.status === 409)
-          ? "O plano, o projeto ou o impacto de sessões mudou. Feche, atualize e revise antes de tentar novamente."
-          : "Não foi possível confirmar a operação. Atualize antes de tentar novamente.",
+        : error instanceof AuthError && error.code === "PLAN_HAS_TASKS"
+          ? "Este plano tem tarefas vinculadas e não pode ser excluído. Arquive-o para preservar o histórico."
+          : error instanceof AuthError &&
+              (error.status === 404 || error.status === 409)
+            ? "O plano, o projeto ou o impacto de sessões mudou. Feche, atualize e revise antes de tentar novamente."
+            : "Não foi possível confirmar a operação. Atualize antes de tentar novamente.",
     );
     reload();
     try {
