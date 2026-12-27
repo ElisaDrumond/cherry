@@ -216,6 +216,9 @@ export class ProjectsService {
       });
       await tx.checklistItem.deleteMany({ where: { ownerId, task } });
       await tx.recurrenceRule.deleteMany({ where: { ownerId, task } });
+      await tx.occurrenceTransition.deleteMany({
+        where: { ownerId, occurrence },
+      });
       await tx.taskOccurrence.deleteMany({ where: { ownerId, task } });
       await tx.task.deleteMany({ where: { ownerId, ...task } });
       await tx.actionPlan.deleteMany({ where: { ownerId, projectId: id } });

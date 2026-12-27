@@ -47,3 +47,14 @@ A mantenedora aprovou a exclusão física explícita de planos de ação sem tar
 ## Aditivo — tarefas PLN-04 (26/12/2026)
 
 Decisões aprovadas pela mantenedora no plano da PLN-04: tarefa não tem exclusão física, apenas arquivamento reversível com revisão de sessões; plano ou projeto arquivado bloqueia mutações de suas tarefas; editar o prazo acompanha a ocorrência única somente enquanto aberta; item de checklist com marcação registrada não pode ser removido; listagem ordenada pelas mais recentes, sem posição manual. Plano com qualquer tarefa, inclusive arquivada, continua sem exclusão. A interface usa uma tela própria para o plano e um item Inbox na navegação. Conclusão, reabertura, cancelamento e marcação do checklist permanecem na PLN-05; mover tarefa da Inbox, na PLN-08. Nenhuma migration foi necessária: o schema da FND-04 já comporta o contrato.
+
+## Aditivo — estados e checklist por ocorrência PLN-05 (26/12/2026)
+
+Decisões aprovadas pela mantenedora no plano da PLN-05:
+
+- Transições explícitas: TODO para IN_PROGRESS, DONE ou CANCELLED; IN_PROGRESS para TODO, DONE ou CANCELLED; DONE para TODO ou IN_PROGRESS; CANCELLED para TODO. Qualquer outra, inclusive repetir o estado, retorna 409.
+- O servidor define `completedAt` ao concluir e limpa ao reabrir. A tabela `OccurrenceTransition`, somente de inserção, preserva o histórico e é gravada na mesma transação do estado. A migration não infere transições de registros anteriores. Não há tela nem endpoint de histórico nesta entrega.
+- Concluir ou cancelar com sessões futuras ou em andamento exige a contagem revisada; nenhuma sessão é alterada.
+- Checklist só é marcado com a ocorrência aberta. Horário e checklist completo não mudam o estado.
+- Arquivar a tarefa e cancelar a ocorrência são independentes: um não altera o outro.
+- `GET /occurrences` alimenta as listas do plano e da Inbox. Filtros por intervalo e projeto ficam para a issue que os consumir.

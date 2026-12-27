@@ -311,6 +311,11 @@ test("task HTTP contract enforces ownership, atomic occurrences and preserved hi
         });
       await state(c.id, true);
       await state(a.id, false);
+      const marked = await get(task.id);
+      assert.deepEqual(
+        marked.occurrence.checklist.map(({ isDone }) => isDone),
+        [true, false, false],
+      );
       const refused = await patch(task.id, {
         version: next.version,
         title: "Must not change",
@@ -321,7 +326,7 @@ test("task HTTP contract enforces ownership, atomic occurrences and preserved hi
         (await refused.json()).message,
         "CHECKLIST_ITEM_HAS_HISTORY",
       );
-      assert.deepEqual(await get(task.id), { ...next, futureSessions: 0 });
+      assert.deepEqual(await get(task.id), marked);
       const kept = await change(next, {
         checklist: [{ id: c.id, label: "C" }],
       });

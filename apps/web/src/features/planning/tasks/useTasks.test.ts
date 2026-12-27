@@ -2,11 +2,13 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { AuthError } from "../../../shared/api/http";
+import * as occurrences from "./occurrences-api";
 import * as api from "./tasks-api";
 import type { Task, TaskFields, TaskPage } from "./tasks-api";
 import { useTasks } from "./useTasks";
 
 vi.mock("./tasks-api");
+vi.mock("./occurrences-api");
 
 const fields: TaskFields = {
   title: "Study",
@@ -51,9 +53,11 @@ function deferred<T>() {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(api.listTasks).mockResolvedValue(empty);
+  vi.mocked(occurrences.listOccurrences).mockResolvedValue(empty);
   vi.mocked(api.createTask).mockResolvedValue(task);
   vi.mocked(api.updateTask).mockResolvedValue(task);
+  vi.mocked(occurrences.updateOccurrence).mockResolvedValue(task);
+  vi.mocked(occurrences.markChecklistItem).mockResolvedValue(task);
 });
 afterEach(cleanup);
 
@@ -62,6 +66,10 @@ test.each([
   ["Tarefa atualizada.", "save", [fields, task]],
   ["Tarefa arquivada.", "archive", [detail]],
   ["Tarefa restaurada.", "restore", [task]],
+  ["Tarefa marcada como a fazer.", "changeStatus", [detail, "TODO"]],
+  ["Tarefa em andamento.", "changeStatus", [detail, "IN_PROGRESS"]],
+  ["Tarefa concluída.", "changeStatus", [detail, "DONE"]],
+  ["Tarefa cancelada.", "changeStatus", [detail, "CANCELLED"]],
 ] as const)("%s reports success and reloads", async (notice, action, args) => {
   const { result } = await renderTasks();
   await act(async () => {
@@ -69,7 +77,9 @@ test.each([
     expect(await run(...args)).toBe(true);
   });
   expect(onNotice).toHaveBeenLastCalledWith(notice);
-  await waitFor(() => expect(api.listTasks).toHaveBeenCalledTimes(2));
+  await waitFor(() =>
+    expect(occurrences.listOccurrences).toHaveBeenCalledTimes(2),
+  );
   expect(result.current.error).toBe("");
 });
 
@@ -82,6 +92,52 @@ test("archiving sends the reviewed number of sessions", async () => {
     archived: true,
     expectedFutureSessions: 2,
   });
+});
+
+test.each([
+  ["DONE", { status: "DONE", expectedFutureSessions: 2 }],
+  ["CANCELLED", { status: "CANCELLED", expectedFutureSessions: 2 }],
+  ["TODO", { status: "TODO" }],
+] as const)("%s only sends sessions when it closes", async (status, body) => {
+  const { result } = await renderTasks();
+  await act(async () => {
+    await result.current.changeStatus(detail, status);
+  });
+  expect(occurrences.updateOccurrence).toHaveBeenCalledWith(detail, body);
+});
+
+test("marking an item keeps the reviewed impact without notice or reload", async () => {
+  const { result } = await renderTasks();
+  await act(async () => {
+    expect(await result.current.markItem(detail, "item-a", true)).toEqual(
+      detail,
+    );
+  });
+  expect(onNotice).not.toHaveBeenCalled();
+  expect(occurrences.listOccurrences).toHaveBeenCalledTimes(1);
+  vi.mocked(occurrences.markChecklistItem).mockRejectedValue(
+    new AuthError(409, "OCCURRENCE_CLOSED"),
+  );
+  await act(async () => {
+    expect(await result.current.markItem(detail, "item-a", true)).toBeNull();
+  });
+  expect(result.current.error).toContain("Reabra antes");
+  await waitFor(() =>
+    expect(occurrences.listOccurrences).toHaveBeenCalledTimes(2),
+  );
+});
+
+test("the status filter restarts the list beside the archive filter", async () => {
+  const { result } = await renderTasks();
+  act(() => result.current.changeStatusFilter("DONE"));
+  await waitFor(() =>
+    expect(occurrences.listOccurrences).toHaveBeenLastCalledWith(
+      "plan-a",
+      "active",
+      "DONE",
+      null,
+    ),
+  );
 });
 
 test("a second submission is ignored while the first is pending", async () => {
@@ -105,6 +161,7 @@ test.each([
   [new AuthError(404), "mudou"],
   [new AuthError(409), "mudou"],
   [new AuthError(409, "CHECKLIST_ITEM_HAS_HISTORY"), "item já marcado"],
+  [new AuthError(409, "INVALID_OCCURRENCE_TRANSITION"), "estado atual"],
   [new TypeError("offline"), "confira a lista"],
 ])("%s keeps the form open with its reason", async (failure, message) => {
   const { result } = await renderTasks();
@@ -125,7 +182,7 @@ test("an expired session ends the session on read and write", async () => {
   });
   expect(onSessionEnded).toHaveBeenCalledTimes(1);
   expect(result.current.error).toBe("");
-  vi.mocked(api.listTasks).mockRejectedValue(new AuthError(401));
+  vi.mocked(occurrences.listOccurrences).mockRejectedValue(new AuthError(401));
   act(() => result.current.reload());
   await waitFor(() => expect(onSessionEnded).toHaveBeenCalledTimes(2));
 });
@@ -142,22 +199,29 @@ test("a change confirmed after leaving the screen is still reported", async () =
   response.resolve(task);
   expect(await saving).toBe(true);
   expect(onNotice).toHaveBeenLastCalledWith("Tarefa criada.");
-  expect(api.listTasks).toHaveBeenCalledTimes(1);
+  expect(occurrences.listOccurrences).toHaveBeenCalledTimes(1);
 });
 
 test("a late page never replaces the selected filter", async () => {
   const late = deferred<TaskPage>();
-  vi.mocked(api.listTasks).mockReturnValueOnce(late.promise);
+  vi.mocked(occurrences.listOccurrences).mockReturnValueOnce(late.promise);
   const { result } = renderHook(() => useTasks(null, onSessionEnded, onNotice));
   act(() => result.current.changeFilter("archived"));
   await waitFor(() => expect(result.current.page).toEqual(empty));
   await act(async () => late.resolve({ items: [task], nextCursor: null }));
   expect(result.current.page).toEqual(empty);
-  expect(api.listTasks).toHaveBeenLastCalledWith(null, "archived", null);
+  expect(occurrences.listOccurrences).toHaveBeenLastCalledWith(
+    null,
+    "archived",
+    "all",
+    null,
+  );
 });
 
 test("a failed list offers a retry", async () => {
-  vi.mocked(api.listTasks).mockRejectedValueOnce(new TypeError("offline"));
+  vi.mocked(occurrences.listOccurrences).mockRejectedValueOnce(
+    new TypeError("offline"),
+  );
   const { result } = await renderTasks();
   expect(result.current.loadError).toContain("carregar as tarefas");
   act(() => result.current.reload());

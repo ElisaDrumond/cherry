@@ -1,14 +1,19 @@
 import { Button } from "../../../shared/ui/Button";
 import { Modal } from "../../../shared/ui/Modal";
 import { Snackbar } from "../../../shared/ui/Snackbar";
-import { ProjectPriorityTag } from "../projects/ProjectPriority";
 import { TaskForm } from "./TaskForm";
-import { taskStatusLabel, taskSummary } from "./task-labels";
-import type { TaskDetail, TaskFields } from "./tasks-api";
+import { TaskDetails } from "./TaskDetails";
+import type { OccurrenceStatus, TaskDetail, TaskFields } from "./tasks-api";
 import type { useTasks } from "./useTasks";
 
 export type TaskModal =
-  { kind: "create" } | { kind: "view" | "edit" | "archive"; task: TaskDetail };
+  | { kind: "create" }
+  | { kind: "view" | "edit" | "archive"; task: TaskDetail }
+  | { kind: "status"; status: OccurrenceStatus; task: TaskDetail };
+
+function sessionsNote(count: number) {
+  return `Esta tarefa tem ${count} sessão(ões) futura(s) ou em andamento. Elas permanecerão intactas.`;
+}
 
 export function TaskDialogs({
   modal,
@@ -19,6 +24,9 @@ export function TaskDialogs({
   onClose,
   onSave,
   onArchive,
+  onStatus,
+  onConfirmStatus,
+  onMark,
 }: {
   modal: TaskModal | null;
   state: ReturnType<typeof useTasks>;
@@ -28,6 +36,9 @@ export function TaskDialogs({
   onClose: () => void;
   onSave: (fields: TaskFields) => void;
   onArchive: (task: TaskDetail) => void;
+  onStatus: (task: TaskDetail, status: OccurrenceStatus) => void;
+  onConfirmStatus: (task: TaskDetail, status: OccurrenceStatus) => void;
+  onMark: (task: TaskDetail, itemId: string, isDone: boolean) => void;
 }) {
   if (!modal) return null;
   if (modal.kind === "create" || modal.kind === "edit")
@@ -85,38 +96,61 @@ export function TaskDialogs({
         </div>
       </Modal>
     );
+  if (modal.kind === "status") {
+    const cancelling = modal.status === "CANCELLED";
+    return (
+      <Modal
+        title={`${cancelling ? "Cancelar" : "Concluir"} ${task.title}?`}
+        titleId="task-status-title"
+        descriptionId="task-status-description"
+        pending={state.pending}
+        onCancel={onClose}
+      >
+        <Snackbar
+          tone="error"
+          message={state.error}
+          onDismiss={state.clearError}
+        />
+        <div id="task-status-description">
+          {cancelling && (
+            <p>
+              A tarefa continua na lista como cancelada, com o checklist
+              preservado, e pode ser reaberta.
+            </p>
+          )}
+          {task.futureSessions > 0 && (
+            <p>{sessionsNote(task.futureSessions)}</p>
+          )}
+        </div>
+        <div className="cherry-modal-actions">
+          <Button
+            data-dialog-initial-focus
+            variant="secondary"
+            disabled={state.pending}
+            onClick={onClose}
+          >
+            Voltar
+          </Button>
+          <Button
+            busy={state.pending}
+            onClick={() => onConfirmStatus(task, modal.status)}
+          >
+            {cancelling ? "Cancelar tarefa" : "Concluir tarefa"}
+          </Button>
+        </div>
+      </Modal>
+    );
+  }
   return (
-    <Modal
-      title={task.title}
-      titleId="task-detail-title"
-      pending={state.pending}
-      onCancel={onClose}
-    >
-      {taskStatusLabel(task) && (
-        <span className="cherry-project-status">{taskStatusLabel(task)}</span>
-      )}
-      <p className="cherry-muted">{taskSummary(task)}</p>
-      {task.priority && (
-        <p>
-          <ProjectPriorityTag value={task.priority} />
-        </p>
-      )}
-      {task.notes && <p className="cherry-project-copy">{task.notes}</p>}
-      {task.checklist.length > 0 && (
-        <ul className="cherry-task-items" aria-label="Checklist">
-          {task.checklist.map((item) => (
-            <li key={item.id}>{item.label}</li>
-          ))}
-        </ul>
-      )}
-      <div className="cherry-modal-actions">
-        <Button data-dialog-initial-focus variant="secondary" onClick={onClose}>
-          Fechar
-        </Button>
-        {!readOnly && (
-          <Button onClick={() => onEdit(task)}>Editar tarefa</Button>
-        )}
-      </div>
-    </Modal>
+    <TaskDetails
+      task={task}
+      state={state}
+      readOnly={readOnly}
+      timezone={timezone}
+      onEdit={() => onEdit(task)}
+      onStatus={(status) => onStatus(task, status)}
+      onMark={(itemId, isDone) => onMark(task, itemId, isDone)}
+      onClose={onClose}
+    />
   );
 }

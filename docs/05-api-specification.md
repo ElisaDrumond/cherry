@@ -45,8 +45,8 @@ E-mail sintaticamente inválido/token malformado/UUID inválido retorna 400 (pro
 | GET/POST | /tasks | Listar/criar tarefas; `actionPlanId=null` representa Inbox |
 | GET/PATCH | /tasks/{id} | Detalhe, edição, checklist e arquivamento/restauração; sem exclusão física |
 | PUT | /tasks/{id}/recurrence | Definir regra com escopo de mudança |
-| GET | /occurrences | Filtrar por intervalo, projeto, status |
-| PATCH | /occurrences/{id} | Alterar status, data ou exceção da ocorrência |
+| GET | /occurrences | Listar ocorrências de um plano ou da Inbox, com filtro de arquivamento e estado (PLN-05); intervalo e projeto em issue futura |
+| GET/PATCH | /occurrences/{id} | Detalhe com impacto em sessões e mudança de estado (PLN-05); data e exceção em PLN-07 |
 | GET/POST | /sessions | Listar/criar sessões |
 | PATCH/DELETE | /sessions/{id} | Reagendar/cancelar |
 | GET/PUT | /availability | Consultar/definir janelas de disponibilidade |
@@ -131,11 +131,33 @@ Contrato de tarefa preserva actionPlanId opcional (Inbox), estimateMinutes intei
 | GET | /tasks/:id | TaskDto e `futureSessions` para revisão de impacto |
 | PATCH | /tasks/:id | `{version,title?,notes?,dueDate?,priority?,estimateMinutes?,checklist?,archived?,expectedFutureSessions?}`; 200 com TaskDto, incremento de versão |
 
-TaskDto: id, actionPlanId, title, notes, dueDate (YYYY-MM-DD ou null), priority, estimateMinutes, archivedAt, checklist (`[{id,label,position}]`), occurrence (`{id,status,dueDate,completedAt,version}` da ocorrência `single`, ou null em tarefa recorrente), createdAt, updatedAt e version. Não expõe ownerId. Título até 120, notas até 10000, estimativa inteira positiva; checklist até 50 itens de 200 caracteres. Prazo aceita somente dia exato.
+TaskDto: id, actionPlanId, title, notes, dueDate (YYYY-MM-DD ou null), priority, estimateMinutes, archivedAt, checklist (`[{id,label,position}]`), occurrence (`{id,status,dueDate,completedAt,version,checklist}` da ocorrência `single`, ou null em tarefa recorrente), createdAt, updatedAt e version. Não expõe ownerId. Título até 120, notas até 10000, estimativa inteira positiva; checklist até 50 itens de 200 caracteres. Prazo aceita somente dia exato.
 
 Criação grava tarefa, ocorrência `single` e checklist na mesma transação; falha reverte tudo. Editar preserva os identificadores. Alterar o prazo atualiza a ocorrência `single` enquanto TODO ou IN_PROGRESS; ocorrência concluída ou cancelada mantém o próprio prazo. No PATCH, `checklist` é a lista completa na ordem desejada: item com `id` é mantido, sem `id` é criado e ausente é removido; `id` de outra tarefa retorna 404. Item marcado em alguma ocorrência não pode ser removido: 409 com `message: "CHECKLIST_ITEM_HAS_HISTORY"`, sem alteração parcial.
 
-Arquivar (`archived: true`) segue a política de Projetos e Planos: com sessões futuras ou em andamento exige `expectedFutureSessions` igual à contagem atual; ocorrência, checklist e sessões ficam intactos. `archived: false` restaura. Plano ou projeto arquivado permite consultas e bloqueia criação e alteração de suas tarefas com 409. Mudança de plano, recorrência, estado e marcação do checklist não são aceitos nestas rotas (400) e pertencem às issues PLN-05 a PLN-08. Escritas usam o lock transacional por proprietário de Planning e a versão da tarefa. O POST não deve ser repetido automaticamente; o cabeçalho `Idempotency-Key` do exemplo abaixo ainda não é aceito (ver TD-004).
+Arquivar (`archived: true`) segue a política de Projetos e Planos: com sessões futuras ou em andamento exige `expectedFutureSessions` igual à contagem atual; ocorrência, checklist e sessões ficam intactos. `archived: false` restaura. Plano ou projeto arquivado permite consultas e bloqueia criação e alteração de suas tarefas com 409. Mudança de plano, recorrência, estado e marcação do checklist não são aceitos nestas rotas (400): estado e marcação usam `/occurrences` (PLN-05); os demais pertencem às issues PLN-06 a PLN-08. Escritas usam o lock transacional por proprietário de Planning e a versão da tarefa. O POST não deve ser repetido automaticamente; o cabeçalho `Idempotency-Key` do exemplo abaixo ainda não é aceito (ver TD-004).
+
+### Estados e checklist por ocorrência — PLN-05
+
+| Método | Rota /api/v1 | Entrada e resultado |
+| --- | --- | --- |
+| GET | /occurrences | query `actionPlanId` obrigatório (UUID ou `null` para Inbox), state=active (padrão)/archived/all, status=all (padrão)/TODO/IN_PROGRESS/DONE/CANCELLED, limit 25/100 e cursor vinculado a todos os filtros; 200 `{items,nextCursor}`, mais recentes primeiro |
+| GET | /occurrences/:id | OccurrenceItemDto e `futureSessions` da própria ocorrência |
+| PATCH | /occurrences/:id | `{version,status,expectedFutureSessions?}`; 200 com OccurrenceItemDto, incremento de versão |
+| PATCH | /occurrences/:id/checklist/:itemId | `{version,isDone}`; 200 com OccurrenceItemDto, incremento da versão da ocorrência |
+
+OccurrenceItemDto: id, status, dueDate, completedAt, version, checklist (`[{id,isDone}]`, um por item da tarefa) e `task`, com os campos de TaskDto exceto `occurrence`. `state` filtra o arquivamento da tarefa e `status` o estado da ocorrência; são independentes, e nenhum altera o outro.
+
+| De | Para |
+| --- | --- |
+| TODO | IN_PROGRESS, DONE, CANCELLED |
+| IN_PROGRESS | TODO, DONE, CANCELLED |
+| DONE | TODO, IN_PROGRESS |
+| CANCELLED | TODO |
+
+Outra transição, inclusive repetir o estado, retorna 409 com `message: "INVALID_OCCURRENCE_TRANSITION"`. `completedAt` é definido pelo servidor ao concluir e limpo ao reabrir; enviá-lo retorna 400. Estado e linha de histórico são gravados na mesma transação. Concluir ou cancelar com sessões SCHEDULED de término futuro exige `expectedFutureSessions` igual à contagem atual (409 em ausência ou divergência); o campo não é aceito nas demais transições. Nenhuma sessão é cancelada ou alterada. A `version` é a da ocorrência, não a da tarefa. Tarefa, plano ou projeto arquivado permite consultas e bloqueia mudanças com 409; ocorrência alheia ou inexistente retorna 404. O histórico não é exposto por endpoint nesta entrega.
+
+A marcação do checklist pertence à ocorrência e só é aceita em TODO ou IN_PROGRESS; concluída ou cancelada retorna 409 com `message: "OCCURRENCE_CLOSED"` e mantém as marcações. Item de outra tarefa retorna 404. Marcar todos os itens não conclui a ocorrência, e concluir não exige nem altera marcações.
 
 ## Exemplo — criar tarefa
 
@@ -222,4 +244,4 @@ O perfil autenticado inclui createdAt e os campos nullable firstLoginAt, lastLog
 
 GET /projects aceita `area=all|none|UUID`, `status=current|all|PLANNED|ACTIVE|PAUSED|COMPLETED|ARCHIVED` (current exclui arquivados), `limit` 25 por padrão, até 100, e cursor opaco vinculado aos filtros; ordem criada mais recente primeiro, desempate por id. Filtro por área alheia/inexistente: 404. GET /projects/:id preserva id, title e status e expande DTO com areaId, area (id/name/color/archivedAt), objective, description, color, effectiveColor, priority, startDate/dueDate civis como YYYY-MM ou YYYY-MM-DD ou null, timestamps e version. O detalhe ainda retorna `linkedPlans` (quantidade de planos vinculados, inclusive arquivados) e `futureSessions` (sessões SCHEDULED com término posterior ao instante de consulta). Nenhum ownerId de cliente. Título máximo 120, objetivo 2000, descrição 10000; strings vazias opcionais normalizadas a null; cor HEX normalizada. Prioridades legadas desconhecidas são devolvidas sem alteração, não aceitas em novas escritas. Na criação e na mudança de início previsto, rejeitar dia anterior a hoje ou mês anterior ao atual (400), no fuso IANA do proprietário; o mês atual permanece válido como aproximação. Data de início histórica inalterada pode ser mantida em PATCH, mesmo se o projeto já começou. PATCH exige version, ao menos um campo alterável; valida o período resultante ao alterar datas; sem mudança automática de status. Criação PLANNED/ACTIVE, default ACTIVE. Antes de arquivar projeto com sessões futuras/em andamento, o cliente deve rever a contagem atual e enviar `expectedFutureSessions`; ausência ou divergência causa 409. Nenhuma sessão ou filho é cancelado/modificado. Restauração com status explícito. Nenhuma métrica inventada.
 
-DELETE /projects/:id recebe `{version, confirmation}` e retorna 200 com `{id}`. A confirmação é uma string vazia para projeto sem planos ou o título exato para projeto com planos. O servidor verifica proprietário, versão e existência de planos sob lock transacional; 404 para projeto ausente/alheio, 409 para versão ou confirmação incompatível, 400 para payload inválido. A interface apresenta confirmação explícita, exige digitação do título quando há planos e oferece ações por menu em cards, lista e detalhe. A exclusão definitiva remove registros locais vinculados (mapeamentos de eventos, sessões, estados de checklist, itens, regras de recorrência, ocorrências, tarefas e planos) antes do projeto, em uma única transação. Falha reverte a operação inteira. Áreas e tarefas Inbox não vinculadas permanecem intactas. A exclusão de eventos externos e o tratamento de OutboxEvent ainda não estão implementados; devem ser resolvidos antes de habilitar sincronização real. Testes de contrato, integração e rollback foram adicionados; aprovação depende dos checks e homologação.
+DELETE /projects/:id recebe `{version, confirmation}` e retorna 200 com `{id}`. A confirmação é uma string vazia para projeto sem planos ou o título exato para projeto com planos. O servidor verifica proprietário, versão e existência de planos sob lock transacional; 404 para projeto ausente/alheio, 409 para versão ou confirmação incompatível, 400 para payload inválido. A interface apresenta confirmação explícita, exige digitação do título quando há planos e oferece ações por menu em cards, lista e detalhe. A exclusão definitiva remove registros locais vinculados (mapeamentos de eventos, sessões, estados de checklist, itens, regras de recorrência, transições de ocorrência, ocorrências, tarefas e planos) antes do projeto, em uma única transação. Falha reverte a operação inteira. Áreas e tarefas Inbox não vinculadas permanecem intactas. A exclusão de eventos externos e o tratamento de OutboxEvent ainda não estão implementados; devem ser resolvidos antes de habilitar sincronização real. Testes de contrato, integração e rollback foram adicionados; aprovação depende dos checks e homologação.

@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AuthError } from "../../../shared/api/http";
-import { createTask, getTask, listTasks, updateTask } from "./tasks-api";
+import {
+  getOccurrence,
+  listOccurrences,
+  markChecklistItem,
+  updateOccurrence,
+} from "./occurrences-api";
+import type { OccurrenceFilter } from "./occurrences-api";
+import { createTask, getTask, updateTask } from "./tasks-api";
 import type {
+  OccurrenceStatus,
   Task,
   TaskDetail,
   TaskFields,
@@ -9,10 +17,21 @@ import type {
   TaskState,
 } from "./tasks-api";
 
+const STATUS_NOTICES: Record<OccurrenceStatus, string> = {
+  TODO: "Tarefa marcada como a fazer.",
+  IN_PROGRESS: "Tarefa em andamento.",
+  DONE: "Tarefa concluída.",
+  CANCELLED: "Tarefa cancelada.",
+};
+
 function errorMessage(error: unknown) {
   if (error instanceof AuthError) {
     if (error.code === "CHECKLIST_ITEM_HAS_HISTORY")
       return "Um item já marcado não pode ser removido do checklist. Cancele e revise a tarefa.";
+    if (error.code === "INVALID_OCCURRENCE_TRANSITION")
+      return "Essa mudança de estado não é mais possível. Feche e abra a tarefa para ver o estado atual.";
+    if (error.code === "OCCURRENCE_CLOSED")
+      return "A tarefa já foi concluída ou cancelada. Reabra antes de alterar o checklist.";
     if (error.status === 400) return "Revise os campos da tarefa.";
     if (error.status === 404 || error.status === 409)
       return "A tarefa, o plano ou o impacto de sessões mudou. Feche, atualize e revise antes de tentar novamente.";
@@ -26,6 +45,7 @@ export function useTasks(
   onNotice: (message: string) => void,
 ) {
   const [filter, setFilter] = useState<TaskState>("active");
+  const [statusFilter, setStatusFilter] = useState<OccurrenceFilter>("all");
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<{
@@ -38,7 +58,13 @@ export function useTasks(
   const mounted = useRef(false);
   const lock = useRef(false);
   const cursor = cursors.at(-1) ?? null;
-  const key = JSON.stringify([actionPlanId, filter, cursor, revision]);
+  const key = JSON.stringify([
+    actionPlanId,
+    filter,
+    statusFilter,
+    cursor,
+    revision,
+  ]);
   const current = result?.key === key ? result : null;
 
   useEffect(() => {
@@ -50,7 +76,7 @@ export function useTasks(
 
   useEffect(() => {
     let active = true;
-    listTasks(actionPlanId, filter, cursor)
+    listOccurrences(actionPlanId, filter, statusFilter, cursor)
       .then((page) => {
         if (active) setResult({ key, page, error: "" });
       })
@@ -68,7 +94,7 @@ export function useTasks(
     return () => {
       active = false;
     };
-  }, [actionPlanId, filter, cursor, key, onSessionEnded]);
+  }, [actionPlanId, filter, statusFilter, cursor, key, onSessionEnded]);
 
   function reload() {
     setCursors([null]);
@@ -122,6 +148,11 @@ export function useTasks(
       setFilter(value);
       reload();
     },
+    statusFilter,
+    changeStatusFilter: (value: OccurrenceFilter) => {
+      setStatusFilter(value);
+      reload();
+    },
     hasPrevious: cursors.length > 1,
     previous: () => setCursors((history) => history.slice(0, -1)),
     next: () => {
@@ -131,6 +162,33 @@ export function useTasks(
     loadForAction: async (id: string): Promise<TaskDetail | null> => {
       const task = await run(() => getTask(actionPlanId, id));
       return mounted.current ? task : null;
+    },
+    // Impact and version of the occurrence itself, not of the whole task.
+    loadOccurrence: async (task: Task): Promise<TaskDetail | null> => {
+      const current = await run(() => getOccurrence(task));
+      return mounted.current ? current : null;
+    },
+    changeStatus: (task: TaskDetail, status: OccurrenceStatus) =>
+      mutate(
+        () =>
+          updateOccurrence(task, {
+            status,
+            ...(status === "DONE" || status === "CANCELLED"
+              ? { expectedFutureSessions: task.futureSessions }
+              : {}),
+          }),
+        STATUS_NOTICES[status],
+      ),
+    // The checkbox is the feedback: no notice, and the list does not change.
+    markItem: async (
+      task: TaskDetail,
+      itemId: string,
+      isDone: boolean,
+    ): Promise<TaskDetail | null> => {
+      const saved = await run(() => markChecklistItem(task, itemId, isDone));
+      return saved && mounted.current
+        ? { ...saved, futureSessions: task.futureSessions }
+        : null;
     },
     save: (fields: TaskFields, task?: Task) =>
       mutate(

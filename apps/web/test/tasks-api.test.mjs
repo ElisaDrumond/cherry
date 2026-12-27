@@ -3,9 +3,14 @@ import { test } from "node:test";
 import {
   createTask,
   getTask,
-  listTasks,
   updateTask,
 } from "../src/features/planning/tasks/tasks-api.ts";
+import {
+  getOccurrence,
+  listOccurrences,
+  markChecklistItem,
+  updateOccurrence,
+} from "../src/features/planning/tasks/occurrences-api.ts";
 
 const task = {
   id: "task-a",
@@ -22,29 +27,38 @@ const task = {
     status: "TODO",
     dueDate: "2028-02-29",
     completedAt: null,
-    version: 1,
+    version: 4,
+    checklist: [{ id: "item-a", isDone: false }],
   },
   createdAt: "2026-12-26T12:00:00Z",
   updatedAt: "2026-12-26T12:00:00Z",
   version: 3,
 };
+const { occurrence, ...taskFields } = task;
+const item = { ...occurrence, task: taskFields };
 
 test("task client scopes lists, creates in its parent and versions edits", async (t) => {
-  let response = { items: [task], nextCursor: "next" };
+  let response = { items: [item], nextCursor: "next" };
   const fetch = t.mock.method(globalThis, "fetch", async () =>
     Response.json(response),
   );
   const last = () => fetch.mock.calls.at(-1).arguments;
-  assert.deepEqual(await listTasks("plan-a", "active", null), response);
-  assert.equal(last()[0], "/api/v1/tasks?actionPlanId=plan-a&state=active");
-  response = {
-    items: [{ ...task, actionPlanId: null }],
-    nextCursor: null,
-  };
-  await listTasks(null, "archived", "next");
+  assert.deepEqual(await listOccurrences("plan-a", "active", "all", null), {
+    items: [task],
+    nextCursor: "next",
+  });
   assert.equal(
     last()[0],
-    "/api/v1/tasks?actionPlanId=null&state=archived&cursor=next",
+    "/api/v1/occurrences?actionPlanId=plan-a&state=active&status=all",
+  );
+  response = {
+    items: [{ ...item, task: { ...taskFields, actionPlanId: null } }],
+    nextCursor: null,
+  };
+  await listOccurrences(null, "archived", "DONE", "next");
+  assert.equal(
+    last()[0],
+    "/api/v1/occurrences?actionPlanId=null&state=archived&status=DONE&cursor=next",
   );
   response = { ...task, futureSessions: 2, ownerId: "ignored" };
   assert.deepEqual(await getTask("plan-a", task.id), {
@@ -75,6 +89,47 @@ test("task client scopes lists, creates in its parent and versions edits", async
   });
 });
 
+test("occurrence client versions states and marks by occurrence", async (t) => {
+  let response = { ...item, futureSessions: 2 };
+  const fetch = t.mock.method(globalThis, "fetch", async () =>
+    Response.json(response),
+  );
+  const last = () => {
+    const [path, { method, body }] = fetch.mock.calls.at(-1).arguments;
+    return [path, method, body && JSON.parse(body)];
+  };
+  assert.deepEqual(await getOccurrence(task), { ...task, futureSessions: 2 });
+  assert.equal(last()[0], "/api/v1/occurrences/occurrence-a");
+  response = {
+    ...item,
+    status: "DONE",
+    completedAt: "2026-12-26T13:00:00Z",
+    version: 5,
+  };
+  const done = await updateOccurrence(task, {
+    status: "DONE",
+    expectedFutureSessions: 2,
+  });
+  assert.equal(done.occurrence.completedAt, "2026-12-26T13:00:00Z");
+  assert.deepEqual(last(), [
+    "/api/v1/occurrences/occurrence-a",
+    "PATCH",
+    { status: "DONE", expectedFutureSessions: 2, version: 4 },
+  ]);
+  response = { ...item, checklist: [{ id: "item-a", isDone: true }] };
+  const marked = await markChecklistItem(task, "item-a", true);
+  assert.equal(marked.occurrence.checklist[0].isDone, true);
+  assert.deepEqual(last(), [
+    "/api/v1/occurrences/occurrence-a/checklist/item-a",
+    "PATCH",
+    { version: 4, isDone: true },
+  ]);
+  response = { ...item, id: "occurrence-b" };
+  await assert.rejects(getOccurrence(task));
+  await assert.rejects(updateOccurrence(task, { status: "TODO" }));
+  await assert.rejects(markChecklistItem(task, "item-a", true));
+});
+
 test("task client rejects malformed or misplaced tasks", async (t) => {
   const fetch = t.mock.method(globalThis, "fetch");
   for (const change of [
@@ -89,16 +144,33 @@ test("task client rejects malformed or misplaced tasks", async (t) => {
     { occurrence: undefined },
     { occurrence: { ...task.occurrence, status: "LATE" } },
     { occurrence: { ...task.occurrence, version: 0 } },
+    { occurrence: { ...task.occurrence, checklist: null } },
+    {
+      occurrence: {
+        ...task.occurrence,
+        checklist: [{ id: "item-a", isDone: "true" }],
+      },
+    },
   ]) {
     fetch.mock.mockImplementation(async () =>
-      Response.json({ items: [{ ...task, ...change }], nextCursor: null }),
+      Response.json({ ...task, ...change, futureSessions: 0 }),
     );
-    await assert.rejects(listTasks("plan-a", "active", null));
+    await assert.rejects(getTask("plan-a", task.id));
+  }
+  for (const value of [
+    task,
+    { ...item, task: null },
+    { ...item, task: { ...taskFields, actionPlanId: null } },
+  ]) {
+    fetch.mock.mockImplementation(async () =>
+      Response.json({ items: [value], nextCursor: null }),
+    );
+    await assert.rejects(listOccurrences("plan-a", "active", "all", null));
   }
   fetch.mock.mockImplementation(async () =>
     Response.json({ items: [], nextCursor: "same" }),
   );
-  await assert.rejects(listTasks("plan-a", "active", "same"));
+  await assert.rejects(listOccurrences("plan-a", "active", "all", "same"));
   fetch.mock.mockImplementation(async () =>
     Response.json({ ...task, id: "other", futureSessions: 0 }),
   );

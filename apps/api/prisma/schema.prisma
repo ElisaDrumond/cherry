@@ -269,12 +269,26 @@ model TaskOccurrence {
   task          Task                 @relation(fields: [ownerId, taskId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
   sessions      Session[]
   checklist     ChecklistItemState[]
+  transitions   OccurrenceTransition[]
 
   @@unique([taskId, recurrenceKey])
   @@unique([ownerId, id])
   @@unique([ownerId, taskId, id])
   @@index([ownerId, plannedDate])
   @@index([ownerId, status, dueDate])
+}
+
+// Insert-only record of confirmed state changes; rows are never edited.
+model OccurrenceTransition {
+  id           String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId      String           @db.Uuid
+  occurrenceId String           @db.Uuid
+  fromStatus   OccurrenceStatus
+  toStatus     OccurrenceStatus
+  occurredAt   DateTime         @default(now()) @db.Timestamptz(3)
+  occurrence   TaskOccurrence   @relation(fields: [ownerId, occurrenceId], references: [ownerId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([ownerId, occurrenceId, occurredAt])
 }
 
 model ChecklistItemState {

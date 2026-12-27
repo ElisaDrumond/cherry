@@ -169,6 +169,12 @@ Erros de operação e validação de período em Áreas e Projetos usam Snackbar
 
 O nome do plano abre uma tela própria, no padrão do detalhe de projeto: retorno ao projeto, título, status, período, descrição e menu de ações, seguidos da lista de tarefas. Ao voltar, a lista de planos conserva filtro e página, e o foco retorna ao plano. A tela substitui o modal de leitura.
 
-Tarefa usa as linhas, menus, modais e feedbacks já existentes: título, estado textual da ocorrência ("A fazer"), prazo, estimativa individual, quantidade de itens e prioridade. Totais e percentuais continuam reservados à PLN-09. O formulário exige somente o nome; prazo aceita dia exato. O checklist adiciona por botão ou Enter, reordena e remove por botões de 44px com nome acessível, sem depender de arrastar. Marcar itens e concluir tarefa pertencem à PLN-05. Arquivar informa sessões futuras; restaurar é direto. Plano ou projeto arquivado mostra as tarefas somente para leitura, com a orientação de restaurar.
+Tarefa usa as linhas, menus, modais e feedbacks já existentes: título, estado textual da ocorrência ("A fazer"), prazo, estimativa individual, quantidade de itens e prioridade. Totais e percentuais continuam reservados à PLN-09. O formulário exige somente o nome; prazo aceita dia exato. O checklist adiciona por botão ou Enter, reordena e remove por botões de 44px com nome acessível, sem depender de arrastar. Arquivar informa sessões futuras; restaurar é direto. Plano ou projeto arquivado mostra as tarefas somente para leitura, com a orientação de restaurar.
 
 Inbox é um item de Planejamento, no menu lateral e no compacto, com a mesma lista e formulário para tarefas sem plano. Mover para um plano, filtros e Kanban pertencem à PLN-08.
+
+### Estados e checklist da tarefa — PLN-05
+
+A lista do plano e da Inbox ganha o seletor "Estado", ao lado do filtro de arquivamento, com "Todos os estados" por padrão: tarefa concluída ou cancelada continua visível, com o estado em texto. Tarefa arquivada mostra os dois ("Arquivada · Concluída"), porque arquivar não substitui o estado.
+
+O detalhe reúne as ações de estado permitidas em botões secundários, a data de conclusão no fuso da pessoa e o checklist com caixas nativas em linhas de 44px. Marcar um item não fecha o detalhe nem conclui a tarefa. Com a tarefa concluída ou cancelada, as caixas ficam somente para leitura, com a orientação de reabrir. Cancelar sempre pede confirmação; concluir, apenas quando há sessões futuras ou em andamento, informando que permanecem intactas.

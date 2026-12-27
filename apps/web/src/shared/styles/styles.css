@@ -1765,11 +1765,28 @@ body {
   opacity: 0.45;
   cursor: default;
 }
+.cherry-task-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
 .cherry-task-items {
   display: grid;
-  gap: var(--space-1);
   margin: 0;
-  padding-left: var(--space-4);
-  list-style: disc;
+  padding: 0;
+  list-style: none;
   overflow-wrap: anywhere;
+}
+.cherry-task-items label {
+  display: flex;
+  min-width: 0;
+  min-height: 44px;
+  align-items: center;
+  gap: var(--space-2);
+}
+.cherry-task-items input {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--brand-700);
 }

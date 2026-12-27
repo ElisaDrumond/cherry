@@ -1,6 +1,6 @@
 # 04 — Domain Model
 
-Estado: modelo lógico refinado na PLN-00; schema físico inicial da FND-04 evoluído até a fundação backend da PLN-03, com limites e diferenças registrados abaixo. Tarefas com ocorrência única e checklist são gerenciadas desde a PLN-04, sem mudança de schema; os próximos módulos de Planning permanecem pendentes. Nomenclatura de código em inglês.
+Estado: modelo lógico refinado na PLN-00; schema físico inicial da FND-04 evoluído até a fundação backend da PLN-03, com limites e diferenças registrados abaixo. Tarefas com ocorrência única e checklist são gerenciadas desde a PLN-04, sem mudança de schema; a PLN-05 acrescenta o histórico de transições de ocorrência; os próximos módulos de Planning permanecem pendentes. Nomenclatura de código em inglês.
 
 ## Modelo lógico
 
@@ -18,6 +18,7 @@ erDiagram
   TASK ||--o| RECURRENCE_RULE : repeats
   TASK ||--o{ TASK_OCCURRENCE : generates
   TASK_OCCURRENCE ||--o{ SESSION : reserves
+  TASK_OCCURRENCE ||--o{ OCCURRENCE_TRANSITION : records
   USER ||--o{ AVAILABILITY_RULE : configures
   USER ||--o| GOOGLE_CONNECTION : authorizes
   GOOGLE_CONNECTION ||--o{ EVENT_MAPPING : maps
@@ -38,6 +39,7 @@ Todas as entidades pertencentes à conta têm ownerId ou relação obrigatória 
 | ChecklistItem | id, taskId, label, position |
 | RecurrenceRule | id, taskId, frequency, interval, weekdays?, monthDay?, startDate, endDate?, timezone, ruleVersion |
 | TaskOccurrence | id, taskId, recurrenceKey, plannedDate?, dueDate?, status, completedAt?, checklistState, version |
+| OccurrenceTransition | id, ownerId, occurrenceId, fromStatus, toStatus, occurredAt |
 | Session | id, occurrenceId, startAt, endAt, timezone, status, syncStatus, version |
 | AvailabilityRule | id, ownerId, weekday, startLocal, endLocal, timezone |
 | GoogleConnection | id, ownerId, externalAccountId, encryptedCredentials, calendarId, status |
@@ -112,6 +114,7 @@ erDiagram
   Task ||--o| RecurrenceRule : repeats
   Task ||--o{ TaskOccurrence : generates
   TaskOccurrence ||--o{ ChecklistItemState : records
+  TaskOccurrence ||--o{ OccurrenceTransition : logs
   ChecklistItem ||--o{ ChecklistItemState : tracks
   TaskOccurrence ||--o{ Session : schedules
   User ||--o{ AvailabilityRule : configures
@@ -126,6 +129,7 @@ A fonte canônica dos modelos é `apps/api/prisma/schema.prisma`; o histórico e
 
 - A FND-04 persistiu as entidades da tabela lógica exceto `AuthSession`. A FND-05 delega essa sessão ao Better Auth com AuthStore cifrado, conforme a seção ao final; não existe tabela de senhas própria ou AuthSession duplicada.
 - `ChecklistItemState` normaliza `TaskOccurrence.checklistState`: uma linha por ocorrência/item, com `isDone` e FKs compostas por proprietário, tarefa e ocorrência/item. Isso impede associar um item de outra tarefa ou conta e permite conclusões distintas em ocorrências diferentes.
+- `OccurrenceTransition` (PLN-05) guarda cada mudança de estado confirmada: estado anterior, novo estado e instante. É somente de inserção na aplicação, com FK composta `Restrict` e check que impede origem igual ao destino. A migration não cria transições para ocorrências anteriores: a ausência de linhas significa histórico não registrado, e `completedAt` existente é mantido.
 - UUIDs são gerados pelo PostgreSQL (`gen_random_uuid()`). Datas civis usam `DATE`, instantes `TIMESTAMPTZ(3)` e horários locais de disponibilidade `TIME(0)`, sempre com timezone armazenado separadamente. A futura camada de aplicação deve validar identificadores IANA e interpretar horários civis explicitamente. O banco não resolve políticas de DST, séries ou janelas que cruzam a meia-noite.
 - `createdAt` e `updatedAt` têm valor inicial no banco. `@updatedAt` é mantido pelo Prisma; SQL externo deve atualizar esse campo explicitamente. `version` positiva é armazenada nos recursos editáveis, mas sua comparação e incremento atômicos pertencem aos futuros casos de uso; não há controle otimista automático nesta entrega.
 - FKs `Restrict` em exclusão e atualização preservam associações e histórico; nenhum filho é apagado em cascata. Arquivamento/cancelamento usam os campos e estados documentados. Exclusão de conta e retenção exigirão operação explícita, ordenada e transacional após aprovação da política; não confundir `Restrict` com exclusão de conta já implementada.
