@@ -12,6 +12,14 @@ import {
 import type { SaveResult } from "../edit-conflict";
 import { useEditConflict } from "../useEditConflict";
 import type { FieldView } from "../useEditConflict";
+import {
+  deviceTimezone,
+  NO_RECURRENCE,
+  readDraft,
+  recurrenceLabel,
+  recurrencePeriod,
+} from "./recurrence";
+import { RecurrenceFields } from "./RecurrenceFields";
 import { estimateLabel } from "./task-labels";
 import { TaskChecklistField } from "./TaskChecklistField";
 import type { ChecklistDraft } from "./TaskChecklistField";
@@ -99,10 +107,16 @@ export function TaskForm({
     () =>
       task?.checklist.map(({ id, label }) => ({ key: id, id, label })) ?? [],
   );
+  const [repeat, setRepeat] = useState(NO_RECURRENCE);
+  const [ruleTimezone] = useState(() => deviceTimezone(timezone));
+  const ruleToday = civilToday(ruleTimezone);
+  const repeats = repeat.frequency !== "NONE";
+  const recurrence = readDraft(repeat, ruleToday, ruleTimezone);
   const fields: TaskFields = {
     title: title.trim(),
     notes: notes.trim() || null,
-    dueDate: due,
+    dueDate: repeats ? null : due,
+    ...(recurrence ? { recurrence } : {}),
     // An old value outside the list is left as it is.
     ...(priority === ""
       ? { priority: null }
@@ -126,13 +140,33 @@ export function TaskForm({
     onClose: onCancel,
   });
 
+  const estimateField = (
+    <div>
+      <label className="cherry-label" htmlFor="task-estimate">
+        Estimativa em minutos
+      </label>
+      <input
+        id="task-estimate"
+        className="cherry-input"
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={2147483647}
+        step={1}
+        value={estimate}
+        disabled={pending}
+        onChange={(event) => setEstimate(event.target.value)}
+      />
+    </div>
+  );
+
   return (
     <FormDialog
       title={task ? "Editar tarefa" : "Nova tarefa"}
       titleId="task-form-title"
-      dirty={useDirty(fields)}
+      dirty={useDirty({ fields, repeat })}
       pending={pending}
-      canSubmit={fields.title !== ""}
+      canSubmit={fields.title !== "" && (!repeats || recurrence !== null)}
       submitLabel="Salvar tarefa"
       error={error}
       notice={conflict.notice}
@@ -155,35 +189,37 @@ export function TaskForm({
           onChange={(event) => setTitle(event.target.value)}
         />
       </div>
-      <ProjectPeriodFields
-        prefix="task"
-        dueOnly
-        restrictPast={false}
-        today={civilToday(timezone)}
-        start={null}
-        due={due}
-        disabled={pending}
-        onChange={(_, value) => setDue(value)}
-        beside={
-          <div>
-            <label className="cherry-label" htmlFor="task-estimate">
-              Estimativa em minutos
-            </label>
-            <input
-              id="task-estimate"
-              className="cherry-input"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={2147483647}
-              step={1}
-              value={estimate}
-              disabled={pending}
-              onChange={(event) => setEstimate(event.target.value)}
-            />
-          </div>
-        }
-      />
+      {!task && (
+        <RecurrenceFields
+          draft={repeat}
+          today={ruleToday}
+          timezone={ruleTimezone}
+          disabled={pending}
+          onChange={setRepeat}
+        />
+      )}
+      {task?.recurrence && (
+        <p className="cherry-note">
+          {recurrenceLabel(task.recurrence)}.{" "}
+          {recurrencePeriod(task.recurrence)}. O que você editar aqui vale para
+          todas as datas; a repetição ainda não pode ser alterada.
+        </p>
+      )}
+      {repeats || task?.recurrence ? (
+        <div className="cherry-project-form-grid">{estimateField}</div>
+      ) : (
+        <ProjectPeriodFields
+          prefix="task"
+          dueOnly
+          restrictPast={false}
+          today={civilToday(timezone)}
+          start={null}
+          due={due}
+          disabled={pending}
+          onChange={(_, value) => setDue(value)}
+          beside={estimateField}
+        />
+      )}
       <PriorityChips
         prefix="task"
         value={priority}

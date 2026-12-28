@@ -1,17 +1,21 @@
 import type { ReactNode } from "react";
+import { Icon } from "../../../shared/ui/Icon";
 import { StatusGlyph } from "../../../shared/ui/StatusGlyph";
 import { ProjectPriorityTag } from "../projects/ProjectPriority";
 import { OCCURRENCE_TONES } from "../status-tone";
+import { recurrenceLabel } from "./recurrence";
 import {
   checklistLabel,
   dueLabel,
   estimateLabel,
   isOpenStatus,
+  occurrenceTitle,
   taskStatusLabel,
 } from "./task-labels";
 import type { Task } from "./tasks-api";
 
 export function TaskRow({
+  rowId,
   task,
   disabled,
   readOnly,
@@ -20,6 +24,7 @@ export function TaskRow({
   onOpen,
   menu,
 }: {
+  rowId: string;
   task: Task;
   disabled: boolean;
   readOnly: boolean;
@@ -30,7 +35,8 @@ export function TaskRow({
 }) {
   const status = task.occurrence?.status ?? "TODO";
   const tone = OCCURRENCE_TONES[status];
-  const toggleLabel = `${isOpenStatus(status) ? "Concluir" : "Reabrir"} ${task.title}`;
+  const name = occurrenceTitle(task);
+  const toggleLabel = `${isOpenStatus(status) ? "Concluir" : "Reabrir"} ${name}`;
   return (
     <li
       className="cherry-task-row"
@@ -40,7 +46,7 @@ export function TaskRow({
     >
       <button
         type="button"
-        id={`task-toggle-${task.id}`}
+        id={`task-toggle-${rowId}`}
         className="cherry-task-toggle"
         aria-label={toggleLabel}
         title={toggleLabel}
@@ -53,13 +59,20 @@ export function TaskRow({
       </button>
       <button
         type="button"
-        id={`task-open-${task.id}`}
+        id={`task-open-${rowId}`}
         className="cherry-task-name"
         disabled={disabled}
-        aria-label={`Ver tarefa ${task.title}`}
+        aria-label={`Ver tarefa ${name}`}
+        aria-describedby={task.recurrence ? `task-repeat-${rowId}` : undefined}
         onClick={onOpen}
       >
         {task.title}
+        {task.recurrence && (
+          <span id={`task-repeat-${rowId}`} className="cherry-task-repeat">
+            <Icon name="repeat" />
+            {recurrenceLabel(task.recurrence)}
+          </span>
+        )}
       </button>
       <div className="cherry-task-facts">
         <span className="cherry-task-items-count">{checklistLabel(task)}</span>

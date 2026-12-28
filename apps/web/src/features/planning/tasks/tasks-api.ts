@@ -1,4 +1,6 @@
 import { request } from "../../../shared/api/http.ts";
+import { MAX_INTERVAL } from "./recurrence.ts";
+import type { Recurrence, RecurrenceInput } from "./recurrence.ts";
 
 export type TaskState = "active" | "archived";
 export type OccurrenceStatus = "TODO" | "IN_PROGRESS" | "DONE" | "CANCELLED";
@@ -6,6 +8,7 @@ export type ChecklistItem = { id: string; label: string; position: number };
 export type TaskOccurrence = {
   id: string;
   status: OccurrenceStatus;
+  plannedDate: string | null;
   dueDate: string | null;
   completedAt: string | null;
   version: number;
@@ -21,12 +24,19 @@ export type Task = {
   estimateMinutes: number | null;
   archivedAt: string | null;
   checklist: ChecklistItem[];
+  /** A recurring task shows one of its dates in `occurrence`. */
+  recurrence: Recurrence | null;
   occurrence: TaskOccurrence | null;
   createdAt: string;
   updatedAt: string;
   version: number;
 };
-export type TaskDetail = Task & { futureSessions: number };
+export type SeriesDate = { id: string; plannedDate: string };
+export type TaskDetail = Task & {
+  futureSessions: number;
+  previous?: SeriesDate | null;
+  next?: SeriesDate | null;
+};
 export type TaskPage = { items: Task[]; nextCursor: string | null };
 export type TaskFields = {
   title: string;
@@ -35,6 +45,8 @@ export type TaskFields = {
   priority?: "LOW" | "MEDIUM" | "HIGH" | null;
   estimateMinutes: number | null;
   checklist: { id?: string; label: string }[];
+  /** Only accepted when the task is created. */
+  recurrence?: RecurrenceInput;
 };
 
 export const OCCURRENCE_STATUSES = [
@@ -56,14 +68,47 @@ export function textOrNull(value: unknown): value is string | null {
 function instant(value: unknown): value is string {
   return typeof value === "string" && Number.isFinite(Date.parse(value));
 }
-function dayOrNull(value: unknown): value is string | null {
-  if (value === null) return true;
+export function isDay(value: unknown): value is string {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value))
     return false;
   const date = new Date(`${value}T00:00:00Z`);
   return (
     Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
   );
+}
+function dayOrNull(value: unknown): value is string | null {
+  return value === null || isDay(value);
+}
+
+function readRecurrence(value: unknown): Recurrence | null {
+  if (value === null) return null;
+  const frequency = record(value)
+    ? (["DAILY", "WEEKLY", "MONTHLY"] as const).find(
+        (item) => item === value.frequency,
+      )
+    : undefined;
+  if (
+    !record(value) ||
+    !frequency ||
+    !integer(value.interval, 1) ||
+    value.interval > MAX_INTERVAL ||
+    !Array.isArray(value.weekdays) ||
+    !value.weekdays.every((day: unknown) => integer(day, 1) && day <= 7) ||
+    (value.monthDay !== null && !integer(value.monthDay, 1)) ||
+    !isDay(value.startDate) ||
+    !dayOrNull(value.endDate) ||
+    typeof value.timezone !== "string"
+  )
+    throw new Error("Não foi possível ler a repetição da tarefa.");
+  return {
+    frequency,
+    interval: value.interval,
+    weekdays: value.weekdays as number[],
+    monthDay: value.monthDay,
+    startDate: value.startDate,
+    endDate: value.endDate,
+    timezone: value.timezone,
+  };
 }
 
 function readChecklistItem(value: unknown): ChecklistItem {
@@ -96,6 +141,7 @@ function readOccurrence(value: unknown): TaskOccurrence | null {
     !record(value) ||
     !status ||
     typeof value.id !== "string" ||
+    !dayOrNull(value.plannedDate) ||
     !dayOrNull(value.dueDate) ||
     (value.completedAt !== null && !instant(value.completedAt)) ||
     !integer(value.version, 1) ||
@@ -105,6 +151,7 @@ function readOccurrence(value: unknown): TaskOccurrence | null {
   return {
     id: value.id,
     status,
+    plannedDate: value.plannedDate,
     dueDate: value.dueDate,
     completedAt: value.completedAt,
     version: value.version,
@@ -139,6 +186,7 @@ export function readTask(value: unknown, actionPlanId: string | null): Task {
     estimateMinutes: value.estimateMinutes,
     archivedAt: value.archivedAt,
     checklist: value.checklist.map(readChecklistItem),
+    recurrence: readRecurrence(value.recurrence),
     occurrence: readOccurrence(value.occurrence),
     createdAt: value.createdAt,
     updatedAt: value.updatedAt,

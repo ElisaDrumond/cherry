@@ -12,6 +12,19 @@ import type { useTasks } from "./useTasks";
 
 const PANEL_TITLE = "task-panel-title";
 
+// The task alone does not say which date is open, so the panel keeps its own.
+function withTask(shown: TaskDetail, latest: TaskDetail): TaskDetail {
+  return latest.occurrence
+    ? latest
+    : {
+        ...latest,
+        occurrence: shown.occurrence,
+        futureSessions: shown.futureSessions,
+        previous: shown.previous,
+        next: shown.next,
+      };
+}
+
 // Rules shared by the plan, the Inbox and the expanded plan.
 export function useTaskActions(
   state: ReturnType<typeof useTasks>,
@@ -58,6 +71,15 @@ export function useTaskActions(
     else document.getElementById(fallbackFocusId)?.focus();
   }, [modal, detail, state.pending, state.loading, fallbackFocusId]);
 
+  // Finished work lists every date of a series; other lists show one per task.
+  const everyDate =
+    state.statusFilter === "DONE" || state.statusFilter === "CANCELLED";
+  function rowId(task: Task) {
+    return everyDate && task.recurrence && task.occurrence
+      ? task.occurrence.id
+      : task.id;
+  }
+
   function show(value: TaskModal, returnTo: string) {
     state.clearError();
     focusTarget.current = returnTo;
@@ -76,7 +98,7 @@ export function useTaskActions(
 
   function closePanel() {
     if (!opened) return;
-    focusTarget.current = `task-open-${opened.id}`;
+    focusTarget.current = `task-open-${rowId(opened)}`;
     setDetail(null);
     select(null);
   }
@@ -84,7 +106,8 @@ export function useTaskActions(
   // The open panel always shows the version that was confirmed.
   async function refreshPanel(task: Task) {
     if (opened?.id !== task.id) return;
-    const current = await load(task);
+    // Another date of the same series may be the one on screen.
+    const current = await load(opened);
     if (current)
       setDetail((shown) => (shown?.id === current.id ? current : shown));
   }
@@ -116,15 +139,26 @@ export function useTaskActions(
     modal,
     opened,
     disabled: busy || state.pending || state.loading || modal !== null,
+    rowId,
     close,
     closePanel,
+    openDate: async (id: string) => {
+      if (!opened?.occurrence) return;
+      const current = await state.loadOccurrence({
+        ...opened,
+        occurrence: { ...opened.occurrence, id },
+      });
+      focusTarget.current = PANEL_TITLE;
+      if (current)
+        setDetail((shown) => (shown?.id === current.id ? current : shown));
+    },
     confirmStatus,
     changeStatus: (task: TaskDetail, status: OccurrenceStatus) =>
       applyStatus(task, status, PANEL_TITLE),
     toggleDone: async (task: Task) => {
       if (!task.occurrence) return;
       const { status } = task.occurrence;
-      const returnTo = `task-toggle-${task.id}`;
+      const returnTo = `task-toggle-${rowId(task)}`;
       if (status === "DONE" || status === "CANCELLED") {
         applyStatus({ ...task, futureSessions: 0 }, "TODO", returnTo);
         return;
@@ -135,14 +169,14 @@ export function useTaskActions(
     },
     openTask: async (task: Task) => {
       const current = await load(task);
-      focusTarget.current = current ? PANEL_TITLE : `task-open-${task.id}`;
+      focusTarget.current = current ? PANEL_TITLE : `task-open-${rowId(task)}`;
       if (!current) return;
       setDetail(current);
       select(current.id);
     },
     openForm: async (task: Task, kind: "edit" | "archive") => {
       const current = await state.loadForAction(task.id);
-      const returnTo = `task-menu-trigger-${task.id}`;
+      const returnTo = `task-menu-trigger-${rowId(task)}`;
       if (current) show({ kind, task: current }, returnTo);
       else focusTarget.current = returnTo;
     },
@@ -154,7 +188,9 @@ export function useTaskActions(
           ? await state.loadForAction(modal.task.id)
           : await load(modal.task);
       if (!current) return;
-      setDetail((shown) => (shown?.id === current.id ? current : shown));
+      setDetail((shown) =>
+        shown?.id === current.id ? withTask(shown, current) : shown,
+      );
       const settled =
         modal.kind === "archive"
           ? current.archivedAt !== null
@@ -173,7 +209,9 @@ export function useTaskActions(
       const result = await state.save(fields, task);
       if (result.kind === "conflict") {
         const { latest } = result;
-        setDetail((shown) => (shown?.id === latest.id ? latest : shown));
+        setDetail((shown) =>
+          shown?.id === latest.id ? withTask(shown, latest) : shown,
+        );
       }
       if (result.kind !== "saved") return result;
       close();
@@ -187,7 +225,7 @@ export function useTaskActions(
       if (opened?.id === task.id) closePanel();
     },
     restore: async (task: Task) => {
-      focusTarget.current = `task-menu-trigger-${task.id}`;
+      focusTarget.current = `task-menu-trigger-${rowId(task)}`;
       if ((await state.restore(task)) && opened?.id === task.id) closePanel();
     },
     mark: async (task: TaskDetail, itemId: string, isDone: boolean) => {

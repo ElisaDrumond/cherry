@@ -28,8 +28,15 @@ const STATUS_ACTIONS: Record<OccurrenceStatus, readonly StatusAction[]> = {
   CANCELLED: [{ status: "TODO", label: "Reabrir" }],
 };
 
-export function statusActions(status: OccurrenceStatus) {
-  return STATUS_ACTIONS[status];
+// In a series, cancelling skips one date and keeps the others.
+export function statusActions(status: OccurrenceStatus, recurring = false) {
+  return recurring
+    ? STATUS_ACTIONS[status].map((action) =>
+        action.status === "CANCELLED"
+          ? { ...action, label: "Cancelar esta data" }
+          : action,
+      )
+    : STATUS_ACTIONS[status];
 }
 
 export function isOpenStatus(status: OccurrenceStatus) {
@@ -57,8 +64,17 @@ export function completionLabel(task: Task, timeZone: string) {
   return `${formatShortDate(day)}, ${time}`;
 }
 
+// Each date of a series is its own due date.
 export function dueLabel(task: Task) {
-  return task.dueDate ? formatShortDate(task.dueDate) : "Sem prazo";
+  const due = task.recurrence ? task.occurrence?.dueDate : task.dueDate;
+  return due ? formatShortDate(due) : "Sem prazo";
+}
+
+/** Names one date of a series; a single task needs only its title. */
+export function occurrenceTitle(task: Task) {
+  return task.recurrence && task.occurrence?.plannedDate
+    ? `${task.title}, ${formatShortDate(task.occurrence.plannedDate)}`
+    : task.title;
 }
 
 export function estimateLabel(minutes: number | null) {

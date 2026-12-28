@@ -48,6 +48,7 @@ const plan = (id: string, position: number) => ({
 const occurrence = (planId: string) => ({
   id: `occurrence-${planId}`,
   status: "TODO",
+  plannedDate: null,
   dueDate: null,
   completedAt: null,
   version: 1,
@@ -61,6 +62,7 @@ const occurrence = (planId: string) => ({
     priority: null,
     estimateMinutes: null,
     archivedAt: null,
+    recurrence: null,
     checklist: [],
     createdAt: instant,
     updatedAt: instant,

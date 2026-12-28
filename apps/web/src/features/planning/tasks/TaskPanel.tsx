@@ -4,7 +4,9 @@ import { Icon } from "../../../shared/ui/Icon";
 import { Snackbar } from "../../../shared/ui/Snackbar";
 import { StatusGlyph } from "../../../shared/ui/StatusGlyph";
 import { ProjectPriorityTag } from "../projects/ProjectPriority";
+import { formatShortDate } from "../projects/projects-api";
 import { OCCURRENCE_TONES } from "../status-tone";
+import { recurrenceLabel, recurrencePeriod } from "./recurrence";
 import {
   completionLabel,
   dueLabel,
@@ -48,6 +50,7 @@ export function TaskPanel({
   onEdit,
   onStatus,
   onMark,
+  onDate,
   onClose,
 }: {
   task: TaskDetail;
@@ -59,10 +62,11 @@ export function TaskPanel({
   onEdit: () => void;
   onStatus: (status: OccurrenceStatus) => void;
   onMark: (itemId: string, isDone: boolean) => void;
+  onDate: (occurrenceId: string) => void;
   onClose: () => void;
 }) {
   useCoveredScreen();
-  const { occurrence } = task;
+  const { occurrence, recurrence } = task;
   const writable = !readOnly && !task.archivedAt && occurrence !== null;
   const open = occurrence !== null && isOpenStatus(occurrence.status);
   const tone = OCCURRENCE_TONES[occurrence?.status ?? "TODO"];
@@ -103,11 +107,52 @@ export function TaskPanel({
       <h2 id="task-panel-title" tabIndex={-1}>
         {task.title}
       </h2>
+      {recurrence && (
+        <div
+          className="cherry-task-dates"
+          role="group"
+          aria-label="Datas da repetição"
+        >
+          {(
+            [
+              ["back", "Data anterior", task.previous],
+              ["forward", "Próxima data", task.next],
+            ] as const
+          ).map(([icon, label, date]) => (
+            <button
+              key={icon}
+              type="button"
+              className="cherry-icon-button"
+              data-side={icon}
+              aria-label={
+                date ? `${label}: ${formatShortDate(date.plannedDate)}` : label
+              }
+              disabled={!date || state.pending}
+              onClick={() => date && onDate(date.id)}
+            >
+              <Icon name={icon} />
+            </button>
+          ))}
+          <strong className="cherry-date" aria-live="polite">
+            {dueLabel(task)}
+          </strong>
+        </div>
+      )}
       <dl className="cherry-task-panel-facts">
         <dt>Plano</dt>
         <dd>{planTitle}</dd>
         <dt>Prazo</dt>
         <dd className="cherry-date">{dueLabel(task)}</dd>
+        {recurrence && (
+          <>
+            <dt>Repetição</dt>
+            <dd>
+              {recurrenceLabel(recurrence)}. {recurrencePeriod(recurrence)}.
+            </dd>
+            <dt>Fuso</dt>
+            <dd>{recurrence.timezone}</dd>
+          </>
+        )}
         <dt>Estimativa</dt>
         <dd>{estimateLabel(task.estimateMinutes) || "Sem estimativa"}</dd>
         <dt>Prioridade</dt>
@@ -159,16 +204,18 @@ export function TaskPanel({
       {!readOnly && (
         <div className="cherry-task-panel-actions">
           {writable &&
-            statusActions(occurrence.status).map(({ status, label }) => (
-              <Button
-                key={status}
-                variant={status === "DONE" ? "primary" : "secondary"}
-                disabled={state.pending}
-                onClick={() => onStatus(status)}
-              >
-                {label}
-              </Button>
-            ))}
+            statusActions(occurrence.status, recurrence !== null).map(
+              ({ status, label }) => (
+                <Button
+                  key={status}
+                  variant={status === "DONE" ? "primary" : "secondary"}
+                  disabled={state.pending}
+                  onClick={() => onStatus(status)}
+                >
+                  {label}
+                </Button>
+              ),
+            )}
           <Button variant="quiet" disabled={state.pending} onClick={onEdit}>
             Editar tarefa
           </Button>
