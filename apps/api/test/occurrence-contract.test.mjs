@@ -81,6 +81,7 @@ test("occurrence queries separate archiving from status and scope their cursor",
     state: "archived",
     createdAt: "2026-12-26T12:00:00.000Z",
     id: ID,
+    key: "2027-01-11",
   });
   const query = {
     actionPlanId: PLAN,
@@ -89,6 +90,7 @@ test("occurrence queries separate archiving from status and scope their cursor",
     cursor,
   };
   assert.equal(readOccurrenceQuery(query).after.id, ID);
+  assert.equal(readOccurrenceQuery(query).after.key, "2027-01-11");
   for (const change of [
     { actionPlanId: undefined },
     { actionPlanId: "null" },
@@ -96,7 +98,9 @@ test("occurrence queries separate archiving from status and scope their cursor",
     { status: "DONE" },
     { status: undefined },
     { status: "ARCHIVED" },
-    { cursor: cursor.split(".")[1] },
+    { cursor: cursor.split(".")[2] },
+    { cursor: cursor.replace("2027-01-11", "today") },
+    { cursor: `${cursor}.extra` },
     { cursor: "CANCELLED." },
     { limit: "101" },
     { ownerId: ID },

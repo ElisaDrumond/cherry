@@ -6,12 +6,17 @@ import {
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../database/prisma.service";
 import {
+  day,
   occurrenceDto,
   occurrenceSelect,
   taskFieldsDto,
   taskFieldsSelect,
 } from "../tasks/task-dto";
 import { TasksService } from "../tasks/tasks.service";
+import {
+  generateOccurrences,
+  hasMissingOccurrences,
+} from "../recurrence/series";
 import {
   canTransition,
   encodeOccurrenceCursor,
@@ -25,18 +30,14 @@ import type {
 
 const itemSelect = {
   ...occurrenceSelect,
-  createdAt: true,
   task: { select: taskFieldsSelect },
 } satisfies Prisma.TaskOccurrenceSelect;
 type ItemRow = Prisma.TaskOccurrenceGetPayload<{ select: typeof itemSelect }>;
 
 function dto(row: ItemRow) {
-  const { id, status, dueDate, completedAt, version, checklist, task } = row;
+  const { task, ...occurrence } = row;
   return {
-    ...occurrenceDto(
-      { id, status, dueDate, completedAt, version, checklist },
-      task.checklist,
-    ),
+    ...occurrenceDto(occurrence, task.checklist),
     task: taskFieldsDto(task),
   };
 }
@@ -81,52 +82,117 @@ export class OccurrencesService {
     return current;
   }
 
+  // Reading a list is what keeps its series up to date; there is no worker.
+  private async catchUp(ownerId: string, actionPlanId: string | null) {
+    const scope = { actionPlanId };
+    if (!(await hasMissingOccurrences(this.prisma, ownerId, scope))) return;
+    await this.prisma.$transaction(async (tx) => {
+      await this.tasks.lockOwner(tx, ownerId);
+      await generateOccurrences(tx, ownerId, scope);
+    });
+  }
+
+  // Open work shows one date per series, the oldest still open; finished work
+  // lists every date. Any date stays reachable by its own id.
+  private pageRows(ownerId: string, query: OccurrenceQuery) {
+    const { actionPlanId, state, status, limit, after } = query;
+    const isOpen = Prisma.sql`status IN ('TODO', 'IN_PROGRESS')`;
+    const oneDate =
+      status !== "all" && isClosed(status)
+        ? Prisma.empty
+        : Prisma.sql`
+          ORDER BY ${isOpen} DESC,
+            CASE WHEN ${isOpen} THEN "recurrenceKey" END ASC,
+            "recurrenceKey" DESC
+          LIMIT 1`;
+    const byStatus =
+      status === "all"
+        ? Prisma.empty
+        : Prisma.sql`AND status = ${status}::"OccurrenceStatus"`;
+    const byPlan =
+      actionPlanId === null
+        ? Prisma.sql`t."actionPlanId" IS NULL`
+        : Prisma.sql`t."actionPlanId" = ${actionPlanId}::uuid`;
+    const byState = {
+      all: Prisma.empty,
+      active: Prisma.sql`AND t."archivedAt" IS NULL`,
+      archived: Prisma.sql`AND t."archivedAt" IS NOT NULL`,
+    }[state];
+    const fromCursor = after
+      ? Prisma.sql`AND (t."createdAt", t.id, o."recurrenceKey")
+          < (${after.createdAt}::timestamptz, ${after.id}::uuid, ${after.key})`
+      : Prisma.empty;
+    return this.prisma.$queryRaw<
+      { id: string; taskId: string; createdAt: Date; key: string }[]
+    >`
+      SELECT o.id, t.id AS "taskId", t."createdAt", o."recurrenceKey" AS key
+      FROM "Task" t
+      CROSS JOIN LATERAL (
+        SELECT id, "recurrenceKey"
+        FROM "TaskOccurrence"
+        WHERE "ownerId" = t."ownerId" AND "taskId" = t.id ${byStatus}
+        ${oneDate}
+      ) o
+      WHERE t."ownerId" = ${ownerId}::uuid AND ${byPlan} ${byState} ${fromCursor}
+      ORDER BY t."createdAt" DESC, t.id DESC, o."recurrenceKey" DESC
+      LIMIT ${limit + 1}`;
+  }
+
   async list(ownerId: string, query: OccurrenceQuery) {
     const { actionPlanId, state, status, limit, after } = query;
     await this.tasks.requireParent(this.prisma, ownerId, actionPlanId, false);
-    const rows = await this.prisma.taskOccurrence.findMany({
-      where: {
-        ownerId,
-        ...(status === "all" ? {} : { status }),
-        task: {
-          actionPlanId,
-          ...(state === "all"
-            ? {}
-            : { archivedAt: state === "active" ? null : { not: null } }),
-        },
-        ...(after
-          ? {
-              OR: [
-                { createdAt: { lt: new Date(after.createdAt) } },
-                { createdAt: new Date(after.createdAt), id: { lt: after.id } },
-              ],
-            }
-          : {}),
-      },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      take: limit + 1,
+    if (state !== "archived" && !after)
+      await this.catchUp(ownerId, actionPlanId);
+    const rows = await this.pageRows(ownerId, query);
+    const page = rows.slice(0, limit);
+    const found = await this.prisma.taskOccurrence.findMany({
+      where: { ownerId, id: { in: page.map(({ id }) => id) } },
       select: itemSelect,
     });
-    const items = rows.slice(0, limit);
-    const last = items.at(-1);
+    const items = new Map(found.map((row) => [row.id, dto(row)]));
+    const last = page.at(-1);
     return {
-      items: items.map(dto),
+      items: page.flatMap(({ id }) => items.get(id) ?? []),
       nextCursor:
         rows.length > limit && last
           ? encodeOccurrenceCursor(status, {
               actionPlanId,
               state,
               createdAt: last.createdAt.toISOString(),
-              id: last.id,
+              id: last.taskId,
+              key: last.key,
             })
           : null,
     };
   }
 
+  // The date beside this one, so each can be opened on its own.
+  private async neighbor(
+    ownerId: string,
+    taskId: string,
+    date: Date | null,
+    side: "previous" | "next",
+  ) {
+    if (!date) return null;
+    const row = await this.prisma.taskOccurrence.findFirst({
+      where: {
+        ownerId,
+        taskId,
+        plannedDate: side === "next" ? { gt: date } : { lt: date },
+      },
+      orderBy: { plannedDate: side === "next" ? "asc" : "desc" },
+      select: { id: true, plannedDate: true },
+    });
+    return row && { id: row.id, plannedDate: day(row.plannedDate) };
+  }
+
   async get(ownerId: string, id: string) {
     const row = await this.require(this.prisma, ownerId, id);
+    const { plannedDate, task } = row;
     return {
       ...dto(row),
+      previous: await this.neighbor(ownerId, task.id, plannedDate, "previous"),
+      next: await this.neighbor(ownerId, task.id, plannedDate, "next"),
       futureSessions: await this.tasks.futureSessions(this.prisma, ownerId, {
         id,
       }),

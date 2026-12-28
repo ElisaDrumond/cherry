@@ -10,7 +10,11 @@ import {
 import type { TaskQuery } from "../tasks/task-contract";
 
 type StatusFilter = OccurrenceStatus | "all";
-export type OccurrenceQuery = TaskQuery & { status: StatusFilter };
+type OccurrenceCursor = NonNullable<TaskQuery["after"]> & { key: string };
+export type OccurrenceQuery = Omit<TaskQuery, "after"> & {
+  status: StatusFilter;
+  after?: OccurrenceCursor;
+};
 export type OccurrencePatch = {
   version: number;
   status: OccurrenceStatus;
@@ -62,12 +66,13 @@ export function readChecklistMark(body: unknown): ChecklistMark {
   return { version: integer(data.version, 1), isDone: data.isDone };
 }
 
-// The status prefix keeps a cursor bound to the filter that produced it.
+// The status prefix keeps a cursor bound to the filter that produced it; the
+// key tells apart the dates of the same series.
 export function encodeOccurrenceCursor(
   status: StatusFilter,
-  cursor: Parameters<typeof encodeTaskCursor>[0],
+  { key, ...cursor }: OccurrenceCursor & Parameters<typeof encodeTaskCursor>[0],
 ) {
-  return `${status}.${encodeTaskCursor(cursor)}`;
+  return `${status}.${key}.${encodeTaskCursor(cursor)}`;
 }
 
 export function readOccurrenceQuery(query: unknown): OccurrenceQuery {
@@ -79,11 +84,20 @@ export function readOccurrenceQuery(query: unknown): OccurrenceQuery {
     "cursor",
   ]);
   const status = rawStatus === "all" ? "all" : readStatus(rawStatus);
-  if (rest.cursor !== undefined) {
-    const prefix = `${status}.`;
-    if (typeof rest.cursor !== "string" || !rest.cursor.startsWith(prefix))
-      throw new BadRequestException();
-    rest.cursor = rest.cursor.slice(prefix.length);
+  if (rest.cursor === undefined) {
+    const { actionPlanId, state, limit } = readTaskQuery(rest);
+    return { actionPlanId, state, limit, status };
   }
-  return { ...readTaskQuery(rest), status };
+  const [cursorStatus, key, cursor, ...extra] =
+    typeof rest.cursor === "string" ? rest.cursor.split(".") : [];
+  if (
+    cursorStatus !== status ||
+    !key ||
+    !/^(?:single|\d{4}-\d{2}-\d{2})$/.test(key) ||
+    extra.length > 0
+  )
+    throw new BadRequestException();
+  const { after, ...page } = readTaskQuery({ ...rest, cursor });
+  if (!after) throw new BadRequestException();
+  return { ...page, status, after: { ...after, key } };
 }

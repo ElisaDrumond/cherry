@@ -3,6 +3,8 @@ import { BadRequestException } from "@nestjs/common";
 import { areaId } from "../areas/area-contract";
 import { readProjectPatch } from "../projects/project-contract";
 import type { ProjectFields } from "../projects/project-contract";
+import { readRecurrence } from "../recurrence/recurrence-contract";
+import type { RecurrenceInput } from "../recurrence/recurrence-contract";
 
 export type ChecklistInput = { id?: string; label: string };
 export type TaskFields = {
@@ -13,7 +15,10 @@ export type TaskFields = {
   estimateMinutes?: number | null;
   checklist?: ChecklistInput[];
 };
-export type TaskCreate = TaskFields & { actionPlanId: string | null };
+export type TaskCreate = TaskFields & {
+  actionPlanId: string | null;
+  recurrence?: RecurrenceInput;
+};
 export type TaskPatch = Partial<TaskFields> & {
   version: number;
   archived?: boolean;
@@ -120,13 +125,19 @@ function readFields(
   return result;
 }
 
-export function readTaskCreate(body: unknown): TaskCreate {
-  const data = record(body, [...FIELDS, "actionPlanId"]);
+export function readTaskCreate(body: unknown, now?: Date): TaskCreate {
+  const data = record(body, [...FIELDS, "actionPlanId", "recurrence"]);
   const { title, ...fields } = readFields(data, false);
   if (title === undefined) throw new BadRequestException();
+  const recurrence = Object.hasOwn(data, "recurrence")
+    ? readRecurrence(data.recurrence, now)
+    : undefined;
+  // Each date of a series is its own due date.
+  if (recurrence && fields.dueDate) throw new BadRequestException();
   return {
     ...fields,
     title,
+    ...(recurrence ? { recurrence } : {}),
     actionPlanId:
       data.actionPlanId === undefined || data.actionPlanId === null
         ? null

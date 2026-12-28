@@ -152,6 +152,15 @@ export function formatCivilBoundary(
   return date.toISOString().slice(0, precision === "MONTH" ? 7 : 10);
 }
 
+export function civilToday(timezone: string, now = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+
 /** A monthly forecast is still available until the end of its civil month. */
 export function validateNewStartDate(
   start: CivilBoundary | null | undefined,
@@ -166,12 +175,7 @@ export function validateNewStartDate(
     formatCivilBoundary(current?.date ?? null, current?.precision ?? null)
   )
     return;
-  const today = new Intl.DateTimeFormat("en-CA", {
-    timeZone: timezone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
+  const today = civilToday(timezone, now);
   if (value && value < today.slice(0, start.precision === "MONTH" ? 7 : 10)) {
     throw new BadRequestException(
       "O início previsto não pode ser anterior a hoje.",
