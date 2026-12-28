@@ -175,6 +175,12 @@ A lista do plano e da Inbox ganha o seletor "Estado", ao lado do filtro de arqui
 
 O detalhe reúne as ações de estado permitidas em botões secundários, a data de conclusão no fuso da pessoa e o checklist com caixas nativas em linhas de 44px. Marcar um item não fecha o detalhe nem conclui a tarefa. Com a tarefa concluída ou cancelada, as caixas ficam somente para leitura, com a orientação de reabrir. Cancelar sempre pede confirmação; concluir, apenas quando há sessões futuras ou em andamento, informando que permanecem intactas.
 
+### Tarefas recorrentes — PLN-06
+
+O formulário de criação traz “Repetição” em `OptionChips`: não se repete, diária, semanal ou mensal. Com repetição, o prazo dá lugar a intervalo, dias da semana ou dia do mês, início e término, com o calendário já existente. Um resumo em texto descreve a regra, avisa quando há meses pulados e mostra o fuso usado. Na edição, a regra aparece somente para leitura.
+
+A linha mostra o ícone de repetição, o resumo da regra e a data da ocorrência aberta mais antiga; concluir avança para a próxima e o aviso nomeia a data concluída. O painel tem botões para a data anterior e a próxima. “Cancelar esta data” informa que as outras continuam.
+
 ## Reformulação do planejamento (dezembro de 2026)
 
 Direção aprovada pela mantenedora a partir do [protótipo](brand/ui-redesign-prototype.html), do [inventário](brand/ui-redesign-feature-inventory.md) e do [plano de implementação](brand/ui-redesign-implementation-plan.md). Onde divergir das seções anteriores de Planning, vale esta. Paleta, fontes, contratos da API e regras de negócio não mudaram.

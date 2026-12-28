@@ -58,3 +58,16 @@ Decisões aprovadas pela mantenedora no plano da PLN-05:
 - Checklist só é marcado com a ocorrência aberta. Horário e checklist completo não mudam o estado.
 - Arquivar a tarefa e cancelar a ocorrência são independentes: um não altera o outro.
 - `GET /occurrences` alimenta as listas do plano e da Inbox. Filtros por intervalo e projeto ficam para a issue que os consumir.
+
+## Aditivo — geração de recorrências PLN-06 (27/12/2026)
+
+Decisões aprovadas pela mantenedora no plano da PLN-06:
+
+- Mês sem o dia escolhido é pulado, com aviso na interface.
+- Horizonte móvel de 90 dias, que sempre alcança a próxima data e respeita o término. A geração ocorre ao criar a tarefa e ao abrir a lista, sem worker. Contrapartida: `GET /occurrences` pode gravar ocorrências, de forma idempotente, e quem não abre a lista não recebe datas novas.
+- O fuso vem do dispositivo na criação, é validado e persistido na regra e nunca muda sozinho.
+- A lista mostra uma linha por série; as demais datas continuam consultáveis e utilizáveis individualmente, inclusive para sessões futuras.
+- A data da ocorrência é também o seu prazo.
+- A repetição é definida só na criação. Converter, alterar ou encerrar uma série pertence à PLN-07.
+- Arquivar tarefa, plano ou projeto pausa a série; restaurar continua de hoje. Isso revisa, apenas para séries, a regra da PLN-04 de manter ocorrências intactas: as geradas antecipadamente para o período arquivado e nunca usadas são removidas na restauração. As que tiveram uso são preservadas.
+- Ausência longa sem arquivamento gera as datas perdidas, em etapas limitadas por leitura.

@@ -32,18 +32,21 @@ export function TaskList({
         <ul className="cherry-task-list" aria-label={label}>
           {items.map((task) => (
             <TaskRow
-              key={task.id}
+              key={actions.rowId(task)}
+              rowId={actions.rowId(task)}
               task={task}
               disabled={disabled}
               readOnly={readOnly}
-              selected={opened?.id === task.id}
+              selected={
+                opened !== null && actions.rowId(opened) === actions.rowId(task)
+              }
               onToggle={() => void actions.toggleDone(task)}
               onOpen={() => void actions.openTask(task)}
               menu={
                 !readOnly && (
                   <PlanningActionsMenu
                     record={{
-                      id: task.id,
+                      id: actions.rowId(task),
                       title: task.title,
                       status: task.archivedAt ? "ARCHIVED" : "ACTIVE",
                     }}
@@ -77,6 +80,7 @@ export function TaskList({
             onMark={(itemId, isDone) =>
               void actions.mark(opened, itemId, isDone)
             }
+            onDate={(id) => void actions.openDate(id)}
             onClose={actions.closePanel}
           />,
           slot,

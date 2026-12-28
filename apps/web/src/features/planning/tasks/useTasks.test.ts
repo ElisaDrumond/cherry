@@ -28,6 +28,7 @@ const task: Task = {
   estimateMinutes: null,
   archivedAt: null,
   checklist: [],
+  recurrence: null,
   occurrence: null,
   createdAt: "2026-12-26T12:00:00Z",
   updatedAt: "2026-12-26T12:00:00Z",

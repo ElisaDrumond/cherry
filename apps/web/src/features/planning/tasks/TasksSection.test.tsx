@@ -29,9 +29,11 @@ const task = (id: string, status: OccurrenceStatus): Task => ({
   estimateMinutes: 90,
   archivedAt: null,
   checklist: [],
+  recurrence: null,
   occurrence: {
     id: `occurrence-${id}`,
     status,
+    plannedDate: null,
     dueDate: null,
     completedAt: status === "DONE" ? instant : null,
     version: 1,

@@ -37,9 +37,11 @@ const created = (fields: TaskFields): Task => ({
   estimateMinutes: null,
   archivedAt: null,
   checklist: [],
+  recurrence: null,
   occurrence: {
     id: `occurrence-${fields.title}`,
     status: "TODO",
+    plannedDate: null,
     dueDate: null,
     completedAt: null,
     version: 1,

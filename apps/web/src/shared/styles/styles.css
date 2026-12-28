@@ -1998,6 +1998,21 @@ button.cherry-record:hover {
   text-decoration: underline;
 }
 
+.cherry-task-repeat {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: var(--space-2);
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.cherry-task-repeat .cherry-icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
 .cherry-task-row[data-tone="done"] .cherry-task-name,
 .cherry-task-row[data-tone="cancelled"] .cherry-task-name {
   color: var(--text-secondary);
@@ -2101,6 +2116,23 @@ button.cherry-record:hover {
 
 .cherry-task-panel h2:focus-visible {
   outline-offset: 2px;
+}
+
+.cherry-task-dates {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0 calc(-1 * var(--space-2));
+}
+
+/* Drawn between the buttons, read after them. */
+.cherry-task-dates > [data-side="forward"] {
+  order: 1;
+}
+
+.cherry-task-dates > :disabled {
+  cursor: default;
+  opacity: 0.4;
 }
 
 .cherry-task-panel-facts {
@@ -2618,7 +2650,7 @@ button.cherry-record:hover {
   border-color: var(--control-border);
 }
 
-.cherry-chip > input[type="radio"] {
+.cherry-chip > input:is([type="radio"], [type="checkbox"]) {
   position: absolute;
   inset: 0;
   width: 100%;

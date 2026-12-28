@@ -44,7 +44,7 @@ E-mail sintaticamente inválido/token malformado/UUID inválido retorna 400 (pro
 | GET/PATCH/DELETE | /plans/{id} | Detalhe/editar/transicionar status e excluir sem tarefas vinculadas |
 | GET/POST | /tasks | Listar/criar tarefas; `actionPlanId=null` representa Inbox |
 | GET/PATCH | /tasks/{id} | Detalhe, edição, checklist e arquivamento/restauração; sem exclusão física |
-| PUT | /tasks/{id}/recurrence | Definir regra com escopo de mudança |
+| PUT | /tasks/{id}/recurrence | Alterar regra com escopo de mudança (PLN-07); a criação usa `POST /tasks` (PLN-06) |
 | GET | /occurrences | Listar ocorrências de um plano ou da Inbox, com filtro de arquivamento e estado (PLN-05); intervalo e projeto em issue futura |
 | GET/PATCH | /occurrences/{id} | Detalhe com impacto em sessões e mudança de estado (PLN-05); data e exceção em PLN-07 |
 | GET/POST | /sessions | Listar/criar sessões |
@@ -127,11 +127,11 @@ Contrato de tarefa preserva actionPlanId opcional (Inbox), estimateMinutes intei
 | Método | Rota /api/v1 | Contrato |
 | --- | --- | --- |
 | GET | /tasks | query `actionPlanId` obrigatório (UUID ou `null` para Inbox), state=active (padrão)/archived/all, limit 25/100 e cursor vinculado ao plano e ao filtro; 200 `{items,nextCursor}`, mais recentes primeiro |
-| POST | /tasks | `{title,actionPlanId?,notes?,dueDate?,priority?,estimateMinutes?,checklist?}`; 201 com TaskDto |
+| POST | /tasks | `{title,actionPlanId?,notes?,dueDate?,priority?,estimateMinutes?,checklist?,recurrence?}`; 201 com TaskDto (`recurrence` na seção PLN-06) |
 | GET | /tasks/:id | TaskDto e `futureSessions` para revisão de impacto |
 | PATCH | /tasks/:id | `{version,title?,notes?,dueDate?,priority?,estimateMinutes?,checklist?,archived?,expectedFutureSessions?}`; 200 com TaskDto, incremento de versão |
 
-TaskDto: id, actionPlanId, title, notes, dueDate (YYYY-MM-DD ou null), priority, estimateMinutes, archivedAt, checklist (`[{id,label,position}]`), occurrence (`{id,status,dueDate,completedAt,version,checklist}` da ocorrência `single`, ou null em tarefa recorrente), createdAt, updatedAt e version. Não expõe ownerId. Título até 120, notas até 10000, estimativa inteira positiva; checklist até 50 itens de 200 caracteres. Prazo aceita somente dia exato.
+TaskDto: id, actionPlanId, title, notes, dueDate (YYYY-MM-DD ou null), priority, estimateMinutes, archivedAt, checklist (`[{id,label,position}]`), recurrence (regra ou null), occurrence (`{id,status,plannedDate,dueDate,completedAt,version,checklist}` da ocorrência `single`, ou null em tarefa recorrente), createdAt, updatedAt e version. Não expõe ownerId. Título até 120, notas até 10000, estimativa inteira positiva; checklist até 50 itens de 200 caracteres. Prazo aceita somente dia exato.
 
 Criação grava tarefa, ocorrência `single` e checklist na mesma transação; falha reverte tudo. Editar preserva os identificadores. Alterar o prazo atualiza a ocorrência `single` enquanto TODO ou IN_PROGRESS; ocorrência concluída ou cancelada mantém o próprio prazo. No PATCH, `checklist` é a lista completa na ordem desejada: item com `id` é mantido, sem `id` é criado e ausente é removido; `id` de outra tarefa retorna 404. Item marcado em alguma ocorrência não pode ser removido: 409 com `message: "CHECKLIST_ITEM_HAS_HISTORY"`, sem alteração parcial.
 
@@ -146,7 +146,7 @@ Arquivar (`archived: true`) segue a política de Projetos e Planos: com sessões
 | PATCH | /occurrences/:id | `{version,status,expectedFutureSessions?}`; 200 com OccurrenceItemDto, incremento de versão |
 | PATCH | /occurrences/:id/checklist/:itemId | `{version,isDone}`; 200 com OccurrenceItemDto, incremento da versão da ocorrência |
 
-OccurrenceItemDto: id, status, dueDate, completedAt, version, checklist (`[{id,isDone}]`, um por item da tarefa) e `task`, com os campos de TaskDto exceto `occurrence`. `state` filtra o arquivamento da tarefa e `status` o estado da ocorrência; são independentes, e nenhum altera o outro.
+OccurrenceItemDto: id, status, plannedDate, dueDate, completedAt, version, checklist (`[{id,isDone}]`, um por item da tarefa) e `task`, com os campos de TaskDto exceto `occurrence`. `state` filtra o arquivamento da tarefa e `status` o estado da ocorrência; são independentes, e nenhum altera o outro.
 
 | De | Para |
 | --- | --- |
@@ -159,9 +159,31 @@ Outra transição, inclusive repetir o estado, retorna 409 com `message: "INVALI
 
 A marcação do checklist pertence à ocorrência e só é aceita em TODO ou IN_PROGRESS; concluída ou cancelada retorna 409 com `message: "OCCURRENCE_CLOSED"` e mantém as marcações. Item de outra tarefa retorna 404. Marcar todos os itens não conclui a ocorrência, e concluir não exige nem altera marcações.
 
+### Tarefas recorrentes — PLN-06
+
+`recurrence` em `POST /tasks`: `{frequency,interval?,weekdays?,monthDay?,startDate,endDate?,timezone}`.
+
+| Campo | Regra |
+| --- | --- |
+| frequency | DAILY, WEEKLY ou MONTHLY |
+| interval | inteiro de 1 a 365; padrão 1 |
+| weekdays | dias ISO sem repetição, de 1 (segunda) a 7 (domingo); obrigatório em WEEKLY e recusado nas demais |
+| monthDay | 1 a 31; obrigatório em MONTHLY e recusado nas demais; mês sem o dia é pulado |
+| startDate | dia exato, não anterior a hoje no fuso da regra; não precisa coincidir com uma data da série |
+| endDate | dia exato inclusivo ou null; não anterior ao início |
+| timezone | nome IANA; deslocamento fixo como `-03:00` é recusado |
+
+Tarefa, regra, checklist e ocorrências são gravados na mesma transação. `recurrence` com `dueDate` retorna 400, assim como `dueDate` não nulo no PATCH de tarefa recorrente e `recurrence` em qualquer PATCH. Regra que nunca gera uma data retorna 400 com `message: "RECURRENCE_WITHOUT_DATES"`. A resposta traz `recurrence` com os campos da regra e `occurrence: null`.
+
+Cada ocorrência recorrente tem `plannedDate` igual a `dueDate`. A primeira página de `GET /occurrences`, exceto com `state=archived`, gera antes as datas que faltam no plano ou na Inbox consultada: no máximo 100 regras, 400 datas por regra e 1000 datas por leitura; o restante continua na próxima. Sem datas faltando, a leitura não abre transação de escrita. A repetição é segura pelo lock por proprietário e pela chave única.
+
+Com `status` all, TODO ou IN_PROGRESS, a lista traz uma ocorrência por tarefa: a aberta mais antiga que atende ao filtro ou, sem nenhuma aberta, a mais recente. Com DONE ou CANCELLED, traz todas as datas. A ordem é a criação da tarefa, da mais recente para a mais antiga, e depois a data, da mais recente para a mais antiga.
+
+Todas as datas continuam acessíveis individualmente: `GET /occurrences/:id` inclui `previous` e `next` (`{id,plannedDate}` ou null; ambos null em tarefa única), e as rotas de estado e checklist aceitam qualquer uma delas. A consulta por intervalo pertence à issue que a consumir, como o calendário.
+
 ## Exemplo — criar tarefa
 
-`POST /api/v1/tasks` com `Idempotency-Key` em operações de criação sensíveis a repetição. Exemplo da direção futura: `Idempotency-Key` depende da TD-004 e `recurrence` da PLN-06.
+`POST /api/v1/tasks` com `Idempotency-Key` em operações de criação sensíveis a repetição. `Idempotency-Key` é direção futura e depende da TD-004.
 
 ```json
 {
@@ -169,7 +191,6 @@ A marcação do checklist pertence à ocorrência e só é aceita em TODO ou IN_
   "title": "Praticar conversação",
   "estimateMinutes": 40,
   "priority": "MEDIUM",
-  "dueDate": null,
   "recurrence": {"frequency":"WEEKLY","interval":1,"weekdays":[1,3,5],"startDate":"2027-01-11","timezone":"America/Sao_Paulo"}
 }
 ```

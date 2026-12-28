@@ -1,6 +1,6 @@
 # 04 — Domain Model
 
-Estado: modelo lógico refinado na PLN-00; schema físico inicial da FND-04 evoluído até a fundação backend da PLN-03, com limites e diferenças registrados abaixo. Tarefas com ocorrência única e checklist são gerenciadas desde a PLN-04, sem mudança de schema; a PLN-05 acrescenta o histórico de transições de ocorrência; os próximos módulos de Planning permanecem pendentes. Nomenclatura de código em inglês.
+Estado: modelo lógico refinado na PLN-00; schema físico inicial da FND-04 evoluído até a fundação backend da PLN-03, com limites e diferenças registrados abaixo. Tarefas com ocorrência única e checklist são gerenciadas desde a PLN-04, sem mudança de schema; a PLN-05 acrescenta o histórico de transições de ocorrência; a PLN-06 gera tarefas recorrentes; os próximos módulos de Planning permanecem pendentes. Nomenclatura de código em inglês.
 
 ## Modelo lógico
 
@@ -37,7 +37,7 @@ Todas as entidades pertencentes à conta têm ownerId ou relação obrigatória 
 | ActionPlan | id, ownerId, projectId, title, description?, início/término previstos (opcionais, com precisão), position, status |
 | Task | id, ownerId, actionPlanId?, title, notes?, estimateMinutes?, dueDate?, priority, archivedAt? |
 | ChecklistItem | id, taskId, label, position |
-| RecurrenceRule | id, taskId, frequency, interval, weekdays?, monthDay?, startDate, endDate?, timezone, ruleVersion |
+| RecurrenceRule | id, taskId, frequency, interval, weekdays?, monthDay?, startDate, endDate?, timezone, ruleVersion, generatedThrough?, pausedOn? |
 | TaskOccurrence | id, taskId, recurrenceKey, plannedDate?, dueDate?, status, completedAt?, checklistState, version |
 | OccurrenceTransition | id, ownerId, occurrenceId, fromStatus, toStatus, occurredAt |
 | Session | id, occurrenceId, startAt, endAt, timezone, status, syncStatus, version |
@@ -69,9 +69,19 @@ Cor própria opcional do projeto, sem cópia da cor de área; efetiva = própria
 
 ## Recorrências
 
-MVP: frequência diária, semanal por dias da semana e mensal por dia do mês. Intervalo inteiro positivo, término opcional. Para dia 29–31 inexistente em determinado mês, política proposta: pular o mês; confirmar na UI. Recorrência é calculada em data local da regra; sessão é independente e pode ser movida para outro dia.
+MVP: frequência diária, semanal por dias da semana e mensal por dia do mês. Intervalo inteiro positivo, término opcional. Dia 29–31 inexistente em determinado mês: o mês é pulado, com aviso no formulário (PLN-06). Recorrência é calculada em data local da regra; sessão é independente e pode ser movida para outro dia.
 
-Gerar ocorrências em horizonte móvel de 90 dias (proposta), com índice único `(taskId, recurrenceKey)`. Chave não recorrente `single`; recorrente por data local para regras com no máximo uma ocorrência/dia. Ocorrências únicas são criadas junto à tarefa. Ao editar série, oferecer “apenas esta” e “esta e futuras”; preservar histórico, exceções e sessões já agendadas até decisão explícita sobre impactos. Nunca gerar tarefas infinitas antecipadamente.
+Gerar ocorrências em horizonte móvel de 90 dias, com índice único `(taskId, recurrenceKey)`. Chave não recorrente `single`; recorrente por data local para regras com no máximo uma ocorrência/dia. Ocorrências únicas são criadas junto à tarefa. Ao editar série, oferecer “apenas esta” e “esta e futuras”; preservar histórico, exceções e sessões já agendadas até decisão explícita sobre impactos. Nunca gerar tarefas infinitas antecipadamente.
+
+Regras implementadas na PLN-06:
+
+- O cálculo usa somente datas civis; “hoje” é o dia no fuso IANA gravado na regra. O fuso vem do dispositivo na criação e não acompanha viagem, outro dispositivo ou o fuso da conta.
+- Semanas com intervalo contam a partir da segunda-feira da semana de início; meses, a partir do mês de início. Mês pulado não desloca a contagem.
+- O horizonte cobre 90 dias e sempre inclui a próxima data depois de hoje, mesmo que mais distante, sem ultrapassar o término, que é inclusivo.
+- `plannedDate` e `dueDate` da ocorrência recorrente são iguais. A tarefa recorrente não tem prazo próprio.
+- `generatedThrough` guarda o último dia coberto. Uma ausência longa é recuperada em etapas limitadas, da data mais antiga para a mais nova, e a leitura seguinte continua de onde parou.
+- `pausedOn` guarda o dia em que a tarefa, o plano ou o projeto foi arquivado. Enquanto houver um nível arquivado, nada é gerado. Ao restaurar, a série continua de hoje: datas já criadas dentro do período arquivado são removidas somente se nunca foram usadas (sem mudança de estado, marcação, histórico ou sessão).
+- Toda ocorrência tem identidade própria. A lista resumida é apenas uma forma de apresentação; uma sessão futura referencia qualquer ocorrência pelo `id`.
 
 ## Invariantes
 
@@ -138,7 +148,7 @@ A fonte canônica dos modelos é `apps/api/prisma/schema.prisma`; o histórico e
 
 ### Garantias no banco
 
-FKs compostas incorporam `ownerId` em todas as associações de recursos, inclusive projeto/área, plano/projeto, tarefa/plano, ocorrência/tarefa, sessão/ocorrência e mapeamento/conexão/sessão. Inbox continua válida com `actionPlanId` nulo. Uma regra de recorrência por tarefa e `(taskId, recurrenceKey)` únicos impedem duplicação estrutural; o gerador idempotente ainda não existe.
+FKs compostas incorporam `ownerId` em todas as associações de recursos, inclusive projeto/área, plano/projeto, tarefa/plano, ocorrência/tarefa, sessão/ocorrência e mapeamento/conexão/sessão. Inbox continua válida com `actionPlanId` nulo. Uma regra de recorrência por tarefa e `(taskId, recurrenceKey)` únicos impedem duplicação estrutural; o gerador da PLN-06 usa essa chave e o lock por proprietário.
 
 Checks SQL garantem estimativa positiva quando informada, intervalo/versão de recorrência positivos, limites de mês/dias ISO, término da recorrência não anterior ao início, coerência entre `DONE` e `completedAt`, instantes finitos e `endAt > startAt`, dia ISO de disponibilidade, tentativas não negativas e versões positivas.
 
@@ -176,5 +186,11 @@ A migration `20261218000100_project_planning` acrescenta PLANNED/PAUSED ao enum 
 ### Evolução física de planos de ação — PLN-03
 
 A migration incremental `20261223000100_action_plan_planning` acrescenta `startDate`, `startPrecision` e `duePrecision` a ActionPlan, reutilizando CivilDatePrecision e PlanningStatus da PLN-02. Prazos existentes permanecem inalterados com precisão DAY; início desconhecido permanece null. Checks SQL garantem pareamento de data/precisão e âncora mensal no primeiro dia. Índice `(ownerId, projectId, position, id)` atende à listagem ordenada no projeto. Permanecem as FKs compostas e restritivas, identidade, posições, versões e vínculos históricos.
+
+### Evolução física da recorrência — PLN-06
+
+A migration incremental `20261227000100_recurrence_generation` acrescenta `generatedThrough` e `pausedOn`, ambas `DATE` e opcionais, a RecurrenceRule, e um check que exige dias da semana somente em regra semanal e dia do mês somente em regra mensal. Nenhuma linha existente é alterada; a aplicação não criava regras antes desta entrega.
+
+### Validação e reversão
 
 Validação da evolução usa banco descartável com registros legados, comparação de snapshots, banco vazio, seed idempotente e verificação de drift. Reversão operacional deve priorizar forward-fix por nova migration, sem remover precisão ou reescrever migrations aplicadas; nenhuma down migration destrutiva é introduzida.

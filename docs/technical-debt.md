@@ -15,6 +15,9 @@ Registro central de pendências técnicas explicitamente adiadas. Não substitui
 | TD-008 | Reformulação visual / E-mail de entrada | P3 | O aplicativo diz “o Cherry”, e o e-mail de entrada ainda diz “a Cherry”, porque o texto está na API | Alinhar assunto e corpo do e-mail em uma tarefa de API | Aberto |
 | TD-009 | Reformulação visual / Sessões | P2 | Entrar de novo por causa de uma ação sensível cria outra sessão; a anterior continua na lista de dispositivos até expirar ou ser revogada, embora o navegador já não a use | Decidir na API se o novo login encerra a sessão anterior do mesmo navegador e testar a troca | Aberto |
 | TD-010 | Reformulação visual / Planos no celular | P3 | O nome do plano tem 32px de altura no toque, abaixo dos 44px do design system; atende ao mínimo de 24px da WCAG 2.2 AA, e o botão de expandir ao lado tem 44px | Ampliar a área de toque sem aumentar a linha aprovada | Aberto |
+| TD-011 | PLN-06 / Checklist histórico | P2 | O checklist pertence à tarefa: um item adicionado, renomeado ou reordenado depois aparece também nas datas já concluídas ou canceladas, que deixam de mostrar o que existia ao encerrá-las | Preservar os itens de cada ocorrência encerrada e testar adição, renomeação e reordenação sem mudança nas datas anteriores | Aberto |
+| TD-012 | PLN-06 / Fuso da conta | P2 | Toda conta nasce em UTC e não há tela para mudar; “hoje” em projetos e planos e o horário de conclusão podem aparecer com o dia ou a hora errados. Regras de recorrência não são afetadas, porque guardam o próprio fuso | Permitir configurar o fuso IANA da conta, definir o valor inicial e testar a virada do dia, sem alterar o fuso das séries existentes | Aberto |
+| TD-013 | PLN-06 / Geração de ocorrências | P2 | Datas novas só são criadas ao abrir a lista do plano ou da Inbox; calendário, Meu Dia e lembretes podem não encontrar datas de séries que ninguém abriu | Gerar sem depender da abertura da lista, reutilizando a geração idempotente e limitada, e testar execução repetida e simultânea à leitura | Aberto |
 
 ## Contexto
 
@@ -24,6 +27,7 @@ Registro central de pendências técnicas explicitamente adiadas. Não substitui
 - TD-004 a TD-006: registradas em 26/12/2026 após a revisão independente da Fase 1 da refatoração do frontend; adiadas por decisão da mantenedora por não serem bloqueantes. Classificação da revisão: TD-004 importante; TD-005 e TD-006 menores. TD-004 é anterior à Fase 1 e não afeta edição, arquivamento ou exclusão, protegidos por versão.
 - TD-007: registrada em 27/12/2026 na revisão do diff da PLN-05; não bloqueante.
 - TD-008 a TD-010: registradas em 27/12/2026 na revisão final da reformulação visual; não bloqueantes.
+- TD-011 a TD-013: registradas em 27/12/2026 na aprovação da PLN-06, a pedido da mantenedora, para as próximas entregas; não bloqueantes.
 - Prioridades iniciais são propostas, revisáveis pela mantenedora.
 
 ## Modelo para novas pendências

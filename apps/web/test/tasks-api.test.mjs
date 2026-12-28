@@ -22,9 +22,11 @@ const task = {
   estimateMinutes: 15,
   archivedAt: null,
   checklist: [{ id: "item-a", label: "Read", position: 0 }],
+  recurrence: null,
   occurrence: {
     id: "occurrence-a",
     status: "TODO",
+    plannedDate: null,
     dueDate: "2028-02-29",
     completedAt: null,
     version: 4,
@@ -90,7 +92,7 @@ test("task client scopes lists, creates in its parent and versions edits", async
 });
 
 test("occurrence client versions states and marks by occurrence", async (t) => {
-  let response = { ...item, futureSessions: 2 };
+  let response = { ...item, futureSessions: 2, previous: null, next: null };
   const fetch = t.mock.method(globalThis, "fetch", async () =>
     Response.json(response),
   );
@@ -98,7 +100,12 @@ test("occurrence client versions states and marks by occurrence", async (t) => {
     const [path, { method, body }] = fetch.mock.calls.at(-1).arguments;
     return [path, method, body && JSON.parse(body)];
   };
-  assert.deepEqual(await getOccurrence(task), { ...task, futureSessions: 2 });
+  assert.deepEqual(await getOccurrence(task), {
+    ...task,
+    futureSessions: 2,
+    previous: null,
+    next: null,
+  });
   assert.equal(last()[0], "/api/v1/occurrences/occurrence-a");
   response = {
     ...item,
@@ -126,8 +133,44 @@ test("occurrence client versions states and marks by occurrence", async (t) => {
   ]);
   response = { ...item, id: "occurrence-b" };
   await assert.rejects(getOccurrence(task));
+  response = { ...item, futureSessions: 2, previous: null, next: { id: "b" } };
+  await assert.rejects(getOccurrence(task));
+  response = { ...item, id: "occurrence-b" };
   await assert.rejects(updateOccurrence(task, { status: "TODO" }));
   await assert.rejects(markChecklistItem(task, "item-a", true));
+});
+
+test("task client reads the rule of a series and refuses a malformed one", async (t) => {
+  const recurrence = {
+    frequency: "WEEKLY",
+    interval: 2,
+    weekdays: [1, 3],
+    monthDay: null,
+    startDate: "2027-01-11",
+    endDate: null,
+    timezone: "America/Sao_Paulo",
+  };
+  let response = { ...task, recurrence, occurrence: null };
+  const fetch = t.mock.method(globalThis, "fetch", async () =>
+    Response.json(response),
+  );
+  const input = { title: "Study", recurrence };
+  assert.deepEqual(await createTask("plan-a", input), response);
+  assert.deepEqual(
+    JSON.parse(fetch.mock.calls[0].arguments[1].body).recurrence,
+    recurrence,
+  );
+  for (const change of [
+    { frequency: "YEARLY" },
+    { interval: 0 },
+    { weekdays: [8] },
+    { startDate: null },
+    { endDate: "2027-02-30" },
+    { timezone: null },
+  ]) {
+    response = { ...task, recurrence: { ...recurrence, ...change } };
+    await assert.rejects(createTask("plan-a", input), JSON.stringify(change));
+  }
 });
 
 test("task client rejects malformed or misplaced tasks", async (t) => {
@@ -146,6 +189,7 @@ test("task client rejects malformed or misplaced tasks", async (t) => {
     { occurrence: { ...task.occurrence, version: 0 } },
     { occurrence: { ...task.occurrence, checklist: null } },
     {
+      recurrence: null,
       occurrence: {
         ...task.occurrence,
         checklist: [{ id: "item-a", isDone: "true" }],

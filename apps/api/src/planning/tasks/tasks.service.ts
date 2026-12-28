@@ -1,10 +1,16 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../database/prisma.service";
+import {
+  generateOccurrences,
+  pauseSeries,
+  resumeSeries,
+} from "../recurrence/series";
 import { encodeTaskCursor } from "./task-contract";
 import type {
   ChecklistInput,
@@ -175,7 +181,7 @@ export class TasksService {
   }
 
   create(ownerId: string, input: TaskCreate) {
-    const { checklist = [], ...fields } = input;
+    const { checklist = [], recurrence, ...fields } = input;
     return this.prisma.$transaction(async (tx) => {
       await this.lockOwner(tx, ownerId);
       await this.requireParent(tx, ownerId, input.actionPlanId, true);
@@ -183,14 +189,20 @@ export class TasksService {
         data: { ...fields, ownerId },
         select: { id: true },
       });
-      await tx.taskOccurrence.create({
-        data: {
-          ownerId,
-          taskId: id,
-          recurrenceKey: SINGLE,
-          dueDate: input.dueDate ?? null,
-        },
-      });
+      if (recurrence) {
+        await tx.recurrenceRule.create({
+          data: { ...recurrence, ownerId, taskId: id },
+        });
+        await generateOccurrences(tx, ownerId, { id });
+      } else
+        await tx.taskOccurrence.create({
+          data: {
+            ownerId,
+            taskId: id,
+            recurrenceKey: SINGLE,
+            dueDate: input.dueDate ?? null,
+          },
+        });
       await this.writeChecklist(tx, ownerId, id, [], checklist);
       return dto(await this.requireTask(tx, ownerId, id));
     });
@@ -214,6 +226,7 @@ export class TasksService {
       const current = await this.requireTask(tx, ownerId, id);
       await this.requireParent(tx, ownerId, current.actionPlanId, true);
       if (current.version !== version) throw new ConflictException();
+      if (current.recurrence && fields.dueDate) throw new BadRequestException();
       if (archived && !current.archivedAt) {
         const impact = await this.futureSessions(tx, ownerId, { taskId: id });
         if (
@@ -237,6 +250,10 @@ export class TasksService {
         },
       });
       if (changed.count !== 1) throw new ConflictException();
+      if (archived && !current.archivedAt)
+        await pauseSeries(tx, ownerId, { id });
+      if (archived === false && current.archivedAt)
+        await resumeSeries(tx, ownerId, { id });
       const occurrence = current.occurrences[0];
       // A finished occurrence keeps the due date it was finished with.
       if (

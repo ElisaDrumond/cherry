@@ -11,11 +11,9 @@ import {
 import { formatProjectDate } from "./projects-api";
 
 type Field = "start" | "due";
-const FIELDS = [
-  ["start", "Início previsto"],
-  ["due", "Término previsto"],
-] as const;
-const DUE_FIELD = [["due", "Prazo"]] as const;
+const FIELDS: readonly Field[] = ["start", "due"];
+const DUE_FIELD: readonly Field[] = ["due"];
+
 const MONTHS = [
   "Jan",
   "Fev",
@@ -217,6 +215,9 @@ export function ProjectPeriodFields({
   restrictPast = true,
   prefix = "project",
   dueOnly = false,
+  dayOnly = dueOnly,
+  labels,
+  emptyLabels,
   beside,
 }: {
   today: string;
@@ -227,13 +228,25 @@ export function ProjectPeriodFields({
   prefix?: string;
   /** Shows a single exact day, without a start or an approximate month. */
   dueOnly?: boolean;
+  /** Exact days only, for periods that cannot be approximate. */
+  dayOnly?: boolean;
+  labels?: Record<Field, string>;
+  emptyLabels?: Record<Field, string>;
   /** A related field for the second column when there is a single date. */
   beside?: ReactNode;
   onChange: (field: Field, value: string | null) => void;
 }) {
   const [active, setActive] = useState<Field | null>(null);
   const root = useRef<HTMLDivElement>(null);
-  const emptyLabel = dueOnly ? "Sem prazo" : "Sem previsão";
+  const labelOf = (field: Field) =>
+    labels?.[field] ??
+    (dueOnly
+      ? "Prazo"
+      : field === "start"
+        ? "Início previsto"
+        : "Término previsto");
+  const emptyLabelOf = (field: Field) =>
+    emptyLabels?.[field] ?? (dueOnly ? "Sem prazo" : "Sem previsão");
 
   useEffect(() => {
     if (!active) return;
@@ -272,9 +285,12 @@ export function ProjectPeriodFields({
       }}
     >
       <div className="cherry-project-form-grid">
-        {(dueOnly ? DUE_FIELD : FIELDS).map(([field, label]) => {
+        {(dueOnly ? DUE_FIELD : FIELDS).map((field) => {
+          const label = labelOf(field);
           const value = field === "start" ? start : due;
-          const display = value ? formatProjectDate(value) : emptyLabel;
+          const display = value
+            ? formatProjectDate(value)
+            : emptyLabelOf(field);
           return (
             <div key={field}>
               <label className="cherry-label" htmlFor={`${prefix}-${field}`}>
@@ -317,15 +333,9 @@ export function ProjectPeriodFields({
                 : today
             }
             restrictPast={restrictPast}
-            dayOnly={dueOnly}
-            emptyLabel={emptyLabel}
-            label={
-              active === "start"
-                ? "Início previsto"
-                : dueOnly
-                  ? "Prazo"
-                  : "Término previsto"
-            }
+            dayOnly={dayOnly}
+            emptyLabel={emptyLabelOf(active)}
+            label={labelOf(active)}
             disabled={disabled}
             onSelect={(value) => {
               onChange(active, value);

@@ -219,6 +219,10 @@ Para o banco local, confira `DATABASE_URL` e aplique a nova migration com `pnpm 
 
 `/api/v1/tasks` (GET/POST) e `/api/v1/tasks/:id` (GET/PATCH) gerenciam tarefas de um plano ou da Inbox, com checklist e uma ocorrência única criada na mesma transação. Não há migration nova. Conclusão, recorrência, filtros e Kanban pertencem às próximas issues. Contratos em [API](docs/05-api-specification.md) e [ADR-014](docs/adr/014-planning-contracts.md).
 
+### Tarefas recorrentes — PLN-06
+
+`POST /api/v1/tasks` aceita `recurrence` (diária, semanal ou mensal, com intervalo e término opcional) e cria tarefa, regra e ocorrências na mesma transação. As listas de `/api/v1/occurrences` mantêm o horizonte de 90 dias, sem worker. A migration `20261227000100_recurrence_generation` precisa ser aplicada com `pnpm --filter @cherry/api db:deploy`. Alterar ou encerrar uma série pertence à PLN-07.
+
 ### Interface — FND-06
 
 O frontend tem uma implementação inicial do shell responsivo Cherry e tokens semânticos em `apps/web/src/shared/styles/styles.css`. Assets SVG vêm de `docs/brand`; fontes licenciadas são servidas localmente. A navegação da conta preserva os métodos de autenticação e sessões existentes. O [Design System](docs/07-design-system.md) registra o escopo, decisões e validações pendentes.

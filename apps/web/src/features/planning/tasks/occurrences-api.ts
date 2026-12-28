@@ -1,7 +1,8 @@
 import { request } from "../../../shared/api/http.ts";
-import { integer, readTask, record, textOrNull } from "./tasks-api.ts";
+import { integer, isDay, readTask, record, textOrNull } from "./tasks-api.ts";
 import type {
   OccurrenceStatus,
+  SeriesDate,
   Task,
   TaskDetail,
   TaskPage,
@@ -54,6 +55,17 @@ export async function listOccurrences(
   };
 }
 
+function readSeriesDate(value: unknown): SeriesDate | null {
+  if (value === null) return null;
+  if (
+    !record(value) ||
+    typeof value.id !== "string" ||
+    !isDay(value.plannedDate)
+  )
+    throw new Error("Não foi possível ler as datas da tarefa.");
+  return { id: value.id, plannedDate: value.plannedDate };
+}
+
 export async function getOccurrence(task: Task): Promise<TaskDetail> {
   const value = await request(occurrencePath(task));
   if (!record(value) || !integer(value.futureSessions))
@@ -61,6 +73,8 @@ export async function getOccurrence(task: Task): Promise<TaskDetail> {
   return {
     ...sameOccurrence(readItem(value, task.actionPlanId), task),
     futureSessions: value.futureSessions,
+    previous: readSeriesDate(value.previous),
+    next: readSeriesDate(value.next),
   };
 }
 

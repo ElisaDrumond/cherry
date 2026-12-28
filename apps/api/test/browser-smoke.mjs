@@ -21,6 +21,7 @@ import {
 import { readAuthConfig } from "../dist/auth/auth.config.js";
 import { verifyActionPlans } from "./action-plans-browser.mjs";
 import { verifyTasks } from "./tasks-browser.mjs";
+import { verifyRecurrence } from "./recurrence-browser.mjs";
 
 if (process.env.CHERRY_DATABASE_TESTS !== "isolated")
   throw new Error(
@@ -1106,6 +1107,13 @@ try {
     waitFor,
     click,
     recordAction,
+    prisma: app.get(AuthService).prisma,
+  });
+  await verifyRecurrence({
+    command,
+    evaluate,
+    waitFor,
+    click,
     prisma: app.get(AuthService).prisma,
   });
   await recordAction("Projeto de teste", "Arquivar");

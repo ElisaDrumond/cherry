@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AuthError } from "../../../shared/api/http";
+import { formatShortDate } from "../projects/projects-api";
 import { resolveConflict } from "../edit-conflict";
 import type { SaveResult } from "../edit-conflict";
 import {
@@ -26,8 +27,21 @@ const STATUS_NOTICES: Record<OccurrenceStatus, string> = {
   CANCELLED: "Tarefa cancelada.",
 };
 
+// The row moves on to the next date, so the notice names the one that changed.
+function statusNotice(task: Task, status: OccurrenceStatus) {
+  const date = task.recurrence && task.occurrence?.plannedDate;
+  return date
+    ? STATUS_NOTICES[status].replace(
+        "Tarefa",
+        `Tarefa de ${formatShortDate(date)}`,
+      )
+    : STATUS_NOTICES[status];
+}
+
 function errorMessage(error: unknown) {
   if (error instanceof AuthError) {
+    if (error.code === "RECURRENCE_WITHOUT_DATES")
+      return "Essa repetição não gera nenhuma data. Revise os dias, o intervalo e o término.";
     if (error.code === "CHECKLIST_ITEM_HAS_HISTORY")
       return "Um item já marcado não pode ser removido do checklist. Cancele e revise a tarefa.";
     if (error.code === "INVALID_OCCURRENCE_TRANSITION")
@@ -201,7 +215,7 @@ export function useTasks(
               ? { expectedFutureSessions: task.futureSessions }
               : {}),
           }),
-        STATUS_NOTICES[status],
+        statusNotice(task, status),
       ),
     // The checkbox is the feedback: no notice, and the list does not change.
     markItem: async (
@@ -211,7 +225,12 @@ export function useTasks(
     ): Promise<TaskDetail | null> => {
       const saved = await run(() => markChecklistItem(task, itemId, isDone));
       return saved && mounted.current
-        ? { ...saved, futureSessions: task.futureSessions }
+        ? {
+            ...saved,
+            futureSessions: task.futureSessions,
+            previous: task.previous,
+            next: task.next,
+          }
         : null;
     },
     save: async (

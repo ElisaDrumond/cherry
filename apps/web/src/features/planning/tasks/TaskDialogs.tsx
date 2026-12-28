@@ -2,6 +2,7 @@ import { Button } from "../../../shared/ui/Button";
 import { Modal } from "../../../shared/ui/Modal";
 import { Snackbar } from "../../../shared/ui/Snackbar";
 import { TaskForm } from "./TaskForm";
+import { occurrenceTitle } from "./task-labels";
 import type { OccurrenceStatus, TaskDetail } from "./tasks-api";
 import type { useTaskActions } from "./useTaskActions";
 import type { useTasks } from "./useTasks";
@@ -71,6 +72,8 @@ export function TaskDialogs({
           {task.futureSessions > 0
             ? `Esta tarefa tem ${task.futureSessions} sessão(ões) futura(s) ou em andamento. Elas permanecerão intactas, assim como o histórico da tarefa.`
             : "A tarefa sai da lista principal, sem perder o histórico."}
+          {task.recurrence &&
+            " Nenhuma data nova é criada enquanto ela estiver arquivada."}
         </p>
         <div className="cherry-modal-actions">
           <Button
@@ -97,10 +100,11 @@ export function TaskDialogs({
       </Modal>
     );
   const cancelling = modal.status === "CANCELLED";
+  const recurring = task.recurrence !== null;
   return (
     <Modal
       key={review}
-      title={`${cancelling ? "Cancelar" : "Concluir"} ${task.title}?`}
+      title={`${cancelling ? "Cancelar" : "Concluir"} ${occurrenceTitle(task)}?`}
       titleId="task-status-title"
       descriptionId="task-status-description"
       pending={state.pending}
@@ -114,8 +118,9 @@ export function TaskDialogs({
       <div id="task-status-description">
         {cancelling && (
           <p>
-            A tarefa continua na lista como cancelada, com o checklist
-            preservado, e pode ser reaberta.
+            {recurring
+              ? "Só esta data é cancelada; as outras continuam. Ela fica no filtro Cancelada e pode ser reaberta."
+              : "A tarefa continua na lista como cancelada, com o checklist preservado, e pode ser reaberta."}
           </p>
         )}
         {task.futureSessions > 0 && <p>{sessionsNote(task.futureSessions)}</p>}
@@ -138,7 +143,11 @@ export function TaskDialogs({
             busy={state.pending}
             onClick={() => void actions.confirmStatus(task, modal.status)}
           >
-            {cancelling ? "Cancelar tarefa" : "Concluir tarefa"}
+            {cancelling
+              ? recurring
+                ? "Cancelar esta data"
+                : "Cancelar tarefa"
+              : "Concluir tarefa"}
           </Button>
         )}
       </div>

@@ -6,6 +6,7 @@ export const SINGLE = "single";
 export const occurrenceSelect = {
   id: true,
   status: true,
+  plannedDate: true,
   dueDate: true,
   completedAt: true,
   version: true,
@@ -24,6 +25,17 @@ export const taskFieldsSelect = {
   createdAt: true,
   updatedAt: true,
   version: true,
+  recurrence: {
+    select: {
+      frequency: true,
+      interval: true,
+      weekdays: true,
+      monthDay: true,
+      startDate: true,
+      endDate: true,
+      timezone: true,
+    },
+  },
   checklist: {
     orderBy: [{ position: "asc" }, { id: "asc" }],
     select: { id: true, label: true, position: true },
@@ -40,7 +52,16 @@ export function day(date: Date | null) {
 }
 
 export function taskFieldsDto(row: TaskFieldsRow) {
-  return { ...row, dueDate: day(row.dueDate) };
+  const { recurrence } = row;
+  return {
+    ...row,
+    dueDate: day(row.dueDate),
+    recurrence: recurrence && {
+      ...recurrence,
+      startDate: day(recurrence.startDate),
+      endDate: day(recurrence.endDate),
+    },
+  };
 }
 
 // Items belong to the task; their marks belong to each occurrence.
@@ -51,6 +72,7 @@ export function occurrenceDto(
   const done = new Set(row.checklist.map((state) => state.checklistItemId));
   return {
     ...row,
+    plannedDate: day(row.plannedDate),
     dueDate: day(row.dueDate),
     checklist: items.map(({ id }) => ({ id, isDone: done.has(id) })),
   };
