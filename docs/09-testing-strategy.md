@@ -24,7 +24,7 @@ Usar relógio controlado e fixtures determinísticas. Não usar contas Google re
 | T-02 | Criar projeto/plano/tarefa | Relacionamentos válidos e ocorrência única |
 | T-03 | Inbox → plano | Identidade e histórico preservados |
 | T-04 | Recorrência semanal reprocessada | Sem duplicação |
-| T-05 | Mensal no dia 31 em fevereiro | Pula mês conforme política proposta |
+| T-05 | Mensal no dia 31 em fevereiro | Pula o mês |
 | T-06 | Editar série após ocorrências concluídas | Histórico preservado |
 | T-07 | Horário DST/fuso e mudança de dia | Instante e data local coerentes |
 | T-08 | Agendamento sobreposto | Rejeição/sinalização conforme origem e política |
@@ -140,3 +140,9 @@ Na web, `tasks-api.test.mjs` valida o cliente e `useTasks.test.ts` cobre avisos,
 `occurrence-contract.test.mjs` cobre a tabela de transições, os campos aceitos e o cursor vinculado aos filtros. `occurrences-http.test.mjs` usa NestJS, autenticação e PostgreSQL reais: as 16 combinações de estado, ciclo concluir/reabrir/concluir com datas preservadas no histórico, rollback do estado quando o histórico falha, 401/403/404, disputa entre transições, revisão de sessões futuras sem alterá-las, T-10, independência entre arquivamento e cancelamento, pais arquivados, exclusão do projeto e paginação filtrada. A marcação do checklist é testada em duas ocorrências da mesma tarefa, com checklist completo sem conclusão, bloqueio após conclusão ou cancelamento, item alheio e disputa entre marcações. O upgrade de `run.mjs` inclui uma ocorrência já concluída e comprova que a migration a preserva sem criar transições.
 
 Na web, `tasks-api.test.mjs` valida também o cliente de ocorrências e `useTasks.test.ts` cobre avisos por estado, envio do impacto revisado, marcação sem recarregar a lista, filtro de estado e mensagens de recusa. `tasks-browser.mjs` percorre no Chrome a marcação por teclado sem conclusão automática, início, conclusão com sessão futura, filtro, reabertura e cancelamento confirmado na Inbox, com verificação de rolagem lateral em 320px (T-19).
+
+### Tarefas recorrentes — PLN-06
+
+`recurrence.test.mjs`, na API, usa datas fixas: intervalos, semana civil, mês pulado (T-05), ano bissexto, término, horizonte, recuperação em etapas sem lacuna ou repetição, campos recusados e “hoje” em fusos diferentes e nas mudanças de horário de Nova York (T-07). `recurrence-http.test.mjs` usa NestJS, autenticação e PostgreSQL reais: criação atômica com rollback, reprocessamento e oito leituras simultâneas sem duplicação (T-04), término dentro do horizonte, ausência de 600 dias, uma linha por série com todas as datas acessíveis, sessão em data futura, checklist e estado independentes, acesso cruzado e restauração de tarefa, plano e projeto sem datas do período arquivado.
+
+Na web, `recurrence.test.mjs` cobre o rascunho e o resumo da regra, e `RecurringTasks.test.tsx` cobre o avanço da linha com foco, a navegação entre datas, o filtro de concluídas, o cancelamento de uma data, a criação no fuso do dispositivo e a edição. `recurrence-browser.mjs` percorre no Chrome criação, conclusão, checklist, cancelamento e filtro, com verificação de rolagem lateral em 320px (T-19).
