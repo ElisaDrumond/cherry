@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { Prisma } from "../../generated/prisma/client";
+import { pauseSeries, resumeSeries } from "../recurrence/series";
 import { PrismaService } from "../../database/prisma.service";
 import {
   formatCivilBoundary,
@@ -262,6 +263,10 @@ export class ActionPlansService {
         data: { ...writeFields(fields), position, version: { increment: 1 } },
       });
       if (changed.count !== 1) throw new ConflictException();
+      const series = { actionPlanId: id };
+      if (fields.status === "ARCHIVED") await pauseSeries(tx, ownerId, series);
+      else if (fields.status && current.status === "ARCHIVED")
+        await resumeSeries(tx, ownerId, series);
       return dto(await this.requirePlan(tx, ownerId, id));
     });
   }

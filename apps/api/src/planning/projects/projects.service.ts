@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { Prisma } from "../../generated/prisma/client";
+import { pauseSeries, resumeSeries } from "../recurrence/series";
 import { PrismaService } from "../../database/prisma.service";
 import {
   encodeProjectCursor,
@@ -269,6 +270,10 @@ export class ProjectsService {
         data: { ...writeFields(fields), version: { increment: 1 } },
       });
       if (changed.count !== 1) throw new ConflictException();
+      const series = { actionPlan: { projectId: id } };
+      if (fields.status === "ARCHIVED") await pauseSeries(tx, ownerId, series);
+      else if (fields.status && current.status === "ARCHIVED")
+        await resumeSeries(tx, ownerId, series);
       const row = await tx.project.findFirst({
         where: { ownerId, id },
         select: projectSelect,

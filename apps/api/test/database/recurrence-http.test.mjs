@@ -387,6 +387,89 @@ test("recurring tasks generate, pause and expose independent dates", async (t) =
     );
   });
 
+  await t.test(
+    "restoring a task, plan or project skips the archived period",
+    async () => {
+      const setStatus = async (path, status) => {
+        const { version } = await ok(path, "GET");
+        await ok(path, "PATCH", { version, status });
+      };
+      const cases = {
+        task: ({ task }) => ({
+          archive: () =>
+            ok(`/tasks/${task.id}`, "PATCH", { version: 1, archived: true }),
+          restore: () =>
+            ok(`/tasks/${task.id}`, "PATCH", { version: 2, archived: false }),
+        }),
+        plan: ({ plan }) => ({
+          archive: () => setStatus(`/plans/${plan.id}`, "ARCHIVED"),
+          restore: () => setStatus(`/plans/${plan.id}`, "ACTIVE"),
+        }),
+        project: ({ parent }) => ({
+          archive: () => setStatus(`/projects/${parent.id}`, "ARCHIVED"),
+          restore: () => setStatus(`/projects/${parent.id}`, "ACTIVE"),
+        }),
+      };
+      for (const [name, actions] of Object.entries(cases)) {
+        const parent = await ok("/projects", "POST", { title: `P ${name}` });
+        const plan = await newPlan(name, parent.id);
+        const task = await newTask({ actionPlanId: plan.id });
+        const { archive, restore } = actions({ parent, plan, task });
+        await archive();
+        const paused = await ruleOf(task.id);
+        assert.deepEqual(paused.pausedOn, today(), name);
+        // Nothing is generated while archived, whatever the filter.
+        await rewind(task.id, { generatedThrough: plus(-31) });
+        await prisma.taskOccurrence.deleteMany({
+          where: { taskId: task.id, plannedDate: { gt: plus(2) } },
+        });
+        for (const state of ["active", "archived", "all"])
+          await list(plan.id, `&state=${state}`);
+        assert.equal((await stored(task.id)).length, 3, name);
+
+        // As if archived 30 days ago, with dates created before that.
+        await rewind(task.id, { pausedOn: plus(-30) });
+        await prisma.taskOccurrence.createMany({
+          data: [-31, -30, -20, -10, -5, -1].map((days) => ({
+            ownerId: alice.id,
+            taskId: task.id,
+            recurrenceKey: text(plus(days)),
+            plannedDate: plus(days),
+            dueDate: plus(days),
+            // Someone worked on this one before archiving.
+            ...(days === -10 ? { status: "IN_PROGRESS", version: 2 } : {}),
+          })),
+        });
+        await restore();
+        await list(plan.id);
+        const past = (await stored(task.id))
+          .map(({ plannedDate }) => (plannedDate - today()) / DAY)
+          .filter((days) => days < 0);
+        assert.deepEqual(past, [-31, -30, -10], name);
+        assert.equal((await stored(task.id)).length, 3 + 91, name);
+        assert.equal((await ruleOf(task.id)).pausedOn, null);
+      }
+    },
+  );
+
+  await t.test(
+    "a series stays paused while something above it is archived",
+    async () => {
+      const parent = await ok("/projects", "POST", { title: "Nested" });
+      const plan = await newPlan("Nested plan", parent.id);
+      const task = await newTask({ actionPlanId: plan.id });
+      await ok(`/tasks/${task.id}`, "PATCH", { version: 1, archived: true });
+      await ok(`/plans/${plan.id}`, "PATCH", {
+        version: 1,
+        status: "ARCHIVED",
+      });
+      await ok(`/plans/${plan.id}`, "PATCH", { version: 2, status: "ACTIVE" });
+      assert.notEqual((await ruleOf(task.id)).pausedOn, null);
+      await ok(`/tasks/${task.id}`, "PATCH", { version: 2, archived: false });
+      assert.equal((await ruleOf(task.id)).pausedOn, null);
+    },
+  );
+
   await t.test("deleting a project removes its series", async () => {
     const parent = await ok("/projects", "POST", { title: "Gone" });
     const plan = await newPlan("Gone plan", parent.id);

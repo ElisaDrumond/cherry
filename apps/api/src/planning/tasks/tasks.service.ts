@@ -6,7 +6,11 @@ import {
 } from "@nestjs/common";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../database/prisma.service";
-import { generateOccurrences } from "../recurrence/series";
+import {
+  generateOccurrences,
+  pauseSeries,
+  resumeSeries,
+} from "../recurrence/series";
 import { encodeTaskCursor } from "./task-contract";
 import type {
   ChecklistInput,
@@ -246,6 +250,10 @@ export class TasksService {
         },
       });
       if (changed.count !== 1) throw new ConflictException();
+      if (archived && !current.archivedAt)
+        await pauseSeries(tx, ownerId, { id });
+      if (archived === false && current.archivedAt)
+        await resumeSeries(tx, ownerId, { id });
       const occurrence = current.occurrences[0];
       // A finished occurrence keeps the due date it was finished with.
       if (

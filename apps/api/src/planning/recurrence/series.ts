@@ -97,3 +97,99 @@ export async function generateOccurrences(
       data: { generatedThrough: through },
     });
 }
+
+/** Archiving a task or one of its parents stops its series on that day. */
+export async function pauseSeries(
+  tx: Prisma.TransactionClient,
+  ownerId: string,
+  task: Prisma.TaskWhereInput,
+  now = new Date(),
+) {
+  const where = { ownerId, task, pausedOn: null };
+  const zones = await tx.recurrenceRule.findMany({
+    where,
+    distinct: ["timezone"],
+    select: { timezone: true },
+  });
+  for (const { timezone } of zones)
+    await tx.recurrenceRule.updateMany({
+      where: { ...where, timezone },
+      data: { pausedOn: today(timezone, now) },
+    });
+}
+
+/**
+ * Restoring continues from today. Dates generated in advance that fell inside
+ * the archived period are removed only if nobody ever touched them.
+ */
+export async function resumeSeries(
+  tx: Prisma.TransactionClient,
+  ownerId: string,
+  task: Prisma.TaskWhereInput,
+  now = new Date(),
+) {
+  const rules = await tx.recurrenceRule.findMany({
+    where: {
+      ownerId,
+      pausedOn: { not: null },
+      // The series stays paused while anything above it is archived.
+      task: {
+        AND: [
+          task,
+          { archivedAt: null },
+          {
+            OR: [
+              { actionPlanId: null },
+              {
+                actionPlan: {
+                  status: { not: "ARCHIVED" },
+                  project: { status: { not: "ARCHIVED" } },
+                },
+              },
+            ],
+          },
+        ],
+      },
+    },
+    select: { taskId: true, timezone: true, pausedOn: true },
+  });
+  // Tasks archived together share the same dates.
+  const groups = new Map<
+    string,
+    { from: Date; until: Date; taskIds: string[] }
+  >();
+  for (const { taskId, timezone, pausedOn } of rules) {
+    if (!pausedOn) continue;
+    const until = today(timezone, now);
+    const key = `${pausedOn.getTime()}:${until.getTime()}`;
+    const group = groups.get(key) ?? { from: pausedOn, until, taskIds: [] };
+    group.taskIds.push(taskId);
+    groups.set(key, group);
+  }
+  for (const { from, until, taskIds } of groups.values()) {
+    const where = { ownerId, taskId: { in: taskIds } };
+    const yesterday = addDays(until, -1);
+    await tx.taskOccurrence.deleteMany({
+      where: {
+        ...where,
+        plannedDate: { gt: from, lt: until },
+        status: "TODO",
+        version: 1,
+        sessions: { none: {} },
+        checklist: { none: {} },
+        transitions: { none: {} },
+      },
+    });
+    await tx.recurrenceRule.updateMany({
+      where: {
+        ...where,
+        OR: [
+          { generatedThrough: null },
+          { generatedThrough: { lt: yesterday } },
+        ],
+      },
+      data: { generatedThrough: yesterday },
+    });
+    await tx.recurrenceRule.updateMany({ where, data: { pausedOn: null } });
+  }
+}
