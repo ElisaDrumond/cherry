@@ -181,7 +181,7 @@ test("PostgreSQL enforces ownership, history and temporal invariants", async (t)
   );
 
   await t.test(
-    "duration, recurrence bounds and completed timestamps are constrained",
+    "duration, recurrence bounds, fields and completed timestamps are constrained",
     async () => {
       await rejects(
         'UPDATE "Task" SET "estimateMinutes"=0 WHERE id=$1',
@@ -203,6 +203,17 @@ test("PostgreSQL enforces ownership, history and temporal invariants", async (t)
         [ids.a, ids.task],
         "23514",
       );
+      for (const [frequency, weekdays, monthDay] of [
+        ["WEEKLY", [], null],
+        ["WEEKLY", [1], 1],
+        ["MONTHLY", [], null],
+        ["DAILY", [1], null],
+      ])
+        await rejects(
+          'INSERT INTO "RecurrenceRule" ("ownerId","taskId",frequency,weekdays,"monthDay","startDate",timezone) VALUES ($1,$2,$3,$4,$5,\'2027-01-11\',\'UTC\')',
+          [ids.a, ids.task, frequency, weekdays, monthDay],
+          "23514",
+        );
       await query(
         'INSERT INTO "RecurrenceRule" ("ownerId","taskId",frequency,weekdays,"startDate",timezone) VALUES ($1,$2,\'WEEKLY\',ARRAY[1,3],\'2027-01-11\',\'America/Sao_Paulo\')',
         [ids.a, ids.task],
